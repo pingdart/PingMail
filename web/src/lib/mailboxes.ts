@@ -312,3 +312,73 @@ export async function deleteMailbox(
     conn.release();
   }
 }
+
+/**
+ * Resets a mailbox password using Argon2id, bumps credential_version,
+ * revokes all active mailbox_sessions, and notifies the Rust engine cache.
+ */
+export async function resetMailboxPassword(
+  id: string,
+  newPassword: string,
+  actorId: string
+): Promise<{ updated: boolean; email?: string }> {
+  if (newPassword.length < 10) {
+    throw new Error("WEAK_PASSWORD");
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+  const pool = getPool();
+  const conn = await pool.getConnection();
+
+  try {
+    await conn.beginTransaction();
+
+    const [[existing]] = await conn.query<mysql.RowDataPacket[]>(
+      "SELECT id, email FROM mailboxes WHERE id = ? LIMIT 1 FOR UPDATE",
+      [id]
+    );
+    if (!existing) {
+      await conn.rollback();
+      return { updated: false };
+    }
+
+    await conn.query(
+      "UPDATE mailboxes SET password_hash = ?, credential_version = credential_version + 1 WHERE id = ?",
+      [passwordHash, id]
+    );
+
+    await conn.query(
+      "UPDATE mailbox_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE mailbox_id = ? AND revoked_at IS NULL",
+      [id]
+    );
+
+    await conn.query(
+      "INSERT INTO audit_logs (id, actor_id, action, target_type, target_id, metadata) VALUES (?, ?, 'mailbox.password.reset', 'mailbox', ?, ?)",
+      [crypto.randomUUID(), actorId, id, JSON.stringify({ email: existing.email })]
+    );
+
+    await conn.commit();
+
+    // Best-effort cache invalidation on Rust Data Plane (:8080).
+    const internalUrl = process.env.INTERNAL_API_URL ?? "http://127.0.0.1:8080";
+    const internalSecret = process.env.INTERNAL_API_SECRET ?? "";
+    if (internalSecret) {
+      await fetch(`${internalUrl}/internal/auth/invalidate`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Internal-Secret": internalSecret,
+        },
+        body: JSON.stringify({ email: existing.email }),
+        signal: AbortSignal.timeout(1000),
+      }).catch(() => {});
+    }
+
+    return { updated: true, email: String(existing.email) };
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
