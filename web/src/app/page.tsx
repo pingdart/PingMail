@@ -17,6 +17,7 @@ import {
   Database,
   Lock,
 } from "lucide-react";
+import { DomainManager } from "@/components/DomainManager";
 
 type WorkspaceMode = "admin" | "webmail" | "setup";
 type FolderKey = "inbox" | "sent" | "drafts" | "archive" | "spam" | "trash";
@@ -258,28 +259,31 @@ export default function HomePage() {
               </form>
             </section>
           ) : (
-            <section className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                <div className="text-xs font-medium text-slate-500">Domains / Mailboxes</div>
-                <div className="mt-2 text-lg font-semibold">
-                  {overview ? `${overview.domains_total} domains · ${overview.mailboxes_active}/${overview.mailboxes_total} active` : "Loading..."}
+            <section className="space-y-6">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="text-xs font-medium text-slate-500">Domains / Mailboxes</div>
+                  <div className="mt-2 text-lg font-semibold">
+                    {overview ? `${overview.domains_total} domains · ${overview.mailboxes_active}/${overview.mailboxes_total} active` : "Loading..."}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="text-xs font-medium text-slate-500">Mail Queue (:8080)</div>
+                  <div className="mt-2 text-lg font-semibold">
+                    {overview?.queue
+                      ? `Pending: ${overview.queue.pending ?? 0} · DLQ: ${overview.queue.dlq ?? 0}`
+                      : "Engine unreachable"}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="text-xs font-medium text-slate-500">Schema & Updates</div>
+                  <div className="mt-2 text-sm font-semibold">
+                    {updates?.current_migration ?? "No migrations"} ·{" "}
+                    {updates?.active_update ? updates.active_update.state : "Idle"}
+                  </div>
                 </div>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                <div className="text-xs font-medium text-slate-500">Mail Queue (:8080)</div>
-                <div className="mt-2 text-lg font-semibold">
-                  {overview?.queue
-                    ? `Pending: ${overview.queue.pending ?? 0} · DLQ: ${overview.queue.dlq ?? 0}`
-                    : "Engine unreachable"}
-                </div>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                <div className="text-xs font-medium text-slate-500">Schema & Updates</div>
-                <div className="mt-2 text-sm font-semibold">
-                  {updates?.current_migration ?? "No migrations"} ·{" "}
-                  {updates?.active_update ? updates.active_update.state : "Idle"}
-                </div>
-              </div>
+              <DomainManager />
             </section>
           )}
         </main>
