@@ -169,11 +169,20 @@ export async function POST(req: Request) {
       "SELECT id, name, uid_next FROM mail_folders WHERE mailbox_id = ?",
       [mailbox.id]
     );
+    const [maxUidRows] = await getPool().query<mysql.RowDataPacket[]>(
+      "SELECT folder_id, COALESCE(MAX(imap_uid), 0) AS max_uid FROM messages WHERE mailbox_id = ? GROUP BY folder_id",
+      [mailbox.id]
+    );
+    const maxUidMap = new Map<string, number>();
+    for (const r of maxUidRows) {
+      maxUidMap.set(String(r.folder_id), Number(r.max_uid ?? 0));
+    }
     const folderMap = new Map<string, { id: string; uid_next: number }>();
     for (const f of folderRows) {
+      const fid = String(f.id);
       folderMap.set(String(f.name).toUpperCase(), {
-        id: String(f.id),
-        uid_next: Number(f.uid_next ?? 1),
+        id: fid,
+        uid_next: Math.max(Number(f.uid_next ?? 1), (maxUidMap.get(fid) ?? 0) + 1),
       });
     }
     const inbox = folderMap.get("INBOX") ?? folderMap.values().next().value;
@@ -183,7 +192,11 @@ export async function POST(req: Request) {
       try {
         if (skipDuplicates) {
           const [dup] = await getPool().query<mysql.RowDataPacket[]>(
-            "SELECT id FROM messages WHERE mailbox_id = ? AND message_id_header = ? LIMIT 1",
+            `SELECT m.id
+             FROM messages m
+             JOIN mail_folders f ON f.id = m.folder_id
+             WHERE m.mailbox_id = ? AND m.message_id_header = ? AND f.name != 'Trash'
+             LIMIT 1`,
             [mailbox.id, msg.messageId]
           );
           if (dup.length > 0) {
