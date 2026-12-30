@@ -1,11 +1,13 @@
-import type mysql from "mysql2/promise";
 import { fail } from "./api-response.ts";
-import { getPool } from "./db.ts";
-import { getActivePlanState } from "./license-guard.ts";
 import { requireMailbox, type AuthenticatedMailbox } from "./mailbox-auth.ts";
 import type { ProductEdition, WorkspaceAppKey } from "./plans.ts";
+import {
+  getWorkspaceEntitlementSummary,
+  type Phase1AppKey,
+} from "./workspace-entitlements.ts";
+import { isAppAvailable } from "./workspace-registry.ts";
 
-export type Phase1AppKey = "mail" | "contacts" | "calendar" | "tasks" | "notifications";
+export { getWorkspaceEntitlementSummary, type Phase1AppKey };
 
 export interface WorkspaceContext {
   mailbox: AuthenticatedMailbox;
@@ -14,54 +16,8 @@ export interface WorkspaceContext {
   enabledApps: Phase1AppKey[];
 }
 
-export async function getWorkspaceEntitlementSummary(domainId: string): Promise<{
-  edition: ProductEdition;
-  entitledApps: WorkspaceAppKey[];
-  enabledApps: Phase1AppKey[];
-  disabledByPolicy: string[];
-}> {
-  const plan = await getActivePlanState();
-  const entitledApps: WorkspaceAppKey[] =
-    plan.entitlements.workspace_apps ?? ["mail", "contacts"];
-
-  const disabledByPolicy: string[] = [];
-  try {
-    const [rows] = await getPool().query<mysql.RowDataPacket[]>(
-      "SELECT app_key, enabled FROM workspace_app_policies WHERE domain_id = ?",
-      [domainId]
-    );
-    for (const row of rows) {
-      if (!Boolean(row.enabled)) {
-        disabledByPolicy.push(String(row.app_key));
-      }
-    }
-  } catch {
-    // Table may not exist before migration 0009 runs
-  }
-
-  const candidatePhase1: Phase1AppKey[] = [
-    "mail",
-    "contacts",
-    "calendar",
-    "tasks",
-    "notifications",
-  ];
-  const enabledApps = candidatePhase1.filter((app) => {
-    if (app === "notifications") return !disabledByPolicy.includes("notifications");
-    const planAllowed = entitledApps.includes(app);
-    return planAllowed && !disabledByPolicy.includes(app);
-  });
-
-  return {
-    edition: plan.edition,
-    entitledApps,
-    enabledApps,
-    disabledByPolicy,
-  };
-}
-
 /**
- * Validates mailbox session, plan entitlements, and domain app policy.
+ * Validates mailbox session, app availability, plan entitlements, and domain app policy.
  * Enforces cross-organization isolation via `mailbox.domain_id`.
  */
 export async function requireWorkspaceAccess(
@@ -72,6 +28,16 @@ export async function requireWorkspaceAccess(
 > {
   const auth = await requireMailbox();
   if (auth.response) return { response: auth.response };
+
+  if (!isAppAvailable(appKey)) {
+    return {
+      response: fail(
+        "APP_IN_DEVELOPMENT",
+        `The ${appKey} app is currently in development and not yet available.`,
+        501
+      ),
+    };
+  }
 
   const summary = await getWorkspaceEntitlementSummary(auth.mailbox.domain_id);
 

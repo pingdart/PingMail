@@ -2,9 +2,12 @@ import type mysql from "mysql2/promise";
 import { getPool } from "@/lib/db";
 import { requireWorkspaceAccess } from "@/lib/workspace-auth";
 
-function csvCell(val: unknown): string {
-  const s = String(val ?? "").replace(/"/g, '""');
-  return `"${s}"`;
+export function sanitizeCsvCell(val: unknown): string {
+  let s = String(val ?? "");
+  if (/^[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`;
+  }
+  return `"${s.replace(/"/g, '""')}"`;
 }
 
 export async function GET(req: Request) {
@@ -53,7 +56,9 @@ export async function GET(req: Request) {
 
   const header = "Name,Email,Phone,Company,Job Title,Notes";
   const lines = rows.map((r) =>
-    [r.name, r.email, r.phone, r.company, r.job_title, r.notes].map(csvCell).join(",")
+    [r.name, r.email, r.phone, r.company, r.job_title, r.notes]
+      .map(sanitizeCsvCell)
+      .join(",")
   );
   const csv = [header, ...lines].join("\r\n");
 

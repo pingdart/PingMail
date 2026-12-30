@@ -19,13 +19,13 @@ test("SQLite fallback runs all 0001-0008 migrations and supports MySQL-compatibl
   try {
     const migrationsDir = path.resolve(process.cwd(), "../db/migrations");
     const firstRun = await runMigrations(migrationsDir);
-    assert.equal(firstRun.applied.length, 8);
+    assert.equal(firstRun.applied.length, 9);
     assert.equal(firstRun.skipped.length, 0);
 
-    // Re-running should skip all 8
+    // Re-running should skip all 9
     const secondRun = await runMigrations(migrationsDir);
     assert.equal(secondRun.applied.length, 0);
-    assert.equal(secondRun.skipped.length, 8);
+    assert.equal(secondRun.skipped.length, 9);
 
     // Test transactional upsert + FOR UPDATE + INSERT IGNORE via getPool()
     const pool = getPool();

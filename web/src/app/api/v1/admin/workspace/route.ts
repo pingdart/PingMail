@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/rbac";
 import { isSameOriginRequest } from "@/lib/csrf";
 import { getPool } from "@/lib/db";
 import { getActivePlanState } from "@/lib/license-guard";
+import { isAppAvailable } from "@/lib/workspace-registry";
 
 export async function GET() {
   const auth = await requireAdmin();
@@ -13,7 +14,7 @@ export async function GET() {
   const plan = await getActivePlanState();
 
   const [domainRows] = await getPool().query<mysql.RowDataPacket[]>(
-    "SELECT id, domain_name, status, is_primary FROM domains ORDER BY is_primary DESC, domain_name ASC"
+    "SELECT id, domain, status, is_default FROM domains ORDER BY is_default DESC, domain ASC"
   );
   const [orgRows] = await getPool().query<mysql.RowDataPacket[]>(
     "SELECT id, domain_id, name, status, settings_json FROM workspace_organizations"
@@ -37,9 +38,9 @@ export async function GET() {
     entitled_apps: plan.entitlements.workspace_apps ?? ["mail", "contacts"],
     domains: domainRows.map((d) => ({
       id: String(d.id),
-      domain_name: String(d.domain_name),
+      domain_name: String(d.domain),
       status: String(d.status),
-      is_primary: Boolean(d.is_primary),
+      is_primary: Boolean(d.is_default),
     })),
     organizations: orgRows.map((o) => ({
       id: String(o.id),
@@ -99,6 +100,13 @@ export async function POST(req: Request) {
 
     const plan = await getActivePlanState();
     const entitled = plan.entitlements.workspace_apps ?? ["mail", "contacts"];
+    if (enabled && !isAppAvailable(appKey)) {
+      return fail(
+        "APP_IN_DEVELOPMENT",
+        `Cannot enable ${appKey}: application is still in development.`,
+        400
+      );
+    }
     if (
       enabled &&
       appKey !== "notifications" &&
