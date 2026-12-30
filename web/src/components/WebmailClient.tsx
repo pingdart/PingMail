@@ -24,6 +24,9 @@ import {
   Shield,
   Paperclip,
   FolderKanban,
+  Moon,
+  RefreshCw,
+  Sun,
 } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/html-sanitizer";
 
@@ -77,6 +80,8 @@ export interface WebmailClientProps {
   onNavigateMode?: (mode: "admin" | "webmail" | "setup") => void;
   version?: string;
   setupCompleted?: boolean;
+  darkMode?: boolean;
+  onToggleTheme?: () => void;
 }
 
 export function WebmailClient({
@@ -84,6 +89,8 @@ export function WebmailClient({
   onNavigateMode,
   version = "0.1.0",
   setupCompleted = true,
+  darkMode = false,
+  onToggleTheme,
 }: WebmailClientProps) {
   const [mailboxEmail, setMailboxEmail] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -422,9 +429,79 @@ export function WebmailClient({
   const activeFolder = folders.find((f) => f.id === activeFolderId) ?? null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col md:flex-row md:overflow-hidden">
-      {/* Midnight Navy Webmail Sidebar matching Admin Panel */}
-      <aside className="flex w-full shrink-0 flex-col justify-between bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-5 text-white md:h-full md:min-h-0 md:w-64 md:overflow-y-auto md:overscroll-contain">
+    <div className="flex min-h-0 flex-1 flex-col bg-[#f1f5f9] dark:bg-[#06131c]">
+      {/* Single Unified Webmail Header */}
+      <header className="sticky top-0 z-30 flex h-16 shrink-0 items-stretch border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-white/10 dark:bg-[#06131c]/95">
+        {/* Midnight Navy Brand Cap aligned with Sidebar */}
+        <div className="flex shrink-0 items-center justify-between gap-3 bg-[#06122E] px-5 text-white md:w-64">
+          <div className="flex items-center gap-2.5">
+            <img src="/logo.png" alt="PingMail" className="h-8 w-8 object-contain" />
+            <span className="text-base font-bold tracking-tight text-white">PingMail</span>
+          </div>
+          <span className="rounded-full border border-[#67F5FF]/40 bg-[#67F5FF]/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#67F5FF]">
+            v{version}
+          </span>
+        </div>
+
+        {/* Search & User Actions */}
+        <div className="flex flex-1 items-center justify-between gap-4 px-5 md:px-6">
+          <div className="relative w-full max-w-md">
+            <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => {
+                setSubView("mail");
+                setSearchQuery(e.target.value);
+              }}
+              placeholder="Search subject, sender, or message..."
+              className="w-full border border-slate-200 bg-slate-50 pl-10 pr-3.5 text-xs text-slate-900 outline-none focus:border-[#0891b2] focus:bg-white dark:border-white/10 dark:bg-[#0b1d29] dark:text-white"
+            />
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {statusMsg && (
+              <span className="hidden rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 sm:inline-flex dark:bg-emerald-500/15 dark:text-emerald-300">
+                {statusMsg}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                loadFolders();
+                loadMessages();
+              }}
+              className="flex items-center gap-1.5 border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200 dark:hover:bg-white/5"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+            {onToggleTheme && (
+              <button
+                type="button"
+                data-icon-btn
+                onClick={onToggleTheme}
+                title={darkMode ? "Switch to Light theme" : "Switch to Dark theme"}
+                className="flex h-[42px] w-[42px] items-center justify-center border border-slate-200 bg-white text-slate-600 shadow-2xs transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-300 dark:hover:bg-white/5"
+              >
+                {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleMailboxLogout}
+              className="flex items-center gap-1.5 border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row md:overflow-hidden">
+        {/* Midnight Navy Webmail Sidebar matching Admin Panel */}
+        <aside className="flex w-full shrink-0 flex-col justify-between bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-5 text-white md:h-full md:min-h-0 md:w-64 md:overflow-y-auto md:overscroll-contain">
         <div>
           <div className="rounded-[8px] border border-white/10 bg-white/5 p-3">
             <div className="flex items-center gap-2.5">
@@ -523,52 +600,16 @@ export function WebmailClient({
           </div>
         </div>
 
-        <div className="mt-6 border-t border-white/10 pt-4">
-          <button
-            type="button"
-            onClick={handleMailboxLogout}
-            className="flex w-full items-center justify-center gap-2 border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 hover:text-white"
-          >
-            <LogOut className="h-3.5 w-3.5" /> Sign Out Mailbox
-          </button>
+        <div className="mt-6 border-t border-white/10 pt-3 text-[11px] text-cyan-200/60">
+          <div className="flex items-center justify-between px-1">
+            <span>Webmail Status</span>
+            <span className="font-semibold text-emerald-300">Connected</span>
+          </div>
         </div>
       </aside>
 
       {/* Right Main Area */}
       <div className="flex min-h-0 flex-1 flex-col bg-[#f1f5f9] dark:bg-[#06131c]">
-        {/* Clean Search & Status Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-2.5 dark:border-white/10 dark:bg-[#0b1d29]">
-          <div className="relative w-full sm:w-96">
-            <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => {
-                setSubView("mail");
-                setSearchQuery(e.target.value);
-              }}
-              placeholder="Search subject, sender, or message..."
-              className="w-full border border-slate-200 bg-slate-50 pl-10 pr-3.5 text-xs text-slate-900 outline-none focus:border-[#0891b2] focus:bg-white dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-            />
-          </div>
-          <div className="flex items-center gap-2.5">
-            {statusMsg && (
-              <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                {statusMsg}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                loadFolders();
-                loadMessages();
-              }}
-              className="flex items-center gap-1.5 border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200 dark:hover:bg-white/5"
-            >
-              Refresh
-            </button>
-          </div>
-        </div>
 
         {subView === "contacts" && (
           <main className="mx-auto w-full max-w-2xl space-y-4 p-6">
@@ -919,6 +960,7 @@ export function WebmailClient({
             </div>
           </div>
         )}
+      </div>
       </div>
     </div>
   );
