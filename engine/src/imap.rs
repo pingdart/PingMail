@@ -1,5 +1,6 @@
 use std::sync::Arc;
 use crate::auth::{AuthError, AuthService};
+use crate::delivery::{DeliveryError, DeliveryPipeline};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum ImapState {
@@ -69,5 +70,94 @@ impl ImapSession {
 
     pub fn state(&self) -> &ImapState {
         &self.state
+    }
+
+    pub fn append(
+        &self,
+        tag: &str,
+        pipeline: &DeliveryPipeline,
+        mailbox_id: &str,
+        folder: &str,
+        raw_bytes: &[u8],
+    ) -> Result<String, ImapResponse> {
+        if !matches!(self.state, ImapState::Authenticated(_)) {
+            return Err(ImapResponse {
+                tag: tag.into(),
+                status: "BAD",
+                message: "Command requires authentication".into(),
+            });
+        }
+        pipeline
+            .deliver_to_folder(mailbox_id, folder, raw_bytes)
+            .map_err(|e| ImapResponse {
+                tag: tag.into(),
+                status: "NO",
+                message: match e {
+                    DeliveryError::Quota(_) => "[OVERQUOTA] Mailbox quota exceeded".into(),
+                    DeliveryError::StorageUnavailable => "[SERVERBUG] Temporary storage failure".into(),
+                },
+            })
+    }
+
+    /// Intra-mailbox MOVE updates folder metadata without double-counting quota storage.
+    pub fn move_message(
+        &self,
+        tag: &str,
+        pipeline: &DeliveryPipeline,
+        blob_id: &str,
+        target_folder: &str,
+    ) -> ImapResponse {
+        if !matches!(self.state, ImapState::Authenticated(_)) {
+            return ImapResponse {
+                tag: tag.into(),
+                status: "BAD",
+                message: "Command requires authentication".into(),
+            };
+        }
+        if pipeline.storage.move_blob_folder(blob_id, target_folder) {
+            ImapResponse {
+                tag: tag.into(),
+                status: "OK",
+                message: format!("Moved to {}", target_folder),
+            }
+        } else {
+            ImapResponse {
+                tag: tag.into(),
+                status: "NO",
+                message: "Message not found".into(),
+            }
+        }
+    }
+
+    pub fn expunge_message(
+        &self,
+        tag: &str,
+        pipeline: &DeliveryPipeline,
+        mailbox_id: &str,
+        blob_id: &str,
+    ) -> ImapResponse {
+        if !matches!(self.state, ImapState::Authenticated(_)) {
+            return ImapResponse {
+                tag: tag.into(),
+                status: "BAD",
+                message: "Command requires authentication".into(),
+            };
+        }
+        if let Some(removed) = pipeline.storage.delete_blob(blob_id) {
+            pipeline
+                .quota
+                .record_expunge(mailbox_id, removed.bytes.len() as u64, 1);
+            ImapResponse {
+                tag: tag.into(),
+                status: "OK",
+                message: "EXPUNGE completed".into(),
+            }
+        } else {
+            ImapResponse {
+                tag: tag.into(),
+                status: "NO",
+                message: "Message not found".into(),
+            }
+        }
     }
 }
