@@ -34,6 +34,9 @@ import {
   Bell,
   MessageSquare,
   Sparkles,
+  Reply,
+  Forward,
+  Loader2,
 } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/html-sanitizer";
 import { WorkspaceCalendarApp } from "./WorkspaceCalendarApp";
@@ -117,6 +120,7 @@ export function WebmailClient({
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
   const [messages, setMessages] = useState<MessageSummary[]>([]);
   const [selectedMsg, setSelectedMsg] = useState<MessageSummary | null>(null);
+  const [selectedBody, setSelectedBody] = useState<{ text_body: string; html_body: string } | null>(null);
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [allowRemoteImages, setAllowRemoteImages] = useState(false);
 
@@ -132,7 +136,10 @@ export function WebmailClient({
     cc: "",
     subject: "",
     text_body: "",
+    in_reply_to: "",
   });
+  const [composeFiles, setComposeFiles] = useState<File[]>([]);
+  const [sending, setSending] = useState(false);
   const [draftState, setDraftState] = useState<{ id: string; version: number } | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
@@ -546,6 +553,8 @@ export function WebmailClient({
             <button
               type="button"
               onClick={() => {
+                setComposeForm({ to: "", cc: "", subject: "", text_body: "", in_reply_to: "" });
+                setComposeFiles([]);
                 setComposeOpen(true);
                 setDraftState(null);
               }}
@@ -649,7 +658,8 @@ export function WebmailClient({
             <div className="min-h-0 flex-1 overflow-y-auto">
               <WorkspaceContactsApp
                 onComposeTo={(email) => {
-                  setComposeForm({ to: email, cc: "", subject: "", text_body: "" });
+                  setComposeForm({ to: email, cc: "", subject: "", text_body: "", in_reply_to: "" });
+                  setComposeFiles([]);
                   setComposeOpen(true);
                 }}
               />
@@ -693,71 +703,176 @@ export function WebmailClient({
             <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[330px_1fr]">
               {/* Message List */}
               <section className="min-h-0 overflow-y-auto overscroll-contain border-r border-slate-200 bg-white dark:border-white/10 dark:bg-[#0b1d29]">
-                <div className="border-b border-slate-200 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800">
-                  {searchQuery ? "Search Results" : activeFolder?.name ?? "Messages"} ({messages.length})
+                <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800">
+                  <span>{searchQuery ? "Search Results" : activeFolder?.name ?? "Messages"}</span>
+                  <span className="rounded-[5px] bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    {messages.length}
+                  </span>
                 </div>
                 {messages.length === 0 ? (
-                  <p className="p-6 text-center text-xs text-slate-500">No messages.</p>
+                  <p className="p-6 text-center text-xs text-slate-500">No messages in this folder.</p>
                 ) : (
-                  <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {messages.map((m) => (
-                      <li key={m.id}>
-                        <button
-                          onClick={async () => {
-                            setSelectedMsg(m);
-                            setAllowRemoteImages(false);
-                            const detail = await fetch(`/api/v1/mail/messages/${m.id}`).then((r) =>
-                              r.json()
-                            );
-                            if (detail.success) {
-                              setAttachments(detail.data.attachments ?? []);
-                            }
-                            if (!m.is_read) {
-                              await fetch(`/api/v1/mail/messages/${m.id}/read`, {
-                                method: "POST",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({ is_read: true }),
-                              });
-                              await loadMessages();
-                            }
-                          }}
-                          className={`w-full px-4 py-3 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-900 ${selectedMsg?.id === m.id ? "bg-indigo-50/60 dark:bg-slate-900" : ""
+                  <ul className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                    {messages.map((m) => {
+                      const isSelected = selectedMsg?.id === m.id;
+                      const initial = (m.from_addr || "?").charAt(0).toUpperCase();
+                      const formattedTime = m.received_at
+                        ? new Date(m.received_at).toLocaleDateString(undefined, {
+                            month: "short",
+                            day: "numeric",
+                          })
+                        : "";
+                      return (
+                        <li key={m.id}>
+                          <button
+                            type="button"
+                            data-card-btn="true"
+                            onClick={async () => {
+                              setSelectedMsg(m);
+                              setSelectedBody(null);
+                              setAllowRemoteImages(false);
+                              const detail = await fetch(`/api/v1/mail/messages/${m.id}`).then((r) =>
+                                r.json()
+                              );
+                              if (detail.success) {
+                                setAttachments(detail.data.attachments ?? []);
+                                setSelectedBody({
+                                  text_body: String(detail.data.message?.text_body ?? m.snippet ?? ""),
+                                  html_body: String(detail.data.message?.html_body ?? ""),
+                                });
+                              }
+                              if (!m.is_read) {
+                                await fetch(`/api/v1/mail/messages/${m.id}/read`, {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ is_read: true }),
+                                });
+                                await loadMessages();
+                                await loadFolders();
+                              }
+                            }}
+                            className={`flex w-full items-start gap-3 !rounded-none border-l-2 px-4 py-3 text-left text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/70 ${
+                              isSelected
+                                ? "border-l-[#06122E] bg-slate-50/90 dark:border-l-[#67F5FF] dark:bg-slate-900/90"
+                                : "border-l-transparent"
                             }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className={m.is_read ? "text-slate-600" : "font-semibold"}>
-                              {m.from_addr}
-                            </span>
-                            <Star
-                              className={`h-3.5 w-3.5 ${m.is_starred ? "fill-amber-400 text-amber-400" : "text-slate-300"
+                          >
+                            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] bg-slate-100 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                              {initial}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span
+                                  className={`truncate ${
+                                    m.is_read
+                                      ? "font-medium text-slate-600 dark:text-slate-300"
+                                      : "font-bold text-slate-900 dark:text-white"
+                                  }`}
+                                >
+                                  {!m.is_read && (
+                                    <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-cyan-500 align-middle" />
+                                  )}
+                                  {m.from_addr}
+                                </span>
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                  <span className="text-[11px] text-slate-400">{formattedTime}</span>
+                                  <Star
+                                    className={`h-3.5 w-3.5 ${
+                                      m.is_starred ? "fill-amber-400 text-amber-400" : "text-slate-300"
+                                    }`}
+                                  />
+                                </div>
+                              </div>
+                              <div
+                                className={`mt-0.5 truncate ${
+                                  m.is_read
+                                    ? "font-medium text-slate-700 dark:text-slate-200"
+                                    : "font-semibold text-slate-950 dark:text-white"
                                 }`}
-                            />
-                          </div>
-                          <div className="mt-1 truncate font-medium">{m.subject || "(No subject)"}</div>
-                          <div className="mt-0.5 truncate text-slate-500">{m.snippet}</div>
-                        </button>
-                      </li>
-                    ))}
+                              >
+                                {m.subject || "(No subject)"}
+                              </div>
+                              <div className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                                {m.snippet}
+                              </div>
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </section>
 
               {/* Reading Pane */}
-              <main className="bg-slate-50 p-6 dark:bg-slate-950">
+              <main className="min-h-0 overflow-y-auto bg-slate-50 p-5 dark:bg-slate-950">
                 {!selectedMsg ? (
-                  <div className="flex h-full items-center justify-center text-xs text-slate-400">
-                    Select a message to read
+                  <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-slate-400">
+                    <Mail className="h-8 w-8 text-slate-300 dark:text-slate-700" />
+                    <span>Select a message to read</span>
                   </div>
                 ) : (
-                  <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-                    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
-                      <div>
-                        <h2 className="text-base font-semibold">{selectedMsg.subject || "(No subject)"}</h2>
-                        <p className="mt-1 text-xs text-slate-500">From: {selectedMsg.from_addr}</p>
+                  <div className="space-y-4 rounded-[5px] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
+                      <div className="min-w-0 flex-1">
+                        <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                          {selectedMsg.subject || "(No subject)"}
+                        </h2>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                          <span>
+                            From: <strong className="font-medium text-slate-700 dark:text-slate-300">{selectedMsg.from_addr}</strong>
+                          </span>
+                          {selectedMsg.received_at && (
+                            <span>· {new Date(selectedMsg.received_at).toLocaleString()}</span>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
                         <button
                           type="button"
+                          data-card-btn="true"
+                          onClick={() => {
+                            setComposeForm({
+                              to: selectedMsg.from_addr,
+                              cc: "",
+                              subject: selectedMsg.subject.startsWith("Re:")
+                                ? selectedMsg.subject
+                                : `Re: ${selectedMsg.subject}`,
+                              text_body: `\n\n--- On ${new Date(selectedMsg.received_at).toLocaleString()}, ${selectedMsg.from_addr} wrote ---\n${selectedBody?.text_body || selectedMsg.snippet}`,
+                              in_reply_to: selectedMsg.id,
+                            });
+                            setComposeFiles([]);
+                            setComposeOpen(true);
+                          }}
+                          className="inline-flex !h-8 !min-h-0 items-center gap-1.5 !rounded-[5px] border border-slate-200 bg-white px-2.5 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          <Reply className="h-3.5 w-3.5" />
+                          Reply
+                        </button>
+                        <button
+                          type="button"
+                          data-card-btn="true"
+                          onClick={() => {
+                            setComposeForm({
+                              to: "",
+                              cc: "",
+                              subject: selectedMsg.subject.startsWith("Fwd:")
+                                ? selectedMsg.subject
+                                : `Fwd: ${selectedMsg.subject}`,
+                              text_body: `\n\n--- Forwarded message ---\nFrom: ${selectedMsg.from_addr}\nSubject: ${selectedMsg.subject}\n\n${selectedBody?.text_body || selectedMsg.snippet}`,
+                              in_reply_to: "",
+                            });
+                            setComposeFiles([]);
+                            setComposeOpen(true);
+                          }}
+                          className="inline-flex !h-8 !min-h-0 items-center gap-1.5 !rounded-[5px] border border-slate-200 bg-white px-2.5 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          <Forward className="h-3.5 w-3.5" />
+                          Forward
+                        </button>
+                        <button
+                          type="button"
+                          data-card-btn="true"
                           onClick={async () => {
                             const res = await fetch("/api/v1/workspace/tasks", {
                               method: "POST",
@@ -774,13 +889,15 @@ export function WebmailClient({
                                 : res?.error?.message ?? "Could not create task."
                             );
                           }}
-                          className="rounded border border-cyan-200 bg-cyan-50 px-2.5 py-1 font-semibold text-[#0891b2] hover:bg-cyan-100 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-[#67F5FF]"
+                          className="!h-8 !min-h-0 !rounded-[5px] border border-cyan-200 bg-cyan-50 px-2.5 font-semibold text-[#0891b2] hover:bg-cyan-100 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-[#67F5FF]"
                         >
                           + Create Task
                         </button>
                         <button
+                          type="button"
+                          data-card-btn="true"
                           onClick={() => setAllowRemoteImages((v) => !v)}
-                          className="rounded border border-slate-200 px-2.5 py-1 dark:border-slate-700"
+                          className="!h-8 !min-h-0 !rounded-[5px] border border-slate-200 px-2.5 dark:border-slate-700"
                         >
                           {allowRemoteImages ? "Hide Remote Images" : "Load Remote Images"}
                         </button>
@@ -801,15 +918,18 @@ export function WebmailClient({
                           </button>
                         )}
                         <button
+                          type="button"
+                          data-card-btn="true"
                           onClick={async () => {
                             await fetch(`/api/v1/mail/messages/${selectedMsg.id}`, {
                               method: "DELETE",
                             });
                             setSelectedMsg(null);
+                            setSelectedBody(null);
                             await loadMessages();
                             await loadFolders();
                           }}
-                          className="rounded border border-rose-200 px-2.5 py-1 text-rose-600 dark:border-rose-900"
+                          className="!h-8 !min-h-0 !rounded-[5px] border border-rose-200 px-2.5 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/40"
                         >
                           Delete
                         </button>
@@ -820,23 +940,39 @@ export function WebmailClient({
                     <iframe
                       title="Email Content"
                       sandbox=""
-                      srcDoc={sanitizeEmailHtml(`<p>${selectedMsg.snippet}</p>`, {
-                        allowRemoteImages,
-                      })}
-                      className="h-64 w-full rounded border border-slate-100 bg-white dark:border-slate-800"
+                      srcDoc={sanitizeEmailHtml(
+                        selectedBody?.html_body ||
+                          `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 13px; line-height: 1.6; color: #1e293b; white-space: pre-wrap;">${(selectedBody?.text_body || selectedMsg.snippet || "")
+                            .replace(/&/g, "&amp;")
+                            .replace(/</g, "&lt;")
+                            .replace(/>/g, "&gt;")}</div>`,
+                        {
+                          allowRemoteImages,
+                        }
+                      )}
+                      className="h-72 w-full rounded-[5px] border border-slate-100 bg-white dark:border-slate-800"
                     />
 
                     {attachments.length > 0 && (
-                      <div className="space-y-1">
-                        <div className="text-xs font-semibold text-slate-500">Attachments</div>
+                      <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                          <Paperclip className="h-3.5 w-3.5" />
+                          Attachments ({attachments.length})
+                        </div>
                         <div className="flex flex-wrap gap-2">
                           {attachments.map((att) => (
                             <a
                               key={att.id}
                               href={`/api/v1/mail/attachments/${att.id}`}
-                              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs hover:bg-slate-50 dark:border-slate-700"
+                              className="inline-flex items-center gap-2 rounded-[5px] border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                             >
-                              {att.filename} ({att.size_bytes} B)
+                              <Paperclip className="h-3 w-3 text-slate-400" />
+                              <span>{att.filename}</span>
+                              <span className="text-[11px] text-slate-400">
+                                ({att.size_bytes >= 1024 * 1024
+                                  ? `${(att.size_bytes / (1024 * 1024)).toFixed(1)} MB`
+                                  : `${Math.max(1, Math.round(att.size_bytes / 1024))} KB`})
+                              </span>
                             </a>
                           ))}
                         </div>
@@ -851,37 +987,64 @@ export function WebmailClient({
           {/* Compose Modal */}
           {composeOpen && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-              <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+              <div className="w-full max-w-xl rounded-[5px] border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
-                  <h2 className="text-sm font-semibold">Compose Message</h2>
-                  <button onClick={() => setComposeOpen(false)}>
+                  <div>
+                    <h2 className="text-sm font-semibold">Compose Message</h2>
+                    <p className="text-[11px] text-slate-500">
+                      Local mailboxes deliver immediately to INBOX; external domains queue via SMTP.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    data-icon-btn="true"
+                    onClick={() => setComposeOpen(false)}
+                    className="!h-7 !w-7 !min-h-0 !rounded-[5px] hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
                     <X className="h-4 w-4 text-slate-400" />
                   </button>
                 </div>
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
-                    const res = await fetch("/api/v1/mail/send", {
-                      method: "POST",
-                      headers: {
-                        "Content-Type": "application/json",
-                        "Idempotency-Key": crypto.randomUUID(),
-                      },
-                      body: JSON.stringify({
-                        to: composeForm.to.split(",").map((s) => s.trim()).filter(Boolean),
-                        cc: composeForm.cc.split(",").map((s) => s.trim()).filter(Boolean),
-                        subject: composeForm.subject,
-                        text_body: composeForm.text_body,
-                      }),
-                    });
-                    const data = await res.json();
-                    if (data.success) {
-                      setComposeOpen(false);
-                      setComposeForm({ to: "", cc: "", subject: "", text_body: "" });
-                      setStatusMsg(`Queued (trace ${data.data.trace_id})`);
-                      await loadFolders();
-                    } else {
-                      setStatusMsg(data.error?.message ?? "Send failed.");
+                    setSending(true);
+                    try {
+                      const fd = new FormData();
+                      fd.append("to", composeForm.to);
+                      fd.append("cc", composeForm.cc);
+                      fd.append("subject", composeForm.subject);
+                      fd.append("text_body", composeForm.text_body);
+                      if (composeForm.in_reply_to) {
+                        fd.append("in_reply_to", composeForm.in_reply_to);
+                      }
+                      for (const f of composeFiles) {
+                        fd.append("files", f);
+                      }
+                      const res = await fetch("/api/v1/mail/send", {
+                        method: "POST",
+                        headers: {
+                          "Idempotency-Key": crypto.randomUUID(),
+                        },
+                        body: fd,
+                      });
+                      const data = await res.json();
+                      if (data.success) {
+                        setComposeOpen(false);
+                        setComposeForm({ to: "", cc: "", subject: "", text_body: "", in_reply_to: "" });
+                        setComposeFiles([]);
+                        const { local_delivered, queued_external, trace_id, attachments_count } = data.data;
+                        const parts: string[] = [];
+                        if (local_delivered > 0) parts.push(`Delivered to ${local_delivered} local INBOX`);
+                        if (queued_external > 0) parts.push(`Queued ${queued_external} outbound`);
+                        if (attachments_count > 0) parts.push(`${attachments_count} attachment(s)`);
+                        setStatusMsg(`${parts.join(" · ") || "Sent"} (trace ${trace_id})`);
+                        await loadFolders();
+                        await loadMessages();
+                      } else {
+                        setStatusMsg(data.error?.message ?? "Send failed.");
+                      }
+                    } finally {
+                      setSending(false);
                     }
                   }}
                   className="mt-4 space-y-3 text-xs"
@@ -891,15 +1054,15 @@ export function WebmailClient({
                     required
                     value={composeForm.to}
                     onChange={(e) => setComposeForm({ ...composeForm, to: e.target.value })}
-                    placeholder="To (comma-separated)"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                    placeholder="To (comma-separated, e.g. user@pingdart.local)"
+                    className="w-full rounded-[5px] border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
                   />
                   <input
                     type="text"
                     value={composeForm.cc}
                     onChange={(e) => setComposeForm({ ...composeForm, cc: e.target.value })}
                     placeholder="CC (optional)"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                    className="w-full rounded-[5px] border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
                   />
                   <input
                     type="text"
@@ -907,18 +1070,71 @@ export function WebmailClient({
                     value={composeForm.subject}
                     onChange={(e) => setComposeForm({ ...composeForm, subject: e.target.value })}
                     placeholder="Subject"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                    className="w-full rounded-[5px] border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
                   />
                   <textarea
-                    rows={6}
+                    rows={7}
                     value={composeForm.text_body}
                     onChange={(e) => setComposeForm({ ...composeForm, text_body: e.target.value })}
                     placeholder="Write your message..."
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                    className="w-full rounded-[5px] border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
                   />
+
+                  {/* File Attachments Picker */}
+                  <div className="space-y-2 rounded-[5px] border border-dashed border-slate-200 bg-slate-50/70 p-2.5 dark:border-slate-700 dark:bg-slate-800/40">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        <Paperclip className="h-3.5 w-3.5" />
+                        <span>Attach Files</span>
+                        <input
+                          type="file"
+                          multiple
+                          className="hidden"
+                          onChange={(e) => {
+                            const selected = Array.from(e.target.files ?? []);
+                            if (selected.length > 0) {
+                              setComposeFiles((prev) => [...prev, ...selected]);
+                            }
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                      <span className="text-[11px] text-slate-400">
+                        Max 25 MB total · {composeFiles.length} file(s) attached
+                      </span>
+                    </div>
+                    {composeFiles.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {composeFiles.map((file, idx) => (
+                          <span
+                            key={`${file.name}-${idx}`}
+                            className="inline-flex items-center gap-1.5 rounded-[5px] border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                          >
+                            <Paperclip className="h-3 w-3 text-slate-400" />
+                            <span className="max-w-[160px] truncate">{file.name}</span>
+                            <span className="text-slate-400">
+                              ({Math.max(1, Math.round(file.size / 1024))} KB)
+                            </span>
+                            <button
+                              type="button"
+                              data-icon-btn="true"
+                              onClick={() =>
+                                setComposeFiles((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="!h-4 !w-4 !min-h-0 !rounded-[3px] text-slate-400 hover:text-rose-500"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
                   <div className="flex items-center justify-between pt-2">
                     <button
                       type="button"
+                      data-card-btn="true"
                       onClick={async () => {
                         if (!draftState) {
                           const res = await fetch("/api/v1/mail/drafts", {
@@ -955,15 +1171,27 @@ export function WebmailClient({
                           }
                         }
                       }}
-                      className="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700"
+                      className="!h-9 !min-h-0 !rounded-[5px] border border-slate-200 px-3 font-medium dark:border-slate-700"
                     >
                       Save Draft
                     </button>
                     <button
                       type="submit"
-                      className="bg-[#06122E] px-5 py-2 font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                      data-card-btn="true"
+                      disabled={sending}
+                      className="inline-flex !h-9 !min-h-0 items-center gap-1.5 !rounded-[5px] bg-[#06122E] px-5 font-semibold text-[#67F5FF] hover:bg-[#0c214e] disabled:opacity-60 dark:bg-[#67F5FF] dark:text-[#06122E]"
                     >
-                      Send
+                      {sending ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Sending...
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-3.5 w-3.5" />
+                          Send Message
+                        </>
+                      )}
                     </button>
                   </div>
                 </form>

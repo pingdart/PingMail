@@ -5,7 +5,9 @@ import { fail } from "@/lib/api-response";
 import { getPool } from "@/lib/db";
 import { requireMailbox } from "@/lib/mailbox-auth";
 
-const ATTACHMENTS_ROOT = path.resolve(process.env.ATTACHMENTS_DIR ?? "/data/attachments");
+const ATTACHMENTS_ROOT = path.resolve(
+  process.env.ATTACHMENTS_DIR ?? path.join(process.cwd(), "data", "attachments")
+);
 
 export async function GET(
   _req: Request,
