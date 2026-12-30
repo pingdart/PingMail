@@ -512,6 +512,8 @@ export function WebmailClient({
   const [showBcc, setShowBcc] = useState(false);
   const [drafts, setDrafts] = useState<DraftItem[]>([]);
   const [selectedDraft, setSelectedDraft] = useState<DraftItem | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [recipientSuggestions, setRecipientSuggestions] = useState<RecipientSuggestion[]>([]);
   const [appsDrawerOpen, setAppsDrawerOpen] = useState(false);
   const [composeForm, setComposeForm] = useState({
@@ -1248,6 +1250,7 @@ return (
                       setActiveFolderId(f.id);
                       setSelectedMsg(null);
                       setSelectedDraft(null);
+                      setSelectedIds([]);
                     }}
                     className={`flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-xs font-semibold transition ${active
                       ? "bg-white/12 text-[#67F5FF] shadow-sm"
@@ -1390,12 +1393,192 @@ return (
           <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[330px_1fr]">
             {/* Message List */}
             <section className="min-h-0 overflow-y-auto overscroll-contain border-r border-slate-200 bg-white dark:border-white/10 dark:bg-[#0b1d29]">
-              <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800">
-                <span>{searchQuery ? "Search Results" : activeFolder?.name ?? "Messages"}</span>
-                <span className="rounded-[5px] bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                  {activeFolder?.name === "Drafts" && !searchQuery ? drafts.length : messages.length}
-                </span>
-              </div>
+              {(() => {
+                const isDraftsView = activeFolder?.name === "Drafts" && !searchQuery;
+                const currentIds = isDraftsView ? drafts.map((d) => d.id) : messages.map((m) => m.id);
+                const allSelected =
+                  currentIds.length > 0 && currentIds.every((id) => selectedIds.includes(id));
+
+                const runBulk = async (
+                  action: "delete" | "read" | "unread" | "archive" | "spam" | "restore"
+                ) => {
+                  if (selectedIds.length === 0) return;
+                  setBulkBusy(true);
+                  try {
+                    if (isDraftsView) {
+                      await Promise.all(
+                        selectedIds.map((id) => fetch(`/api/v1/mail/drafts/${id}`, { method: "DELETE" }))
+                      );
+                      if (selectedDraft && selectedIds.includes(selectedDraft.id)) {
+                        setSelectedDraft(null);
+                      }
+                      setStatusMsg(`Deleted ${selectedIds.length} draft(s).`);
+                      setSelectedIds([]);
+                      await loadDrafts();
+                      return;
+                    }
+
+                    if (action === "delete") {
+                      await Promise.all(
+                        selectedIds.map((id) => fetch(`/api/v1/mail/messages/${id}`, { method: "DELETE" }))
+                      );
+                      if (selectedMsg && selectedIds.includes(selectedMsg.id)) {
+                        setSelectedMsg(null);
+                        setSelectedBody(null);
+                      }
+                      setStatusMsg(
+                        activeFolder?.name === "Trash"
+                          ? `Permanently deleted ${selectedIds.length} message(s).`
+                          : `Moved ${selectedIds.length} message(s) to Trash.`
+                      );
+                    } else if (action === "read" || action === "unread") {
+                      const isRead = action === "read";
+                      await Promise.all(
+                        selectedIds.map((id) =>
+                          fetch(`/api/v1/mail/messages/${id}/read`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ is_read: isRead }),
+                          })
+                        )
+                      );
+                      setStatusMsg(`Marked ${selectedIds.length} message(s) as ${action}.`);
+                    } else {
+                      const targetFolder =
+                        action === "archive"
+                          ? folders.find((f) => f.name === "Archive")
+                          : action === "spam"
+                            ? folders.find((f) => f.name === "Spam")
+                            : null;
+                      await Promise.all(
+                        selectedIds.map((id) =>
+                          fetch(`/api/v1/mail/messages/${id}/move`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify(
+                              action === "restore"
+                                ? { restore: true }
+                                : { target_folder_id: targetFolder?.id ?? "" }
+                            ),
+                          })
+                        )
+                      );
+                      if (selectedMsg && selectedIds.includes(selectedMsg.id)) {
+                        setSelectedMsg(null);
+                        setSelectedBody(null);
+                      }
+                      setStatusMsg(`Updated ${selectedIds.length} message(s).`);
+                    }
+                    setSelectedIds([]);
+                    await loadMessages();
+                    await loadFolders();
+                  } finally {
+                    setBulkBusy(false);
+                  }
+                };
+
+                return (
+                  <>
+                    <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800">
+                      <label className="flex cursor-pointer items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={allSelected}
+                          disabled={currentIds.length === 0}
+                          onChange={() => setSelectedIds(allSelected ? [] : currentIds)}
+                          title="Select all"
+                          className="h-3.5 w-3.5 rounded accent-[#0891b2]"
+                        />
+                        <span>{searchQuery ? "Search Results" : activeFolder?.name ?? "Messages"}</span>
+                      </label>
+                      <span className="rounded-[5px] bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        {currentIds.length}
+                      </span>
+                    </div>
+
+                    {selectedIds.length > 0 && (
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-cyan-100 bg-cyan-50/70 px-3 py-2 text-[11px] dark:border-cyan-500/20 dark:bg-cyan-500/10">
+                        <span className="font-semibold text-[#0891b2] dark:text-[#67F5FF]">
+                          {selectedIds.length} selected
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          {!isDraftsView && (
+                            <>
+                              <button
+                                type="button"
+                                data-card-btn="true"
+                                disabled={bulkBusy}
+                                onClick={() => runBulk("read")}
+                                className="!h-6 !min-h-0 !rounded-[4px] border border-slate-200 bg-white px-2 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                              >
+                                Read
+                              </button>
+                              <button
+                                type="button"
+                                data-card-btn="true"
+                                disabled={bulkBusy}
+                                onClick={() => runBulk("unread")}
+                                className="!h-6 !min-h-0 !rounded-[4px] border border-slate-200 bg-white px-2 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                              >
+                                Unread
+                              </button>
+                              {activeFolder?.name === "Trash" ? (
+                                <button
+                                  type="button"
+                                  data-card-btn="true"
+                                  disabled={bulkBusy}
+                                  onClick={() => runBulk("restore")}
+                                  className="!h-6 !min-h-0 !rounded-[4px] border border-slate-200 bg-white px-2 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                >
+                                  Restore
+                                </button>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    data-card-btn="true"
+                                    disabled={bulkBusy}
+                                    onClick={() => runBulk("archive")}
+                                    className="!h-6 !min-h-0 !rounded-[4px] border border-slate-200 bg-white px-2 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                  >
+                                    Archive
+                                  </button>
+                                  <button
+                                    type="button"
+                                    data-card-btn="true"
+                                    disabled={bulkBusy}
+                                    onClick={() => runBulk("spam")}
+                                    className="!h-6 !min-h-0 !rounded-[4px] border border-slate-200 bg-white px-2 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                  >
+                                    Spam
+                                  </button>
+                                </>
+                              )}
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            data-card-btn="true"
+                            disabled={bulkBusy}
+                            onClick={() => runBulk("delete")}
+                            className="!h-6 !min-h-0 !rounded-[4px] border border-rose-200 bg-white px-2 font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:bg-slate-800"
+                          >
+                            Delete
+                          </button>
+                          <button
+                            type="button"
+                            data-card-btn="true"
+                            onClick={() => setSelectedIds([])}
+                            className="!h-6 !min-h-0 !rounded-[4px] px-1.5 text-slate-500 hover:text-slate-800 dark:text-slate-400"
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
               {activeFolder?.name === "Drafts" && !searchQuery ? (
                 drafts.length === 0 ? (
                   <p className="p-6 text-center text-xs text-slate-500">No saved drafts.</p>
@@ -1406,11 +1589,21 @@ return (
                       return (
                         <li key={d.id}>
                           <div
-                            className={`flex items-start justify-between gap-2 border-l-2 px-4 py-3 text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/70 ${isSelected
+                            className={`flex items-start justify-between gap-2.5 border-l-2 px-4 py-3 text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/70 ${isSelected
                               ? "border-l-[#06122E] bg-slate-50/90 dark:border-l-[#67F5FF] dark:bg-slate-900/90"
                               : "border-l-transparent"
                               }`}
                           >
+                            <input
+                              type="checkbox"
+                              checked={selectedIds.includes(d.id)}
+                              onChange={() =>
+                                setSelectedIds((prev) =>
+                                  prev.includes(d.id) ? prev.filter((x) => x !== d.id) : [...prev, d.id]
+                                )
+                              }
+                              className="mt-1 h-3.5 w-3.5 shrink-0 rounded accent-[#0891b2]"
+                            />
                             <button
                               type="button"
                               data-card-btn="true"
@@ -1503,51 +1696,64 @@ return (
                       : "";
                     return (
                       <li key={m.id}>
-                        <button
-                          type="button"
-                          data-card-btn="true"
-                          onClick={async () => {
-                            setSelectedMsg(m);
-                            setSelectedBody(null);
-                            setThreadMessages([]);
-                            setAllowRemoteImages(false);
-                            const detail = await fetch(`/api/v1/mail/messages/${m.id}`).then((r) =>
-                              r.json()
-                            );
-                            if (detail.success) {
-                              setAttachments(detail.data.attachments ?? []);
-                              setSelectedBody({
-                                text_body: String(detail.data.message?.text_body ?? m.snippet ?? ""),
-                                html_body: String(detail.data.message?.html_body ?? ""),
-                                to_addrs: String(detail.data.message?.to_addrs ?? m.to_addrs ?? ""),
-                                cc_addrs: String(detail.data.message?.cc_addrs ?? m.cc_addrs ?? ""),
-                              });
-                              const tMsgs: ThreadMessage[] = Array.isArray(detail.data.thread_messages)
-                                ? detail.data.thread_messages
-                                : [];
-                              setThreadMessages(tMsgs);
-                              const nextExpanded: Record<string, boolean> = {};
-                              tMsgs.forEach((tm, idx) => {
-                                nextExpanded[tm.id] = tMsgs.length <= 4 || idx === tMsgs.length - 1 || tm.id === m.id;
-                              });
-                              setExpandedThreadIds(nextExpanded);
-                              setShowQuotedIds({});
-                            }
-                            if (!m.is_read) {
-                              await fetch(`/api/v1/mail/messages/${m.id}/read`, {
-                                method: "POST",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({ is_read: true }),
-                              });
-                              await loadMessages();
-                              await loadFolders();
-                            }
-                          }}
-                          className={`flex w-full items-start gap-3 !rounded-none border-l-2 px-4 py-3 text-left text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/70 ${isSelected
+                        <div
+                          className={`flex w-full items-start gap-2.5 border-l-2 px-4 py-3 text-left text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/70 ${isSelected
                             ? "border-l-[#06122E] bg-slate-50/90 dark:border-l-[#67F5FF] dark:bg-slate-900/90"
                             : "border-l-transparent"
                             }`}
                         >
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(m.id)}
+                            onChange={() =>
+                              setSelectedIds((prev) =>
+                                prev.includes(m.id) ? prev.filter((x) => x !== m.id) : [...prev, m.id]
+                              )
+                            }
+                            className="mt-2 h-3.5 w-3.5 shrink-0 rounded accent-[#0891b2]"
+                          />
+                          <button
+                            type="button"
+                            data-card-btn="true"
+                            onClick={async () => {
+                              setSelectedMsg(m);
+                              setSelectedBody(null);
+                              setThreadMessages([]);
+                              setAllowRemoteImages(false);
+                              const detail = await fetch(`/api/v1/mail/messages/${m.id}`).then((r) =>
+                                r.json()
+                              );
+                              if (detail.success) {
+                                setAttachments(detail.data.attachments ?? []);
+                                setSelectedBody({
+                                  text_body: String(detail.data.message?.text_body ?? m.snippet ?? ""),
+                                  html_body: String(detail.data.message?.html_body ?? ""),
+                                  to_addrs: String(detail.data.message?.to_addrs ?? m.to_addrs ?? ""),
+                                  cc_addrs: String(detail.data.message?.cc_addrs ?? m.cc_addrs ?? ""),
+                                });
+                                const tMsgs: ThreadMessage[] = Array.isArray(detail.data.thread_messages)
+                                  ? detail.data.thread_messages
+                                  : [];
+                                setThreadMessages(tMsgs);
+                                const nextExpanded: Record<string, boolean> = {};
+                                tMsgs.forEach((tm, idx) => {
+                                  nextExpanded[tm.id] = tMsgs.length <= 4 || idx === tMsgs.length - 1 || tm.id === m.id;
+                                });
+                                setExpandedThreadIds(nextExpanded);
+                                setShowQuotedIds({});
+                              }
+                              if (!m.is_read) {
+                                await fetch(`/api/v1/mail/messages/${m.id}/read`, {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ is_read: true }),
+                                });
+                                await loadMessages();
+                                await loadFolders();
+                              }
+                            }}
+                            className="flex min-w-0 flex-1 items-start gap-3 !rounded-none text-left"
+                          >
                           <div className="mt-0.5">
                             <SenderAvatar
                               email={displayAddr}
@@ -1614,6 +1820,7 @@ return (
                             </div>
                           </div>
                         </button>
+                        </div>
                       </li>
                     );
                   })}
