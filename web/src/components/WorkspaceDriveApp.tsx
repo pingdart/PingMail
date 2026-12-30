@@ -632,10 +632,10 @@ export function WorkspaceDriveApp() {
                                   type="button"
                                   data-card-btn
                                   onClick={async () => {
-                                    const link = `${window.location.origin}/api/v1/workspace/drive/share/${f.shares[0].share_token}`;
+                                    const link = `${window.location.origin}/share/${f.shares[0].share_token}`;
                                     await navigator.clipboard?.writeText(link).catch(() => undefined);
                                     setOpenFileMenu(null);
-                                    setStatus("Share link copied to clipboard.");
+                                    setStatus(`Share link copied: ${link}`);
                                   }}
                                   className="flex w-full !min-h-0 items-center gap-2 !rounded-[5px] px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
                                 >
