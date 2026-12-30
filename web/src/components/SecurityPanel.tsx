@@ -25,6 +25,13 @@ export function SecurityPanel() {
     rspamd: { host: string; port: number; listening: boolean };
     clamav: { host: string; port: number; listening: boolean };
   } | null>(null);
+  const [rustSec, setRustSec] = useState<{
+    firewall_rules: number;
+    blocked_connections: number;
+    spam_quarantined: number;
+    malware_blocked: number;
+    builtin_guard: string;
+  } | null>(null);
   const [ip, setIp] = useState("");
   const [mode, setMode] = useState<"block" | "allow">("block");
   const [reason, setReason] = useState("");
@@ -38,6 +45,7 @@ export function SecurityPanel() {
     if (res?.success) {
       setRules(res.data.rules);
       setEvents(res.data.events);
+      if (res.data.rust_security) setRustSec(res.data.rust_security);
     }
     if (protoRes?.success && protoRes.data.security_daemons) {
       setDaemons(protoRes.data.security_daemons);
@@ -63,10 +71,12 @@ export function SecurityPanel() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           {
-            name: "SSRF & Relay Guard",
-            status: "Active",
-            ok: true,
-            detail: "RFC 1918 & open-relay blocked",
+            name: "Rust Firewall & Guard",
+            status: rustSec ? "Active (:8080)" : "Engine Offline",
+            ok: Boolean(rustSec),
+            detail: rustSec
+              ? `${rustSec.firewall_rules} rules · ${rustSec.blocked_connections} blocked · ${rustSec.malware_blocked} AV blocked`
+              : "Built-in CIDR, spam & EICAR/PE guard",
           },
           {
             name: "Brute-Force Rate Limit",

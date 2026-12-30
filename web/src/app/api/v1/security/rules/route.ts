@@ -4,6 +4,7 @@ import { fail, ok } from "@/lib/api-response";
 import { isSameOriginRequest } from "@/lib/csrf";
 import { getPool } from "@/lib/db";
 import { requireAdmin } from "@/lib/rbac";
+import { getInternalApiUrl } from "@/lib/runtime-config";
 
 export interface IpRule {
   id: string;
@@ -32,18 +33,56 @@ async function writeRules(rules: IpRule[]): Promise<void> {
   );
 }
 
+async function syncRulesToRust(rules: IpRule[]): Promise<boolean> {
+  const internalUrl = getInternalApiUrl();
+  const secret = process.env.INTERNAL_API_SECRET ?? "";
+  const payload = rules.map((r) => `${r.mode}|${r.ip}`).join("\n");
+  try {
+    const res = await fetch(`${internalUrl}/internal/security/rules`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/plain",
+        "X-Internal-Secret": secret,
+      },
+      body: payload,
+      signal: AbortSignal.timeout(1200),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function fetchRustSecurityStatus(): Promise<Record<string, unknown> | null> {
+  const internalUrl = getInternalApiUrl();
+  const secret = process.env.INTERNAL_API_SECRET ?? "";
+  try {
+    const res = await fetch(`${internalUrl}/internal/security/status`, {
+      headers: { "X-Internal-Secret": secret },
+      signal: AbortSignal.timeout(1200),
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { success?: boolean; data?: Record<string, unknown> };
+    return body.success && body.data ? body.data : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET() {
   const auth = await requireAdmin();
   if (auth.response) return auth.response;
 
-  const [rules, [events]] = await Promise.all([
+  const [rules, [events], rustSecurity] = await Promise.all([
     readRules(),
     getPool().query<mysql.RowDataPacket[]>(
       "SELECT id, action, target_id, created_at FROM audit_logs WHERE action LIKE 'auth.%' OR action LIKE 'security.%' ORDER BY created_at DESC LIMIT 20"
     ),
+    fetchRustSecurityStatus(),
   ]);
 
-  return ok({ rules, events });
+  return ok({ rules, events, rust_security: rustSecurity });
 }
 
 export async function POST(req: Request) {
@@ -72,6 +111,7 @@ export async function POST(req: Request) {
   };
   rules.unshift(rule);
   await writeRules(rules);
+  const syncedToRust = await syncRulesToRust(rules);
 
   await getPool()
     .query(
@@ -80,7 +120,7 @@ export async function POST(req: Request) {
     )
     .catch(() => {});
 
-  return ok({ rule }, 201);
+  return ok({ rule, synced_to_rust: syncedToRust }, 201);
 }
 
 export async function DELETE(req: Request) {
@@ -95,5 +135,6 @@ export async function DELETE(req: Request) {
   const rules = await readRules();
   const filtered = rules.filter((r) => r.id !== id);
   await writeRules(filtered);
-  return ok({ deleted: true });
+  const syncedToRust = await syncRulesToRust(filtered);
+  return ok({ deleted: true, synced_to_rust: syncedToRust });
 }

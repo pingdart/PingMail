@@ -1,3 +1,4 @@
+use crate::security;
 use std::env;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -57,6 +58,47 @@ fn handle_connection(stream: &mut TcpStream, expected_secret: &str) -> std::io::
             200,
             r#"{"success":true,"data":{"invalidated":true}}"#,
         ),
+        ("GET", "/internal/security/status") => {
+            let body = if let Ok(st) = security::global_security().lock() {
+                format!(
+                    r#"{{"success":true,"data":{{"firewall_rules":{},"blocked_connections":{},"spam_quarantined":{},"malware_blocked":{},"builtin_guard":"active"}}}}"#,
+                    st.rules.len(),
+                    st.blocked_connections,
+                    st.spam_quarantined,
+                    st.malware_blocked
+                )
+            } else {
+                r#"{"success":true,"data":{"firewall_rules":0,"blocked_connections":0,"spam_quarantined":0,"malware_blocked":0,"builtin_guard":"active"}}"#.to_string()
+            };
+            write_json(stream, 200, &body)
+        }
+        ("POST", "/internal/security/rules") => {
+            let mut synced = 0usize;
+            if let Some((_, body_part)) = req.split_once("\r\n\r\n") {
+                let mut parsed_rules = Vec::new();
+                for line in body_part.lines() {
+                    let trimmed = line.trim();
+                    if let Some((mode_str, ip_str)) = trimmed.split_once('|') {
+                        let mode = if mode_str.eq_ignore_ascii_case("allow") {
+                            security::IpRuleMode::Allow
+                        } else {
+                            security::IpRuleMode::Block
+                        };
+                        if !ip_str.trim().is_empty() {
+                            parsed_rules.push(security::IpRule {
+                                ip_or_cidr: ip_str.trim().to_string(),
+                                mode,
+                                reason: "Synced from Control Plane".to_string(),
+                            });
+                        }
+                    }
+                }
+                synced = parsed_rules.len();
+                security::replace_ip_rules(parsed_rules);
+            }
+            let resp = format!(r#"{{"success":true,"data":{{"synced_rules":{synced}}}}}"#);
+            write_json(stream, 200, &resp)
+        }
         _ => write_json(
             stream,
             404,
