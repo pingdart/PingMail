@@ -44,6 +44,8 @@ export interface PlanDefinition {
   edition: ProductEdition;
   name: string;
   tagline: string;
+  price_inr: number;
+  price_usd: number;
   entitlements: LicenseEntitlements;
   features: { label: string; included: boolean }[];
 }
@@ -53,6 +55,8 @@ export const PLAN_CATALOG: PlanDefinition[] = [
     edition: "free",
     name: "Free",
     tagline: "Personal & small team self-hosting",
+    price_inr: 0,
+    price_usd: 0,
     entitlements: FREE_ENTITLEMENTS,
     features: [
       { label: "1 Email Domain", included: true },
@@ -69,6 +73,8 @@ export const PLAN_CATALOG: PlanDefinition[] = [
     edition: "basic",
     name: "Basic",
     tagline: "Growing businesses & multi-domain mail",
+    price_inr: 999,
+    price_usd: 12,
     entitlements: BASIC_ENTITLEMENTS,
     features: [
       { label: "5 Email Domains", included: true },
@@ -85,6 +91,8 @@ export const PLAN_CATALOG: PlanDefinition[] = [
     edition: "pro",
     name: "Enterprise",
     tagline: "Full-scale organizations & service providers",
+    price_inr: 2999,
+    price_usd: 35,
     entitlements: ENTERPRISE_ENTITLEMENTS,
     features: [
       { label: "100 Email Domains", included: true },

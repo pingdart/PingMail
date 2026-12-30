@@ -12,6 +12,7 @@ export function LicensePanel() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState(false);
+  const [currency, setCurrency] = useState<"INR" | "USD">("INR");
 
   const load = useCallback(async () => {
     const res = await fetch("/api/v1/license").then((r) => r.json()).catch(() => null);
@@ -33,13 +34,33 @@ export function LicensePanel() {
 
   return (
     <section className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-[#06122E] dark:text-white">
-          Plans &amp; Offline Ed25519 Licensing
-        </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Compare Free, Basic, and Enterprise editions or activate an offline Ed25519-signed license key.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-[#06122E] dark:text-white">
+            Plans &amp; Offline Ed25519 Licensing
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Compare Free, Basic, and Enterprise editions or activate an offline Ed25519-signed license key.
+          </p>
+        </div>
+
+        {/* Currency Switcher: INR / USD */}
+        <div className="inline-flex rounded-full border border-slate-200 bg-slate-100 p-1 dark:border-white/10 dark:bg-[#06131c]">
+          {(["INR", "USD"] as const).map((cur) => (
+            <button
+              key={cur}
+              type="button"
+              onClick={() => setCurrency(cur)}
+              className={`px-3.5 py-1.5 text-xs font-semibold transition ${
+                currency === cur
+                  ? "bg-[#06122E] text-[#67F5FF] shadow-xs dark:bg-[#67F5FF] dark:text-[#06122E]"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+              }`}
+            >
+              {cur === "INR" ? "₹ INR" : "$ USD"}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Active Edition Summary Banner */}
@@ -136,6 +157,15 @@ export function LicensePanel() {
                   )}
                 </div>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{plan.tagline}</p>
+
+                <div className="mt-4 flex items-baseline gap-1">
+                  <span className="text-2xl font-bold text-[#06122E] dark:text-white">
+                    {currency === "INR"
+                      ? `₹${plan.price_inr.toLocaleString("en-IN")}`
+                      : `$${plan.price_usd}`}
+                  </span>
+                  <span className="text-xs text-slate-400">/ month</span>
+                </div>
 
                 <div className="mt-4 grid grid-cols-2 gap-2 rounded-[8px] border border-slate-100 bg-slate-50/80 p-3 text-xs dark:border-white/10 dark:bg-[#06131c]/60">
                   <div>
