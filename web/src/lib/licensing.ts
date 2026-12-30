@@ -131,3 +131,25 @@ export function verifyOfflineLicenseToken(
     payload,
   };
 }
+
+function getLicenseSealKey(): Buffer {
+  const secret =
+    process.env.LICENSE_SEAL_KEY ||
+    process.env.INTERNAL_API_SECRET ||
+    process.env.SESSION_SECRET ||
+    "pingmail-local-seal-fallback-key";
+  return crypto.createHash("sha256").update(secret, "utf8").digest();
+}
+
+/**
+ * Seals a verified Ed25519 license token with AES-256-GCM before storing in the database
+ * so raw tokens cannot be decoded or extracted from database dumps.
+ */
+export function sealLicenseToken(token: string, installationId: string): string {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", getLicenseSealKey(), iv);
+  cipher.setAAD(Buffer.from(installationId, "utf8"));
+  const encrypted = Buffer.concat([cipher.update(token, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `sealed.v1.${iv.toString("base64url")}.${tag.toString("base64url")}.${encrypted.toString("base64url")}`;
+}

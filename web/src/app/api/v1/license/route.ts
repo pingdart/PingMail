@@ -3,7 +3,7 @@ import type mysql from "mysql2/promise";
 import { fail, ok } from "@/lib/api-response";
 import { isSameOriginRequest } from "@/lib/csrf";
 import { getPool } from "@/lib/db";
-import { FREE_ENTITLEMENTS, verifyOfflineLicenseToken } from "@/lib/licensing";
+import { FREE_ENTITLEMENTS, sealLicenseToken, verifyOfflineLicenseToken } from "@/lib/licensing";
 import { requireAdmin } from "@/lib/rbac";
 
 function getInstallationId(): string {
@@ -67,6 +67,7 @@ export async function POST(req: Request) {
   }
 
   const p = verified.payload;
+  const sealed = sealLicenseToken(token, getInstallationId());
   const expiresAt = p.expires_at ? new Date(p.expires_at * 1000) : null;
 
   await pool.query(
@@ -87,7 +88,7 @@ export async function POST(req: Request) {
       p.edition,
       p.entitlements.max_domains,
       p.entitlements.max_mailboxes,
-      token,
+      sealed,
       expiresAt,
       p.grace_period_days,
     ]

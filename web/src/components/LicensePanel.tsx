@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Award, Check, CheckCircle2, Copy, KeyRound, XCircle } from "lucide-react";
+import { ArrowRight, Award, Check, CheckCircle2, Copy, KeyRound, XCircle } from "lucide-react";
 import { PLAN_CATALOG, type ProductEdition } from "@/lib/plans";
 
 export function LicensePanel() {
@@ -13,6 +13,7 @@ export function LicensePanel() {
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState(false);
   const [currency, setCurrency] = useState<"INR" | "USD">("INR");
+  const [payingEdition, setPayingEdition] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/v1/license").then((r) => r.json()).catch(() => null);
@@ -28,6 +29,15 @@ export function LicensePanel() {
 
   useEffect(() => {
     load();
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const payment = params.get("payment");
+      if (payment === "success") {
+        setMessage(`Payment verified! Activated ${params.get("edition") ?? "paid"} plan.`);
+      } else if (payment === "failed") {
+        setError(params.get("reason") ?? "Payment callback verification failed.");
+      }
+    }
   }, [load]);
 
   const activePlan = PLAN_CATALOG.find((p) => p.edition === edition) ?? PLAN_CATALOG[0];
@@ -203,6 +213,38 @@ export function LicensePanel() {
                   ))}
                 </ul>
               </div>
+
+              {plan.edition !== "free" && !isCurrent && (
+                <button
+                  type="button"
+                  disabled={payingEdition !== null}
+                  onClick={async () => {
+                    setError(null);
+                    setMessage(null);
+                    setPayingEdition(plan.edition);
+                    try {
+                      const res = await fetch("/api/v1/license/checkout", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ edition: plan.edition, currency }),
+                      }).then((r) => r.json());
+                      if (res?.success && res.data?.checkout_url) {
+                        window.location.href = res.data.checkout_url;
+                      } else {
+                        setError(res?.error?.message ?? "Could not start checkout.");
+                        setPayingEdition(null);
+                      }
+                    } catch {
+                      setError("Could not start checkout.");
+                      setPayingEdition(null);
+                    }
+                  }}
+                  className="mt-5 flex w-full items-center justify-center gap-2 bg-[#06122E] px-4 py-2.5 text-xs font-semibold text-[#67F5FF] shadow-xs hover:bg-[#0c214e] disabled:opacity-50 dark:bg-[#67F5FF] dark:text-[#06122E]"
+                >
+                  {payingEdition === plan.edition ? "Redirecting to Pay..." : `Pay & Upgrade (${plan.name})`}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
           );
         })}
