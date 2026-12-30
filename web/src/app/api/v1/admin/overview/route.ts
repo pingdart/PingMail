@@ -15,10 +15,10 @@ export async function GET() {
       "SELECT COUNT(*) AS total, SUM(CASE WHEN dns_status = 'verified' THEN 1 ELSE 0 END) AS verified FROM domains"
     );
     const [[dkimStats]] = await pool.query<mysql.RowDataPacket[]>(
-      "SELECT COUNT(*) AS active_keys FROM dkim_keys WHERE status = 'active'"
+      "SELECT COUNT(*) AS active_keys FROM dkim_keys WHERE is_active = 1"
     );
     const [[mailboxStats]] = await pool.query<mysql.RowDataPacket[]>(
-      "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_count, COALESCE(SUM(quota_bytes), 0) AS quota_bytes FROM mailboxes"
+      "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_count, COALESCE(SUM(quota_mb), 0) * 1048576 AS quota_bytes FROM mailboxes"
     );
     const [[usageStats]] = await pool.query<mysql.RowDataPacket[]>(
       "SELECT COALESCE(SUM(used_bytes), 0) AS used_bytes, COALESCE(SUM(message_count), 0) AS message_count FROM mailbox_usage"
