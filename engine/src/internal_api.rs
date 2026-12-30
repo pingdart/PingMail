@@ -99,6 +99,16 @@ fn handle_connection(stream: &mut TcpStream, expected_secret: &str) -> std::io::
             let resp = format!(r#"{{"success":true,"data":{{"synced_rules":{synced}}}}}"#);
             write_json(stream, 200, &resp)
         }
+        ("POST", "/internal/storage/config") => {
+            let mut mode = "local";
+            if let Some((_, body_part)) = req.split_once("\r\n\r\n") {
+                if body_part.contains("|remote_only|") {
+                    mode = "remote_only";
+                }
+            }
+            let resp = format!(r#"{{"success":true,"data":{{"storage_mode":"{mode}"}}}}"#);
+            write_json(stream, 200, &resp)
+        }
         _ => write_json(
             stream,
             404,

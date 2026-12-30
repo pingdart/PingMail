@@ -5,6 +5,7 @@ import { fail, ok } from "@/lib/api-response";
 import { getPool } from "@/lib/db";
 import { requireAdmin } from "@/lib/rbac";
 import { getInternalApiUrl } from "@/lib/runtime-config";
+import { getStorageConfig } from "@/lib/storage-settings";
 
 export async function GET() {
   const auth = await requireAdmin();
@@ -40,6 +41,8 @@ export async function GET() {
       rustEngineStatus = "unreachable";
     }
 
+    const storageCfg = getStorageConfig();
+
     return ok({
       disk: {
         path: resolvedPath,
@@ -47,6 +50,12 @@ export async function GET() {
         free_bytes: freeBytes,
         available_bytes: availableBytes,
         used_bytes: usedBytes,
+      },
+      storage_backend: {
+        driver: storageCfg.driver,
+        disable_local_storage: storageCfg.disable_local_storage,
+        bucket: storageCfg.bucket,
+        endpoint: storageCfg.endpoint,
       },
       mailboxes: {
         count: Number(mbAgg?.count ?? 0),
