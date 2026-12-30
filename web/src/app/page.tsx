@@ -27,7 +27,6 @@ import { DomainManager } from "@/components/DomainManager";
 import { LicensePanel } from "@/components/LicensePanel";
 import { MailboxQuotaPanel } from "@/components/MailboxQuotaPanel";
 import { MailboxRoutingPanel } from "@/components/MailboxRoutingPanel";
-import { PingMailLogo } from "@/components/PingMailLogo";
 import { SystemOpsPanel } from "@/components/SystemOpsPanel";
 import { WebmailClient } from "@/components/WebmailClient";
 
@@ -99,16 +98,14 @@ function StatusBadge({ value }: { value?: string }) {
   const isHealthy = value === "healthy";
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize ${
-        isHealthy
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize ${isHealthy
           ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
           : "border-slate-200 bg-slate-100 text-slate-600 dark:border-blue-500/25 dark:bg-blue-500/10 dark:text-blue-300"
-      }`}
+        }`}
     >
       <span
-        className={`h-1.5 w-1.5 rounded-full ${
-          isHealthy ? "bg-emerald-500" : "bg-slate-400 dark:bg-blue-400"
-        }`}
+        className={`h-1.5 w-1.5 rounded-full ${isHealthy ? "bg-emerald-500" : "bg-slate-400 dark:bg-blue-400"
+          }`}
       />
       {value ?? "checking..."}
     </span>
@@ -180,7 +177,7 @@ export default function HomePage() {
       .then((res) => {
         if (res?.success) setHealth(res.data);
       })
-      .catch(() => {});
+      .catch(() => { });
 
     fetch("/api/v1/setup")
       .then((r) => r.json())
@@ -192,7 +189,7 @@ export default function HomePage() {
           }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     loadProtectedData();
   }, [loadProtectedData]);
@@ -202,7 +199,11 @@ export default function HomePage() {
       {/* Top Bar */}
       <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-2xs dark:border-white/10 dark:bg-[#06131c]/95">
         <div className="flex items-center gap-3">
-          <PingMailLogo className="h-9 w-9 shadow-sm" />
+          <img
+            src="/icon.png"
+            alt="PingMail"
+            className="h-9 w-9 rounded-[8px] object-contain"
+          />
           <span className="text-base font-bold tracking-tight text-[#06122E] dark:text-white">
             PingMail
           </span>
@@ -223,11 +224,10 @@ export default function HomePage() {
               <button
                 key={key}
                 onClick={() => setMode(key)}
-                className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-                  mode === key
+                className={`flex items-center gap-1.5 rounded-[5px] px-3.5 py-2 text-xs font-semibold transition ${mode === key
                     ? "bg-[#06122E] text-[#67F5FF] shadow-sm dark:bg-[#67F5FF] dark:text-[#06122E]"
                     : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-300"
-                }`}
+                  }`}
               >
                 <Icon className="h-3.5 w-3.5" />
                 {label}
@@ -253,7 +253,7 @@ export default function HomePage() {
                 setOverview(null);
                 setUpdates(null);
               }}
-              className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200"
+              className="flex items-center gap-1.5 rounded-[5px] border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200"
             >
               <LogOut className="h-3.5 w-3.5" />
               Logout
@@ -295,7 +295,7 @@ export default function HomePage() {
           {!user ? (
             <section className="mx-auto max-w-md rounded-[8px] border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#0b1d29]">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-[#1d4ed8] dark:bg-blue-500/15 dark:text-blue-400">
+                <div className="flex h-9 w-9 items-center justify-center rounded-[5px] bg-blue-50 text-[#1d4ed8] dark:bg-blue-500/15 dark:text-blue-400">
                   <Lock className="h-4 w-4" />
                 </div>
                 <div>
@@ -334,7 +334,7 @@ export default function HomePage() {
                     value={loginForm.email}
                     onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
                     placeholder="admin@company.com"
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    className="w-full rounded-[5px] border border-slate-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
                   />
                 </div>
                 <div>
@@ -347,13 +347,13 @@ export default function HomePage() {
                     value={loginForm.password}
                     onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
                     placeholder="••••••••••••"
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    className="w-full rounded-[5px] border border-slate-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
                   />
                 </div>
                 {loginError && <p className="text-xs text-rose-600 dark:text-rose-400">{loginError}</p>}
                 <button
                   type="submit"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#06122E] px-4 py-2.5 text-sm font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                  className="flex w-full items-center justify-center gap-2 rounded-[5px] bg-[#06122E] px-4 py-2.5 text-sm font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
                 >
                   Sign In <ArrowRight className="h-4 w-4" />
                 </button>
@@ -410,8 +410,13 @@ export default function HomePage() {
         <div className="flex flex-1 flex-col md:flex-row">
           {/* Deep Midnight Navy Left Sidebar matching Logo */}
           <aside className="w-full shrink-0 bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-6 text-white md:w-72">
-            <h2 className="text-base font-bold text-white">PingMail Setup</h2>
-            <p className="mt-0.5 text-xs text-cyan-200/75">Initial server configuration</p>
+            <div className="flex items-center gap-2.5">
+              <img src="/logo.png" alt="PingMail" className="h-7 w-7 object-contain" />
+              <div>
+                <h2 className="text-base font-bold leading-tight text-white">PingMail Setup</h2>
+                <p className="text-xs text-cyan-200/75">Initial server configuration</p>
+              </div>
+            </div>
 
             <ol className="mt-6 space-y-1.5">
               {SETUP_STEPS.map((s, idx) => (
@@ -419,18 +424,16 @@ export default function HomePage() {
                   <button
                     type="button"
                     onClick={() => setActiveStep(idx)}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition ${
-                      activeStep === idx
+                    className={`flex w-full items-center gap-3 rounded-[5px] px-3 py-2.5 text-left text-xs font-medium transition ${activeStep === idx
                         ? "bg-white/10 text-[#67F5FF] shadow-sm"
                         : "text-slate-200/80 hover:bg-white/5 hover:text-white"
-                    }`}
+                      }`}
                   >
                     <span
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
-                        activeStep === idx
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${activeStep === idx
                           ? "bg-[#67F5FF] text-[#06122E]"
                           : "bg-white/15 text-slate-200"
-                      }`}
+                        }`}
                     >
                       {idx + 1}
                     </span>
@@ -460,7 +463,11 @@ export default function HomePage() {
                       Setup Locked
                     </span>
                   ) : (
-                    <PingMailLogo className="h-14 w-14 shadow-md" />
+                    <img
+                      src="/icon.png"
+                      alt="PingMail"
+                      className="h-14 w-14 rounded-[10px] object-contain shadow-md"
+                    />
                   )}
                 </div>
               </div>
@@ -518,7 +525,7 @@ export default function HomePage() {
                               setSetupForm({ ...setupForm, mail_hostname: e.target.value })
                             }
                             placeholder="mail.company.com"
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                            className="w-full rounded-[5px] border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
                           />
                         </div>
                       </div>
@@ -539,7 +546,7 @@ export default function HomePage() {
                               setSetupForm({ ...setupForm, admin_email: e.target.value })
                             }
                             placeholder="admin@company.com"
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                            className="w-full rounded-[5px] border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
                           />
                         </div>
                       </div>
@@ -560,7 +567,7 @@ export default function HomePage() {
                               setSetupForm({ ...setupForm, admin_display_name: e.target.value })
                             }
                             placeholder="Administrator"
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                            className="w-full rounded-[5px] border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
                           />
                         </div>
                       </div>
@@ -583,7 +590,7 @@ export default function HomePage() {
                                 setSetupForm({ ...setupForm, admin_password: e.target.value })
                               }
                               placeholder="••••••••••••"
-                              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-3.5 pr-9 text-sm text-slate-900 outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                              className="w-full rounded-[5px] border border-slate-200 bg-white py-2 pl-3.5 pr-9 text-sm text-slate-900 outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
                             />
                             <button
                               type="button"
@@ -629,7 +636,7 @@ export default function HomePage() {
                       </span>
                       <button
                         type="submit"
-                        className="inline-flex items-center gap-2 rounded-xl bg-[#06122E] px-5 py-2.5 text-xs font-semibold text-[#67F5FF] shadow-md transition hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                        className="inline-flex items-center gap-2 rounded-[5px] bg-[#06122E] px-5 py-2.5 text-xs font-semibold text-[#67F5FF] shadow-md transition hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
                       >
                         <Rocket className="h-3.5 w-3.5" />
                         Initialize & Lock Setup

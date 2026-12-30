@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "PingDart Mail — Self-Hosted Email & Webmail",
+  title: "PingMail — Self-Hosted Email & Webmail",
   description: "Open-source self-hosted email server and webmail platform",
+  icons: {
+    icon: "/icon.png",
+  },
 };
 
 export default function RootLayout({
