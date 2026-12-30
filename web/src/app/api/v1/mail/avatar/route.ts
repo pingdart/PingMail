@@ -15,6 +15,34 @@ const MAIL_DATA_ROOT = path.resolve(
   process.env.MAIL_DATA_DIR ?? path.join(process.cwd(), "data", "mail")
 );
 
+const AVATAR_COLORS = [
+  "#0f172a",
+  "#0369a1",
+  "#0f766e",
+  "#4338ca",
+  "#7c3aed",
+  "#be123c",
+  "#b45309",
+];
+
+function svgInitialsResponse(email: string): Response {
+  const initial = (email.trim().charAt(0) || "?").toUpperCase().replace(/[^A-Z0-9?]/g, "?");
+  let hash = 0;
+  for (let i = 0; i < email.length; i += 1) {
+    hash = (hash * 31 + email.charCodeAt(i)) >>> 0;
+  }
+  const bg = AVATAR_COLORS[hash % AVATAR_COLORS.length];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="${bg}"/><text x="50%" y="53%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="26" font-weight="700">${initial}</text></svg>`;
+  return new Response(svg, {
+    status: 200,
+    headers: {
+      "Content-Type": "image/svg+xml; charset=utf-8",
+      "Cache-Control": "public, max-age=120",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
 async function fetchSafeExternalImage(rawUrl: string): Promise<{ bytes: Buffer; contentType: string } | null> {
   let parsed: URL;
   try {
@@ -110,7 +138,7 @@ export async function GET(req: Request) {
         // Fall through if missing
       }
     }
-    return fail("NOT_FOUND", "No local avatar set.", 404);
+    return svgInitialsResponse(email);
   }
 
   // 2. For external senders, check BIMI-Location / X-Avatar-URL header in .eml if message_id given
@@ -179,5 +207,5 @@ export async function GET(req: Request) {
     });
   }
 
-  return fail("NOT_FOUND", "No avatar found for sender.", 404);
+  return svgInitialsResponse(email);
 }

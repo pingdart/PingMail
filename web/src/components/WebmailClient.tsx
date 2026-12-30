@@ -203,7 +203,7 @@ export function WebmailClient({
   const [profile, setProfile] = useState<{ display_name: string; avatar_url: string | null } | null>(
     null
   );
-  const [avatarVersion, setAvatarVersion] = useState<number>(() => Date.now());
+  const [avatarVersion, setAvatarVersion] = useState<number>(1);
 
   const loadProfile = useCallback(async () => {
     const res = await fetch("/api/v1/mail/profile").then((r) => r.json()).catch(() => null);
@@ -212,7 +212,6 @@ export function WebmailClient({
         display_name: String(res.data.profile.display_name ?? ""),
         avatar_url: res.data.profile.avatar_url ?? null,
       });
-      setAvatarVersion(Date.now());
     }
   }, []);
 
@@ -794,7 +793,10 @@ export function WebmailClient({
               <WorkspaceSettingsApp
                 mailboxEmail={mailboxEmail}
                 onBackToMail={() => setSubView("mail")}
-                onProfileUpdated={loadProfile}
+                onProfileUpdated={() => {
+                  loadProfile();
+                  setAvatarVersion((v) => v + 1);
+                }}
               />
             </div>
           )}
