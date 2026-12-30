@@ -280,14 +280,16 @@ export function WorkspaceNotificationsApp({
                         {!n.is_read && (
                           <button
                             type="button"
+                            data-card-btn
                             onClick={() => markRead(n.id)}
-                            className="border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200"
+                            className="!h-8 !min-h-0 !rounded-[5px] border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200"
                           >
                             Mark read
                           </button>
                         )}
                         <button
                           type="button"
+                          data-icon-btn
                           onClick={async () => {
                             await fetch(
                               `/api/v1/workspace/notifications?id=${encodeURIComponent(n.id)}`,
@@ -295,7 +297,7 @@ export function WorkspaceNotificationsApp({
                             );
                             await load();
                           }}
-                          className="border border-rose-200 bg-rose-50 px-2 py-1 text-rose-600 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10"
+                          className="flex !h-8 !w-8 !min-h-0 items-center justify-center !rounded-[5px] border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
