@@ -87,6 +87,7 @@ export function WorkspaceDriveApp() {
   const [sharePassword, setSharePassword] = useState("");
   const [shareHours, setShareHours] = useState(168);
   const [openFolderMenu, setOpenFolderMenu] = useState<string | null>(null);
+  const [openFileMenu, setOpenFileMenu] = useState<string | null>(null);
   const [renamingFolder, setRenamingFolder] = useState<{ id: string; name: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
@@ -536,43 +537,31 @@ export function WorkspaceDriveApp() {
                     )}
                   </button>
 
-                  <div className="mt-2.5 min-w-0">
-                    <div className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                      {f.name}
-                    </div>
-                    <div className="text-[10px] text-slate-500">
-                      {formatBytes(f.size_bytes)} · v{f.version}
-                    </div>
-                    {f.shares.length > 0 && (
-                      <div className="mt-1 truncate font-mono text-[10px] text-[#0891b2]">
-                        {f.shares[0].has_password ? "🔒 " : ""}
-                        /api/v1/workspace/drive/share/{f.shares[0].share_token}
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                        {f.name}
                       </div>
-                    )}
-                  </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500">
+                        <span>{formatBytes(f.size_bytes)} · v{f.version}</span>
+                        {f.shares.length > 0 && (
+                          <span className="rounded bg-cyan-50 px-1.5 py-0.5 font-semibold text-[#0891b2] dark:bg-cyan-500/15 dark:text-[#67F5FF]">
+                            {f.shares[0].has_password ? "🔒 Protected" : "Public Link"}
+                          </span>
+                        )}
+                        {(f.permissions?.length ?? 0) > 0 && (
+                          <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                            {f.permissions!.length} user{f.permissions!.length > 1 ? "s" : ""}
+                          </span>
+                        )}
+                      </div>
+                    </div>
 
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1">
-                    {canPreview && (
-                      <button
-                        type="button"
-                        data-card-btn
-                        onClick={openPreview}
-                        className="flex !h-7 !min-h-0 items-center gap-1 !rounded-[5px] border border-slate-200 bg-white px-2 text-[10px] font-semibold dark:border-white/10 dark:bg-[#0b1d29]"
-                      >
-                        <Eye className="h-3 w-3" /> Preview
-                      </button>
-                    )}
-                    <a
-                      href={`/api/v1/workspace/drive/file/${f.id}?download=1`}
-                      className="flex !h-7 items-center gap-1 rounded-[5px] border border-slate-200 bg-white px-2 text-[10px] font-semibold dark:border-white/10 dark:bg-[#0b1d29]"
-                    >
-                      <Download className="h-3 w-3" />
-                    </a>
-                    {!f.is_trashed && f.is_owner && (
-                      <>
+                    <div className="relative flex shrink-0 items-center gap-1">
+                      {!f.is_trashed && f.is_owner && (
                         <button
                           type="button"
-                          data-card-btn
+                          data-icon-btn
                           onClick={async () => {
                             await fetch("/api/v1/workspace/drive", {
                               method: "PATCH",
@@ -581,75 +570,134 @@ export function WorkspaceDriveApp() {
                             });
                             await load();
                           }}
-                          className={`flex !h-7 !min-h-0 items-center !rounded-[5px] border px-2 text-[10px] ${
-                            f.is_starred
-                              ? "border-amber-300 bg-amber-50 text-amber-600"
-                              : "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-[#0b1d29]"
+                          className={`flex !h-7 !w-7 !min-h-0 items-center justify-center !rounded-[5px] transition hover:bg-slate-100 dark:hover:bg-white/10 ${
+                            f.is_starred ? "text-amber-500" : "text-slate-400"
                           }`}
                         >
-                          <Star className="h-3 w-3" />
+                          <Star className="h-3.5 w-3.5" />
                         </button>
-                        <button
-                          type="button"
-                          data-card-btn
-                          onClick={() => {
-                            setShareTarget(f);
-                            setSharePassword("");
-                          }}
-                          className="flex !h-7 !min-h-0 items-center gap-1 !rounded-[5px] border border-slate-200 bg-white px-2 text-[10px] font-semibold dark:border-white/10 dark:bg-[#0b1d29]"
-                        >
-                          <Link2 className="h-3 w-3" /> Share
-                        </button>
-                        <button
-                          type="button"
-                          data-card-btn
-                          onClick={async () => {
-                            await fetch("/api/v1/workspace/drive", {
-                              method: "PATCH",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ id: f.id, is_trashed: true }),
-                            });
-                            await load();
-                          }}
-                          className="flex !h-7 !min-h-0 items-center !rounded-[5px] border border-rose-200 bg-rose-50 px-2 text-[10px] text-rose-600 dark:border-rose-500/30 dark:bg-rose-500/10"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </>
-                    )}
-                    {f.is_trashed && f.is_owner && (
-                      <>
-                        <button
-                          type="button"
-                          data-card-btn
-                          onClick={async () => {
-                            await fetch("/api/v1/workspace/drive", {
-                              method: "PATCH",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ id: f.id, is_trashed: false }),
-                            });
-                            await load();
-                          }}
-                          className="flex !h-7 !min-h-0 items-center gap-1 !rounded-[5px] border border-slate-200 px-2 text-[10px] font-semibold dark:border-white/10"
-                        >
-                          <RotateCcw className="h-3 w-3" /> Restore
-                        </button>
-                        <button
-                          type="button"
-                          data-card-btn
-                          onClick={async () => {
-                            await fetch(
-                              `/api/v1/workspace/drive?id=${encodeURIComponent(f.id)}`,
-                              { method: "DELETE" }
-                            );
-                            await load();
-                          }}
-                          className="!h-7 !min-h-0 !rounded-[5px] bg-rose-600 px-2 text-[10px] font-semibold text-white"
-                        >
-                          Delete
-                        </button>
-                      </>
-                    )}
+                      )}
+                      <button
+                        type="button"
+                        data-icon-btn
+                        onClick={() =>
+                          setOpenFileMenu((prev) => (prev === f.id ? null : f.id))
+                        }
+                        className="flex !h-7 !w-7 !min-h-0 items-center justify-center !rounded-[5px] text-slate-500 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
+                      >
+                        <MoreVertical className="h-4 w-4" />
+                      </button>
+
+                      {openFileMenu === f.id && (
+                        <div className="absolute bottom-8 right-0 z-30 w-44 rounded-[5px] border border-slate-200 bg-white p-1.5 shadow-xl dark:border-white/10 dark:bg-[#06131c]">
+                          {canPreview && (
+                            <button
+                              type="button"
+                              data-card-btn
+                              onClick={() => {
+                                setOpenFileMenu(null);
+                                openPreview();
+                              }}
+                              className="flex w-full !min-h-0 items-center gap-2 !rounded-[5px] px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
+                            >
+                              <Eye className="h-3.5 w-3.5" /> Preview
+                            </button>
+                          )}
+                          <a
+                            href={`/api/v1/workspace/drive/file/${f.id}?download=1`}
+                            onClick={() => setOpenFileMenu(null)}
+                            className="flex w-full items-center gap-2 rounded-[5px] px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
+                          >
+                            <Download className="h-3.5 w-3.5" /> Download
+                          </a>
+                          {!f.is_trashed && f.is_owner && (
+                            <>
+                              <button
+                                type="button"
+                                data-card-btn
+                                onClick={() => {
+                                  setOpenFileMenu(null);
+                                  setShareTarget(f);
+                                  setShareMode("internal");
+                                  setInternalEmail("");
+                                  setSharePassword("");
+                                  setShareError(null);
+                                }}
+                                className="flex w-full !min-h-0 items-center gap-2 !rounded-[5px] px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
+                              >
+                                <Link2 className="h-3.5 w-3.5 text-[#0891b2]" /> Share
+                              </button>
+                              {f.shares.length > 0 && (
+                                <button
+                                  type="button"
+                                  data-card-btn
+                                  onClick={async () => {
+                                    const link = `${window.location.origin}/api/v1/workspace/drive/share/${f.shares[0].share_token}`;
+                                    await navigator.clipboard?.writeText(link).catch(() => undefined);
+                                    setOpenFileMenu(null);
+                                    setStatus("Share link copied to clipboard.");
+                                  }}
+                                  className="flex w-full !min-h-0 items-center gap-2 !rounded-[5px] px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
+                                >
+                                  <Share2 className="h-3.5 w-3.5 text-emerald-600" /> Copy Link
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                data-card-btn
+                                onClick={async () => {
+                                  setOpenFileMenu(null);
+                                  await fetch("/api/v1/workspace/drive", {
+                                    method: "PATCH",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ id: f.id, is_trashed: true }),
+                                  });
+                                  await load();
+                                }}
+                                className="flex w-full !min-h-0 items-center gap-2 !rounded-[5px] px-2.5 py-1.5 text-left text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" /> Move to Trash
+                              </button>
+                            </>
+                          )}
+                          {f.is_trashed && f.is_owner && (
+                            <>
+                              <button
+                                type="button"
+                                data-card-btn
+                                onClick={async () => {
+                                  setOpenFileMenu(null);
+                                  await fetch("/api/v1/workspace/drive", {
+                                    method: "PATCH",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ id: f.id, is_trashed: false }),
+                                  });
+                                  await load();
+                                }}
+                                className="flex w-full !min-h-0 items-center gap-2 !rounded-[5px] px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200"
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" /> Restore
+                              </button>
+                              <button
+                                type="button"
+                                data-card-btn
+                                onClick={async () => {
+                                  setOpenFileMenu(null);
+                                  await fetch(
+                                    `/api/v1/workspace/drive?id=${encodeURIComponent(f.id)}`,
+                                    { method: "DELETE" }
+                                  );
+                                  await load();
+                                }}
+                                className="flex w-full !min-h-0 items-center gap-2 !rounded-[5px] px-2.5 py-1.5 text-left text-xs font-medium text-rose-600 hover:bg-rose-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" /> Delete Forever
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
