@@ -467,50 +467,71 @@ export function AppWorkspace({
           {/* Right Header Workspace Bar */}
           <div className="flex flex-1 items-center justify-between gap-4 px-5 md:px-8">
             <div className="hidden items-center gap-2.5 sm:flex">
-              <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
-                <span
-                  className={`h-2 w-2 rounded-full ${health?.database === "healthy" || health?.mysql === "healthy" || health?.sqlite === "healthy"
-                    ? "bg-emerald-500"
-                    : "bg-amber-500"
-                    }`}
-                />
-                <span>
-                  {mode === "admin"
-                    ? "Control Plane"
-                    : mode === "webmail"
-                      ? "Webmail Portal"
-                      : "Setup Wizard"}
+              {mode === "webmail" ? (
+                <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+                  <span
+                    className={`h-2 w-2 rounded-full ${health?.database === "healthy" || health?.mysql === "healthy" || health?.sqlite === "healthy"
+                      ? "bg-emerald-500"
+                      : "bg-amber-500"
+                      }`}
+                  />
+                  <span>Secure Webmail</span>
                 </span>
-                <span className="text-slate-300 dark:text-white/20">·</span>
-                <span className="font-mono text-[11px] text-slate-500 dark:text-cyan-200/80">
-                  {health?.database_engine === "sqlite" ? "SQLite" : "MySQL 8"}
+              ) : (
+                <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+                  <span
+                    className={`h-2 w-2 rounded-full ${health?.database === "healthy" || health?.mysql === "healthy" || health?.sqlite === "healthy"
+                      ? "bg-emerald-500"
+                      : "bg-amber-500"
+                      }`}
+                  />
+                  <span>
+                    {mode === "admin" ? "Control Plane" : "Setup Wizard"}
+                  </span>
+                  <span className="text-slate-300 dark:text-white/20">·</span>
+                  <span className="font-mono text-[11px] text-slate-500 dark:text-cyan-200/80">
+                    {health?.database_engine === "sqlite" ? "SQLite" : "MySQL 8"}
+                  </span>
                 </span>
-              </span>
+              )}
             </div>
 
             <div className="ml-auto flex items-center gap-2.5">
-              {/* Segmented Workspace Switcher */}
-              <nav className="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-[#0b1d29]">
-                {(
-                  [
-                    ["admin", "Admin", User],
-                    ["webmail", "Webmail", Mail],
-                    ...(setupCompleted === false ? ([["setup", "Setup", Settings]] as const) : []),
-                  ] as const
-                ).map(([key, label, Icon]) => (
+              {/* Segmented Workspace Switcher (shown for Admin/Setup, or in Webmail only when an Admin is signed in) */}
+              {mode !== "webmail" ? (
+                <nav className="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-[#0b1d29]">
+                  {(
+                    [
+                      ["admin", "Admin", User],
+                      ["webmail", "Webmail", Mail],
+                      ...(setupCompleted === false ? ([["setup", "Setup", Settings]] as const) : []),
+                    ] as const
+                  ).map(([key, label, Icon]) => (
+                    <button
+                      key={key}
+                      onClick={() => navigateMode(key)}
+                      className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold transition ${mode === key
+                        ? "bg-[#06122E] text-[#67F5FF] shadow-xs dark:bg-[#67F5FF] dark:text-[#06122E]"
+                        : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                        }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {label}
+                    </button>
+                  ))}
+                </nav>
+              ) : (
+                user && (
                   <button
-                    key={key}
-                    onClick={() => navigateMode(key)}
-                    className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold transition ${mode === key
-                      ? "bg-[#06122E] text-[#67F5FF] shadow-xs dark:bg-[#67F5FF] dark:text-[#06122E]"
-                      : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-                      }`}
+                    type="button"
+                    onClick={() => navigateMode("admin")}
+                    className="flex items-center gap-1.5 border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200 dark:hover:bg-white/5"
                   >
-                    <Icon className="h-3.5 w-3.5" />
-                    {label}
+                    <User className="h-3.5 w-3.5" />
+                    Admin Console
                   </button>
-                ))}
-              </nav>
+                )
+              )}
 
               <button
                 type="button"
@@ -522,24 +543,37 @@ export function AppWorkspace({
                 {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </button>
 
-              {user && (
+              {mode === "webmail" ? (
                 <button
-                  onClick={async () => {
-                    await fetch("/api/v1/auth/logout", { method: "POST" });
-                    cachedUser = null;
-                    cachedOverview = null;
-                    cachedUpdates = null;
-                    writeSessionCache("pingdart_auth_user", null);
-                    writeSessionCache("pingdart_overview", null);
-                    setUser(null);
-                    setOverview(null);
-                    setUpdates(null);
+                  type="button"
+                  onClick={() => {
+                    window.dispatchEvent(new Event("pingdart-webmail-logout"));
                   }}
                   className="flex items-center gap-1.5 border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
                 >
                   <LogOut className="h-3.5 w-3.5" />
-                  Logout
+                  Sign Out
                 </button>
+              ) : (
+                user && (
+                  <button
+                    onClick={async () => {
+                      await fetch("/api/v1/auth/logout", { method: "POST" });
+                      cachedUser = null;
+                      cachedOverview = null;
+                      cachedUpdates = null;
+                      writeSessionCache("pingdart_auth_user", null);
+                      writeSessionCache("pingdart_overview", null);
+                      setUser(null);
+                      setOverview(null);
+                      setUpdates(null);
+                    }}
+                    className="flex items-center gap-1.5 border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    Logout
+                  </button>
+                )
               )}
             </div>
           </div>
