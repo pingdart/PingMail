@@ -8,9 +8,13 @@ import {
   Folder,
   FolderOpen,
   Link2,
+  Lock,
+  MoreVertical,
+  Pencil,
   Plus,
   RotateCcw,
   Search,
+  Share2,
   Star,
   Trash2,
   Upload,
@@ -57,6 +61,8 @@ export function WorkspaceDriveApp() {
   const [status, setStatus] = useState<string | null>(null);
   const [newFolderName, setNewFolderName] = useState("");
   const [previewFile, setPreviewFile] = useState<DriveFile | null>(null);
+  const [openFolderMenu, setOpenFolderMenu] = useState<string | null>(null);
+  const [renamingFolder, setRenamingFolder] = useState<{ id: string; name: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -276,17 +282,148 @@ export function WorkspaceDriveApp() {
       {view === "files" && folders.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {folders.map((fld) => (
-            <button
+            <div
               key={fld.id}
-              type="button"
-              onClick={() => setFolderId(fld.id)}
-              className="flex items-center gap-3 rounded-[10px] border border-slate-200 bg-white p-3.5 text-left shadow-2xs hover:border-[#0891b2] dark:border-white/10 dark:bg-[#0b1d29]"
+              className="group relative flex items-center justify-between gap-2 rounded-[5px] border border-slate-200 bg-white p-3.5 shadow-2xs transition hover:border-[#0891b2] dark:border-white/10 dark:bg-[#0b1d29]"
             >
-              <Folder className="h-5 w-5 text-[#0891b2]" />
-              <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                {fld.name}
-              </span>
-            </button>
+              {renamingFolder?.id === fld.id ? (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!renamingFolder.name.trim()) return;
+                    await fetch("/api/v1/workspace/drive", {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        target: "folder",
+                        id: fld.id,
+                        name: renamingFolder.name.trim(),
+                      }),
+                    });
+                    setRenamingFolder(null);
+                    setStatus("Folder renamed.");
+                    await load();
+                  }}
+                  className="flex flex-1 items-center gap-1.5"
+                >
+                  <input
+                    autoFocus
+                    value={renamingFolder.name}
+                    onChange={(e) =>
+                      setRenamingFolder({ id: fld.id, name: e.target.value })
+                    }
+                    className="!h-7 !min-h-0 flex-1 !rounded-[5px] border border-[#0891b2] bg-slate-50 px-2 text-xs dark:bg-[#06131c] dark:text-white"
+                  />
+                  <button
+                    type="submit"
+                    data-card-btn
+                    className="!h-7 !min-h-0 !rounded-[5px] bg-[#06122E] px-2 text-[10px] font-semibold text-[#67F5FF]"
+                  >
+                    Save
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  data-card-btn
+                  onClick={() => setFolderId(fld.id)}
+                  className="flex min-w-0 flex-1 !min-h-0 items-center gap-2.5 !rounded-[5px] text-left"
+                >
+                  <Folder className="h-5 w-5 shrink-0 text-[#0891b2]" />
+                  <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                    {fld.name}
+                  </span>
+                  {fld.is_shared ? (
+                    <Share2 className="h-3 w-3 shrink-0 text-emerald-500" />
+                  ) : (
+                    <Lock className="h-3 w-3 shrink-0 text-slate-400" />
+                  )}
+                </button>
+              )}
+
+              <div className="relative">
+                <button
+                  type="button"
+                  data-icon-btn
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setOpenFolderMenu((prev) => (prev === fld.id ? null : fld.id));
+                  }}
+                  className={`flex !h-7 !w-7 !min-h-0 items-center justify-center !rounded-[5px] text-slate-500 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10 ${
+                    openFolderMenu === fld.id
+                      ? "opacity-100"
+                      : "opacity-0 group-hover:opacity-100"
+                  }`}
+                >
+                  <MoreVertical className="h-4 w-4" />
+                </button>
+
+                {openFolderMenu === fld.id && (
+                  <div className="absolute right-0 top-8 z-30 w-40 rounded-[5px] border border-slate-200 bg-white p-1.5 shadow-lg dark:border-white/10 dark:bg-[#06131c]">
+                    <button
+                      type="button"
+                      data-card-btn
+                      onClick={() => {
+                        setRenamingFolder({ id: fld.id, name: fld.name });
+                        setOpenFolderMenu(null);
+                      }}
+                      className="flex w-full !min-h-0 items-center gap-2 !rounded-[5px] px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
+                    >
+                      <Pencil className="h-3.5 w-3.5" /> Rename
+                    </button>
+                    <button
+                      type="button"
+                      data-card-btn
+                      onClick={async () => {
+                        await fetch("/api/v1/workspace/drive", {
+                          method: "PATCH",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            target: "folder",
+                            id: fld.id,
+                            is_shared: !fld.is_shared,
+                          }),
+                        });
+                        setOpenFolderMenu(null);
+                        setStatus(
+                          !fld.is_shared
+                            ? `Folder "${fld.name}" shared with organization.`
+                            : `Folder "${fld.name}" locked to private.`
+                        );
+                        await load();
+                      }}
+                      className="flex w-full !min-h-0 items-center gap-2 !rounded-[5px] px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
+                    >
+                      {fld.is_shared ? (
+                        <>
+                          <Lock className="h-3.5 w-3.5 text-amber-600" /> Make Private
+                        </>
+                      ) : (
+                        <>
+                          <Share2 className="h-3.5 w-3.5 text-emerald-600" /> Share Folder
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      data-card-btn
+                      onClick={async () => {
+                        await fetch(
+                          `/api/v1/workspace/drive?folder_id=${encodeURIComponent(fld.id)}`,
+                          { method: "DELETE" }
+                        );
+                        setOpenFolderMenu(null);
+                        setStatus(`Folder "${fld.name}" deleted.`);
+                        await load();
+                      }}
+                      className="flex w-full !min-h-0 items-center gap-2 !rounded-[5px] px-2.5 py-1.5 text-left text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Delete
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
           ))}
         </div>
       )}

@@ -286,7 +286,28 @@ export async function PATCH(req: Request) {
   }
 
   const id = typeof body.id === "string" ? body.id.trim() : "";
-  if (!id) return fail("VALIDATION_ERROR", "File id is required.", 400);
+  if (!id) return fail("VALIDATION_ERROR", "id is required.", 400);
+
+  if (body.target === "folder") {
+    const [fRows] = await getPool().query<mysql.RowDataPacket[]>(
+      "SELECT id FROM workspace_drive_folders WHERE id = ? AND owner_mailbox_id = ? LIMIT 1",
+      [id, mailbox.id]
+    );
+    if (fRows.length === 0) return fail("NOT_FOUND", "Folder not found.", 404);
+    if (typeof body.name === "string" && body.name.trim()) {
+      await getPool().query(
+        "UPDATE workspace_drive_folders SET name = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+        [body.name.trim().replace(/[/\\]/g, "_"), id]
+      );
+    }
+    if (typeof body.is_shared === "boolean") {
+      await getPool().query(
+        "UPDATE workspace_drive_folders SET is_shared = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+        [body.is_shared, id]
+      );
+    }
+    return ok({ id, updated: true });
+  }
 
   const [rows] = await getPool().query<mysql.RowDataPacket[]>(
     "SELECT id FROM workspace_drive_files WHERE id = ? AND owner_mailbox_id = ? LIMIT 1",
@@ -331,6 +352,19 @@ export async function DELETE(req: Request) {
   const { mailbox } = access.ctx;
 
   const url = new URL(req.url);
+  const folderId = url.searchParams.get("folder_id")?.trim() ?? "";
+  if (folderId) {
+    await getPool().query(
+      "UPDATE workspace_drive_files SET folder_id = NULL WHERE folder_id = ? AND owner_mailbox_id = ?",
+      [folderId, mailbox.id]
+    );
+    await getPool().query(
+      "DELETE FROM workspace_drive_folders WHERE id = ? AND owner_mailbox_id = ?",
+      [folderId, mailbox.id]
+    );
+    return ok({ deleted_folder: folderId });
+  }
+
   const id = url.searchParams.get("id")?.trim() ?? "";
   if (!id) return fail("VALIDATION_ERROR", "File id is required.", 400);
 
