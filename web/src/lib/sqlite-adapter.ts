@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { getRuntimeConfig } from "./runtime-config.ts";
 
 export interface SqliteResultSetHeader {
   affectedRows: number;
@@ -24,16 +25,25 @@ export interface DbPoolLike {
 }
 
 let sqliteInstance: DatabaseSync | null = null;
+let sqliteInstancePath: string | null = null;
 
 export function getSqlitePath(): string {
-  return process.env.SQLITE_PATH ?? path.resolve(process.cwd(), "data/pingmail.sqlite");
+  return process.env.SQLITE_PATH ?? getRuntimeConfig().sqlite_path;
 }
 
 export function getSqliteDb(): DatabaseSync {
-  if (!sqliteInstance) {
-    const dbPath = getSqlitePath();
+  const dbPath = getSqlitePath();
+  if (!sqliteInstance || sqliteInstancePath !== dbPath) {
+    if (sqliteInstance) {
+      try {
+        sqliteInstance.close();
+      } catch {
+        // Ignore close errors
+      }
+    }
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     sqliteInstance = new DatabaseSync(dbPath);
+    sqliteInstancePath = dbPath;
     sqliteInstance.exec("PRAGMA journal_mode = WAL;");
     sqliteInstance.exec("PRAGMA foreign_keys = ON;");
     sqliteInstance.exec("PRAGMA busy_timeout = 5000;");

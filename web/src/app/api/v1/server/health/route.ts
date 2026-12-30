@@ -1,6 +1,7 @@
 import net from "node:net";
 import { ok } from "@/lib/api-response";
 import { getActiveDbDriver, isMysqlReachable } from "@/lib/db";
+import { getInternalApiUrl, getRedisUrl, getRuntimeConfig } from "@/lib/runtime-config";
 import { getSqliteDb } from "@/lib/sqlite-adapter";
 
 async function checkDatabase(): Promise<{
@@ -9,12 +10,38 @@ async function checkDatabase(): Promise<{
   database: string;
   database_engine: "mysql" | "sqlite";
 }> {
+  const cfg = getRuntimeConfig();
+  if (cfg.db_driver === "sqlite") {
+    let sqliteStatus = "unreachable";
+    try {
+      getSqliteDb().prepare("SELECT 1").get();
+      sqliteStatus = "healthy";
+    } catch {
+      sqliteStatus = "unreachable";
+    }
+    return {
+      mysql: "disabled",
+      sqlite: sqliteStatus,
+      database: sqliteStatus,
+      database_engine: "sqlite",
+    };
+  }
+
   const mysqlOk = await isMysqlReachable();
   if (mysqlOk) {
     return {
       mysql: "healthy",
       sqlite: "standby",
       database: "healthy",
+      database_engine: "mysql",
+    };
+  }
+
+  if (cfg.db_driver === "mysql") {
+    return {
+      mysql: "unreachable",
+      sqlite: "standby",
+      database: "unreachable",
       database_engine: "mysql",
     };
   }
@@ -37,9 +64,9 @@ async function checkDatabase(): Promise<{
 }
 
 async function checkRedis(): Promise<string> {
-  const redisUrl = process.env.REDIS_URL;
-  let host = process.env.REDIS_HOST ?? "127.0.0.1";
-  let port = Number(process.env.REDIS_PORT ?? "6379");
+  const redisUrl = getRedisUrl();
+  let host = "127.0.0.1";
+  let port = 6379;
 
   if (redisUrl) {
     try {
@@ -69,7 +96,7 @@ async function checkRedis(): Promise<string> {
 }
 
 async function checkRustEngine(): Promise<string> {
-  const internalUrl = process.env.INTERNAL_API_URL ?? "http://127.0.0.1:8080";
+  const internalUrl = getInternalApiUrl();
   try {
     const res = await fetch(`${internalUrl}/internal/health`, {
       signal: AbortSignal.timeout(1500),

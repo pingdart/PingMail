@@ -1,4 +1,5 @@
 import mysql from "mysql2/promise";
+import { getRuntimeConfig } from "./runtime-config.ts";
 import { createSqlitePool, type DbConnectionLike, type DbPoolLike } from "./sqlite-adapter.ts";
 
 let mysqlPool: mysql.Pool | null = null;
@@ -8,13 +9,24 @@ let cachedDriver: { driver: "mysql" | "sqlite"; checkedAt: number } | null = nul
 const DRIVER_CACHE_TTL_MS = 10_000;
 
 export function getDbConfig() {
+  const cfg = getRuntimeConfig();
   return {
-    host: process.env.MYSQL_HOST ?? "127.0.0.1",
-    port: Number(process.env.MYSQL_PORT ?? "3306"),
-    database: process.env.MYSQL_DATABASE ?? "pingdart_mail",
-    user: process.env.MYSQL_USER ?? "pingdart",
-    password: process.env.MYSQL_PASSWORD ?? "",
+    host: cfg.mysql_host,
+    port: cfg.mysql_port,
+    database: cfg.mysql_database,
+    user: cfg.mysql_user,
+    password: cfg.mysql_password,
   };
+}
+
+export async function resetDbPools(): Promise<void> {
+  cachedDriver = null;
+  sqlitePool = null;
+  if (mysqlPool) {
+    const old = mysqlPool;
+    mysqlPool = null;
+    await old.end().catch(() => {});
+  }
 }
 
 export function getMysqlPool(): mysql.Pool {
@@ -24,7 +36,7 @@ export function getMysqlPool(): mysql.Pool {
       ...cfg,
       waitForConnections: true,
       connectionLimit: 10,
-      connectTimeout: 1000,
+      connectTimeout: 1500,
       charset: "utf8mb4",
     });
   }
@@ -32,7 +44,7 @@ export function getMysqlPool(): mysql.Pool {
 }
 
 export async function isMysqlReachable(): Promise<boolean> {
-  if (process.env.DB_DRIVER === "sqlite") {
+  if (getRuntimeConfig().db_driver === "sqlite") {
     return false;
   }
   try {
@@ -44,10 +56,11 @@ export async function isMysqlReachable(): Promise<boolean> {
 }
 
 export async function getActiveDbDriver(forceRefresh = false): Promise<"mysql" | "sqlite"> {
-  if (process.env.DB_DRIVER === "sqlite") {
+  const configured = getRuntimeConfig().db_driver;
+  if (configured === "sqlite") {
     return "sqlite";
   }
-  if (process.env.DB_DRIVER === "mysql") {
+  if (configured === "mysql") {
     return "mysql";
   }
   if (!forceRefresh && cachedDriver && Date.now() - cachedDriver.checkedAt < DRIVER_CACHE_TTL_MS) {
@@ -81,10 +94,7 @@ export function getPool(): mysql.Pool {
       return target.getConnection();
     },
     async end() {
-      if (mysqlPool) {
-        await mysqlPool.end();
-        mysqlPool = null;
-      }
+      await resetDbPools();
     },
   };
   return proxy as unknown as mysql.Pool;

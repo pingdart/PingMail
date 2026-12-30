@@ -80,8 +80,8 @@ const SETUP_STEPS = [
     icon: Shield,
   },
   {
-    short: "MySQL Initialization",
-    full: "Forward-Only MySQL 8 Schema Initialization",
+    short: "Database & Remote",
+    full: "Database (MySQL 8 / SQLite) & Remote Services",
     icon: Database,
   },
   {
@@ -138,6 +138,20 @@ export default function HomePage() {
   });
   const [setupMsg, setSetupMsg] = useState<string | null>(null);
 
+  const [connForm, setConnForm] = useState({
+    db_driver: "auto" as "auto" | "mysql" | "sqlite",
+    mysql_host: "127.0.0.1",
+    mysql_port: "3306",
+    mysql_database: "pingdart_mail",
+    mysql_user: "pingdart",
+    mysql_password: "",
+    sqlite_path: "",
+    internal_api_url: "http://127.0.0.1:8080",
+    redis_url: "redis://127.0.0.1:6379",
+  });
+  const [connTesting, setConnTesting] = useState(false);
+  const [connMsg, setConnMsg] = useState<string | null>(null);
+
   const databaseReady =
     health?.mysql === "healthy" || health?.sqlite === "healthy" || health?.database === "healthy";
   const servicesReady = health?.control_plane === "healthy" && databaseReady;
@@ -151,7 +165,7 @@ export default function HomePage() {
     if (step === 0) return servicesReady;
     if (step === 1) return step2Valid;
     if (step === 2) return step3Valid;
-    if (step === 3) return true;
+    if (step === 3) return servicesReady;
     return false;
   };
 
@@ -207,6 +221,25 @@ export default function HomePage() {
           if (!res.data.setup_completed) {
             setMode("setup");
           }
+        }
+      })
+      .catch(() => { });
+
+    fetch("/api/v1/setup/connection")
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.success && res.data) {
+          setConnForm((prev) => ({
+            ...prev,
+            db_driver: res.data.db_driver ?? "auto",
+            mysql_host: res.data.mysql_host ?? prev.mysql_host,
+            mysql_port: String(res.data.mysql_port ?? 3306),
+            mysql_database: res.data.mysql_database ?? prev.mysql_database,
+            mysql_user: res.data.mysql_user ?? prev.mysql_user,
+            sqlite_path: res.data.sqlite_path ?? prev.sqlite_path,
+            internal_api_url: res.data.internal_api_url ?? prev.internal_api_url,
+            redis_url: res.data.redis_url ?? prev.redis_url,
+          }));
         }
       })
       .catch(() => { });
@@ -578,9 +611,18 @@ export default function HomePage() {
                             </div>
                           ))}
                         </div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Outbound TCP port 25 is tested during VPS preflight (`scripts/ph2/ph2-preflight.sh`). If blocked by your cloud provider, configure an optional SMTP smarthost in `.env`.
-                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Outbound TCP port 25 is tested during VPS preflight (`scripts/ph2/ph2-preflight.sh`). You can also configure remote MySQL, SQLite, Redis, or Rust Engine (:8080) in Step 4.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setActiveStep(3)}
+                            className="shrink-0 border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#06122E] hover:bg-slate-50 dark:border-white/10 dark:bg-[#06131c] dark:text-[#67F5FF]"
+                          >
+                            Configure DB / Remote Engine
+                          </button>
+                        </div>
                       </div>
                     )}
 
@@ -707,17 +749,210 @@ export default function HomePage() {
                       </div>
                     )}
 
-                    {/* Step 4: Forward-Only MySQL 8 Schema Initialization */}
+                    {/* Step 4: Database (MySQL 8 / SQLite) & Remote Services */}
                     {activeStep === 3 && (
-                      <div className="space-y-2.5 rounded-[8px] border border-slate-200 bg-slate-50/70 p-4 text-xs dark:border-white/10 dark:bg-[#06131c]/60">
-                        <div className="font-semibold text-slate-800 dark:text-white">
-                          Forward-Only Migration Policy (`0001` – `0008`)
+                      <div className="space-y-4">
+                        <div className="space-y-2">
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            Database Engine (Local or Remote)
+                          </label>
+                          <div className="grid gap-2 sm:grid-cols-3">
+                            {(
+                              [
+                                ["auto", "Auto (MySQL → SQLite)"],
+                                ["sqlite", "SQLite (Local)"],
+                                ["mysql", "MySQL 8 (Local / Remote)"],
+                              ] as const
+                            ).map(([driver, label]) => (
+                              <button
+                                key={driver}
+                                type="button"
+                                onClick={() => setConnForm({ ...connForm, db_driver: driver })}
+                                className={`border px-3 py-2 text-xs font-semibold transition ${
+                                  connForm.db_driver === driver
+                                    ? "border-[#06122E] bg-[#06122E] text-[#67F5FF] dark:border-[#67F5FF] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                        <ul className="list-disc space-y-1 pl-4 text-slate-600 dark:text-slate-300">
-                          <li>Acquires crash-safe MySQL advisory lock (`GET_LOCK`) before running.</li>
-                          <li>Verifies SHA-256 checksums and halts on interrupted `pending`/`failed` runs.</li>
-                          <li>Zero destructive `DROP TABLE` or automatic `DOWN` migrations.</li>
-                        </ul>
+
+                        {connForm.db_driver !== "sqlite" && (
+                          <div className="grid gap-3 rounded-[8px] border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 dark:border-white/10 dark:bg-[#06131c]/60">
+                            <div>
+                              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                MySQL Host (Local or Remote IP/Domain)
+                              </label>
+                              <input
+                                type="text"
+                                value={connForm.mysql_host}
+                                onChange={(e) =>
+                                  setConnForm({ ...connForm, mysql_host: e.target.value })
+                                }
+                                placeholder="127.0.0.1 or db.example.com"
+                                className="w-full border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                MySQL Port
+                              </label>
+                              <input
+                                type="text"
+                                value={connForm.mysql_port}
+                                onChange={(e) =>
+                                  setConnForm({ ...connForm, mysql_port: e.target.value })
+                                }
+                                placeholder="3306"
+                                className="w-full border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                Database Name
+                              </label>
+                              <input
+                                type="text"
+                                value={connForm.mysql_database}
+                                onChange={(e) =>
+                                  setConnForm({ ...connForm, mysql_database: e.target.value })
+                                }
+                                placeholder="pingdart_mail"
+                                className="w-full border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                MySQL Username
+                              </label>
+                              <input
+                                type="text"
+                                value={connForm.mysql_user}
+                                onChange={(e) =>
+                                  setConnForm({ ...connForm, mysql_user: e.target.value })
+                                }
+                                placeholder="pingdart"
+                                className="w-full border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                              />
+                            </div>
+                            <div className="sm:col-span-2">
+                              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                MySQL Password
+                              </label>
+                              <input
+                                type="password"
+                                value={connForm.mysql_password}
+                                onChange={(e) =>
+                                  setConnForm({ ...connForm, mysql_password: e.target.value })
+                                }
+                                placeholder="Leave blank to keep existing password"
+                                className="w-full border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {connForm.db_driver !== "mysql" && (
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                              SQLite File Path
+                            </label>
+                            <input
+                              type="text"
+                              value={connForm.sqlite_path}
+                              onChange={(e) =>
+                                setConnForm({ ...connForm, sqlite_path: e.target.value })
+                              }
+                              placeholder="data/pingmail.sqlite"
+                              className="w-full border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                            />
+                          </div>
+                        )}
+
+                        <div className="grid gap-3 rounded-[8px] border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 dark:border-white/10 dark:bg-[#06131c]/60">
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                              Rust Engine URL (:8080 Local or Remote)
+                            </label>
+                            <input
+                              type="url"
+                              value={connForm.internal_api_url}
+                              onChange={(e) =>
+                                setConnForm({ ...connForm, internal_api_url: e.target.value })
+                              }
+                              placeholder="http://127.0.0.1:8080"
+                              className="w-full border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                              Redis URL (Local or Remote)
+                            </label>
+                            <input
+                              type="text"
+                              value={connForm.redis_url}
+                              onChange={(e) =>
+                                setConnForm({ ...connForm, redis_url: e.target.value })
+                              }
+                              placeholder="redis://127.0.0.1:6379"
+                              className="w-full border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <button
+                            type="button"
+                            disabled={connTesting}
+                            onClick={async () => {
+                              setConnTesting(true);
+                              setConnMsg(null);
+                              try {
+                                const res = await fetch("/api/v1/setup/connection", {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({
+                                    ...connForm,
+                                    mysql_port: Number(connForm.mysql_port) || 3306,
+                                  }),
+                                }).then((r) => r.json());
+                                if (res.success) {
+                                  const h = res.data.health;
+                                  setHealth((prev) =>
+                                    prev
+                                      ? { ...prev, ...h }
+                                      : {
+                                          control_plane: "healthy",
+                                          version: "0.1.0",
+                                          ...h,
+                                        }
+                                  );
+                                  setConnMsg(
+                                    `Saved! Database: ${h.database} (${h.database_engine}) · Rust Engine: ${h.mail_engine} · Redis: ${h.redis}`
+                                  );
+                                } else {
+                                  setConnMsg(res.error?.message ?? "Failed to save connections.");
+                                }
+                              } catch {
+                                setConnMsg("Failed to test connections.");
+                              } finally {
+                                setConnTesting(false);
+                              }
+                            }}
+                            className="inline-flex items-center gap-2 bg-[#06122E] px-4 py-2 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] disabled:opacity-45 dark:bg-[#67F5FF] dark:text-[#06122E]"
+                          >
+                            <RefreshCw className={`h-3.5 w-3.5 ${connTesting ? "animate-spin" : ""}`} />
+                            {connTesting ? "Testing..." : "Test & Save Connections"}
+                          </button>
+                          {connMsg && (
+                            <span className="text-xs font-medium text-[#06122E] dark:text-[#67F5FF]">
+                              {connMsg}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     )}
 

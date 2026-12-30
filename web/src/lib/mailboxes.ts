@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type mysql from "mysql2/promise";
 import { hashPassword } from "./crypto.ts";
 import { getPool } from "./db.ts";
+import { getInternalApiUrl } from "./runtime-config.ts";
 
 export interface MailboxSummary {
   id: string;
@@ -360,7 +361,7 @@ export async function resetMailboxPassword(
     await conn.commit();
 
     // Best-effort cache invalidation on Rust Data Plane (:8080).
-    const internalUrl = process.env.INTERNAL_API_URL ?? "http://127.0.0.1:8080";
+    const internalUrl = getInternalApiUrl();
     const internalSecret = process.env.INTERNAL_API_SECRET ?? "";
     if (internalSecret) {
       await fetch(`${internalUrl}/internal/auth/invalidate`, {

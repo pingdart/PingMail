@@ -1,6 +1,7 @@
 import type mysql from "mysql2/promise";
 import { fail, ok } from "@/lib/api-response";
 import { getPool } from "@/lib/db";
+import { getInternalApiUrl } from "@/lib/runtime-config";
 import { requireAdmin } from "@/lib/rbac";
 
 export async function GET() {
@@ -19,7 +20,7 @@ export async function GET() {
       "SELECT version, status, applied_at FROM schema_migrations ORDER BY version DESC LIMIT 10"
     );
 
-    const internalUrl = process.env.INTERNAL_API_URL ?? "http://127.0.0.1:8080";
+    const internalUrl = getInternalApiUrl();
     const internalSecret = process.env.INTERNAL_API_SECRET ?? "";
     let queueStats: Record<string, unknown> | null = null;
 
