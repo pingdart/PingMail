@@ -1,0 +1,106 @@
+import crypto from "node:crypto";
+import type mysql from "mysql2/promise";
+import { fail, ok } from "@/lib/api-response";
+import { isSameOriginRequest } from "@/lib/csrf";
+import { getPool } from "@/lib/db";
+import { FREE_ENTITLEMENTS, verifyOfflineLicenseToken } from "@/lib/licensing";
+import { requireAdmin } from "@/lib/rbac";
+
+function getInstallationId(): string {
+  return process.env.INSTALLATION_ID ?? "local-dev-installation";
+}
+
+export async function GET() {
+  const auth = await requireAdmin();
+  if (auth.response) return auth.response;
+
+  const [rows] = await getPool().query<mysql.RowDataPacket[]>(
+    "SELECT id, license_key, edition, status, max_domains, max_mailboxes, expires_at, grace_period_days, last_verified_at FROM licenses ORDER BY updated_at DESC LIMIT 1"
+  );
+
+  const row = rows[0];
+  return ok({
+    installation_id: getInstallationId(),
+    license: row ?? {
+      edition: "free",
+      status: "active",
+      ...FREE_ENTITLEMENTS,
+    },
+  });
+}
+
+export async function POST(req: Request) {
+  if (!isSameOriginRequest(req)) return fail("CSRF_REJECTED", "Cross-origin rejected.", 403);
+  const auth = await requireAdmin();
+  if (auth.response) return auth.response;
+
+  let body: { signed_token?: string; action?: "activate" | "deactivate" };
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    return fail("INVALID_JSON", "Request body must be valid JSON.", 400);
+  }
+
+  const pool = getPool();
+  if (body.action === "deactivate") {
+    await pool.query("UPDATE licenses SET status = 'revoked' WHERE status = 'active'");
+    await pool.query(
+      "INSERT INTO license_audit_logs (id, action, details) VALUES (?, 'license.deactivated', ?)",
+      [crypto.randomUUID(), JSON.stringify({ actor_id: auth.user.id })]
+    );
+    return ok({ edition: "free", entitlements: FREE_ENTITLEMENTS });
+  }
+
+  const token = body.signed_token ?? "";
+  const publicKey = process.env.PINGDART_LICENSE_PUBLIC_KEY ?? "";
+  if (!token || !publicKey) {
+    return fail(
+      "LICENSE_CONFIG_ERROR",
+      "Signed license token and PINGDART_LICENSE_PUBLIC_KEY are required.",
+      400
+    );
+  }
+
+  const verified = verifyOfflineLicenseToken(token, publicKey, getInstallationId());
+  if (!verified.valid || !verified.payload) {
+    return fail("INVALID_LICENSE", verified.reason ?? "License verification failed.", 400);
+  }
+
+  const p = verified.payload;
+  const expiresAt = p.expires_at ? new Date(p.expires_at * 1000) : null;
+
+  await pool.query(
+    `INSERT INTO licenses (id, license_key, installation_id, edition, status, max_domains, max_mailboxes, signed_token, expires_at, grace_period_days, last_verified_at)
+     VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+     ON DUPLICATE KEY UPDATE
+       edition = VALUES(edition),
+       status = 'active',
+       max_domains = VALUES(max_domains),
+       max_mailboxes = VALUES(max_mailboxes),
+       signed_token = VALUES(signed_token),
+       expires_at = VALUES(expires_at),
+       last_verified_at = CURRENT_TIMESTAMP`,
+    [
+      p.license_id,
+      p.license_id,
+      p.installation_id,
+      p.edition,
+      p.entitlements.max_domains,
+      p.entitlements.max_mailboxes,
+      token,
+      expiresAt,
+      p.grace_period_days,
+    ]
+  );
+
+  await pool.query(
+    "INSERT INTO license_audit_logs (id, license_id, action, details) VALUES (?, ?, 'license.activated', ?)",
+    [crypto.randomUUID(), p.license_id, JSON.stringify({ edition: p.edition, actor_id: auth.user.id })]
+  );
+
+  return ok({
+    edition: verified.edition,
+    in_grace_period: verified.in_grace_period,
+    entitlements: verified.entitlements,
+  });
+}
