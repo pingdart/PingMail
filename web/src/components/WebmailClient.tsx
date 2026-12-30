@@ -94,6 +94,19 @@ interface ThreadMessage {
   is_read: boolean;
 }
 
+interface DraftItem {
+  id: string;
+  version: number;
+  to_addrs: string;
+  cc_addrs: string;
+  bcc_addrs: string;
+  subject: string;
+  html_body: string;
+  text_body: string;
+  in_reply_to: string | null;
+  updated_at: string;
+}
+
 function splitQuotedReply(text: string): {
   mainText: string;
   quotedHeader: string | null;
@@ -357,6 +370,10 @@ export function WebmailClient({
   >("mail");
 
   const [composeOpen, setComposeOpen] = useState(false);
+  const [showCc, setShowCc] = useState(false);
+  const [showBcc, setShowBcc] = useState(false);
+  const [drafts, setDrafts] = useState<DraftItem[]>([]);
+  const [selectedDraft, setSelectedDraft] = useState<DraftItem | null>(null);
   const [appsDrawerOpen, setAppsDrawerOpen] = useState(false);
   const [composeForm, setComposeForm] = useState({
     to: "",
@@ -402,6 +419,13 @@ export function WebmailClient({
     }
   }, []);
 
+  const loadDrafts = useCallback(async () => {
+    const res = await fetch("/api/v1/mail/drafts").then((r) => r.json()).catch(() => null);
+    if (res?.success && Array.isArray(res.data.drafts)) {
+      setDrafts(res.data.drafts);
+    }
+  }, []);
+
   const loadFolders = useCallback(async () => {
     try {
       const res = await fetch("/api/v1/mail/folders").then((r) => r.json()).catch(() => null);
@@ -439,6 +463,7 @@ export function WebmailClient({
           prevInboxUnreadRef.current = nextUnread;
         }
         loadProfile();
+        loadDrafts();
       } else {
         setMailboxEmail(null);
         try {
@@ -451,7 +476,7 @@ export function WebmailClient({
     } finally {
       setAuthChecked(true);
     }
-  }, [onAuthChange, loadProfile]);
+  }, [onAuthChange, loadProfile, loadDrafts]);
 
   const loadMessages = useCallback(async () => {
     if (!mailboxEmail) return;
@@ -481,6 +506,80 @@ export function WebmailClient({
     loadFolders();
   }, [loadFolders]);
 
+  const saveDraftNow = useCallback(
+    async (silent = false) => {
+      const hasContent = Boolean(
+        composeForm.to.trim() ||
+          composeForm.cc.trim() ||
+          composeForm.bcc.trim() ||
+          composeForm.subject.trim() ||
+          composeForm.text_body.trim()
+      );
+      if (!hasContent) return;
+
+      if (!draftState) {
+        const res = await fetch("/api/v1/mail/drafts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            to_addrs: composeForm.to,
+            cc_addrs: composeForm.cc,
+            bcc_addrs: composeForm.bcc,
+            subject: composeForm.subject,
+            text_body: composeForm.text_body,
+            in_reply_to: composeForm.in_reply_to || null,
+          }),
+        })
+          .then((r) => r.json())
+          .catch(() => null);
+        if (res?.success) {
+          setDraftState(res.data.draft);
+          if (!silent) setStatusMsg("Draft saved.");
+          await loadDrafts();
+        }
+      } else {
+        const res = await fetch(`/api/v1/mail/drafts/${draftState.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            expected_version: draftState.version,
+            to_addrs: composeForm.to,
+            cc_addrs: composeForm.cc,
+            bcc_addrs: composeForm.bcc,
+            subject: composeForm.subject,
+            text_body: composeForm.text_body,
+          }),
+        })
+          .then((r) => r.json())
+          .catch(() => null);
+        if (res?.success) {
+          setDraftState({ id: draftState.id, version: res.data.version });
+          if (!silent) setStatusMsg(`Draft saved (v${res.data.version}).`);
+          await loadDrafts();
+        } else if (!silent) {
+          setStatusMsg(res?.error?.message ?? "Draft conflict.");
+        }
+      }
+    },
+    [composeForm, draftState, loadDrafts]
+  );
+
+  const openDraftInCompose = useCallback((d: DraftItem) => {
+    setComposeForm({
+      to: d.to_addrs ?? "",
+      cc: d.cc_addrs ?? "",
+      bcc: d.bcc_addrs ?? "",
+      subject: d.subject ?? "",
+      text_body: d.text_body ?? "",
+      in_reply_to: d.in_reply_to ?? "",
+    });
+    setShowCc(Boolean((d.cc_addrs ?? "").trim()));
+    setShowBcc(Boolean((d.bcc_addrs ?? "").trim()));
+    setComposeFiles([]);
+    setDraftState({ id: d.id, version: d.version });
+    setComposeOpen(true);
+  }, []);
+
   const handleMailboxLogout = useCallback(async () => {
     await fetch("/api/v1/mail/auth/logout", { method: "POST" });
     setMailboxEmail(null);
@@ -490,7 +589,7 @@ export function WebmailClient({
       // ignore storage errors
     }
     onAuthChange?.(false);
-  }, [onAuthChange, loadProfile]);
+  }, [onAuthChange, loadProfile, loadDrafts]);
 
   useEffect(() => {
     window.addEventListener("pingdart-webmail-logout", handleMailboxLogout);
@@ -921,6 +1020,8 @@ export function WebmailClient({
               type="button"
               onClick={() => {
                 setComposeForm({ to: "", cc: "", bcc: "", subject: "", text_body: "", in_reply_to: "" });
+                setShowCc(false);
+                setShowBcc(false);
                 setComposeFiles([]);
                 setComposeOpen(true);
                 setDraftState(null);
@@ -946,6 +1047,7 @@ export function WebmailClient({
                         setSearchQuery("");
                         setActiveFolderId(f.id);
                         setSelectedMsg(null);
+                        setSelectedDraft(null);
                       }}
                       className={`flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-xs font-semibold transition ${active
                         ? "bg-white/12 text-[#67F5FF] shadow-sm"
@@ -956,9 +1058,9 @@ export function WebmailClient({
                         <Icon className="h-4 w-4 shrink-0" />
                         {f.name}
                       </span>
-                      {f.unread_count > 0 && (
+                      {(f.name === "Drafts" ? drafts.length : f.unread_count) > 0 && (
                         <span className="rounded-full bg-[#67F5FF] px-2 py-0.5 text-[10px] font-bold text-[#06122E]">
-                          {f.unread_count}
+                          {f.name === "Drafts" ? drafts.length : f.unread_count}
                         </span>
                       )}
                     </button>
@@ -1090,10 +1192,79 @@ export function WebmailClient({
                 <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800">
                   <span>{searchQuery ? "Search Results" : activeFolder?.name ?? "Messages"}</span>
                   <span className="rounded-[5px] bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                    {messages.length}
+                    {activeFolder?.name === "Drafts" && !searchQuery ? drafts.length : messages.length}
                   </span>
                 </div>
-                {messages.length === 0 ? (
+                {activeFolder?.name === "Drafts" && !searchQuery ? (
+                  drafts.length === 0 ? (
+                    <p className="p-6 text-center text-xs text-slate-500">No saved drafts.</p>
+                  ) : (
+                    <ul className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                      {drafts.map((d) => {
+                        const isSelected = selectedDraft?.id === d.id;
+                        return (
+                          <li key={d.id}>
+                            <div
+                              className={`flex items-start justify-between gap-2 border-l-2 px-4 py-3 text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/70 ${
+                                isSelected
+                                  ? "border-l-[#06122E] bg-slate-50/90 dark:border-l-[#67F5FF] dark:bg-slate-900/90"
+                                  : "border-l-transparent"
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                data-card-btn="true"
+                                onClick={() => {
+                                  setSelectedDraft(d);
+                                  setSelectedMsg(null);
+                                }}
+                                className="min-w-0 flex-1 !rounded-none text-left"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex min-w-0 items-center gap-1.5">
+                                    <span className="shrink-0 rounded-[4px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                                      Draft
+                                    </span>
+                                    <span className="truncate font-semibold text-slate-800 dark:text-slate-100">
+                                      {d.to_addrs || "(No recipients)"}
+                                    </span>
+                                  </div>
+                                  <span className="shrink-0 text-[11px] text-slate-400">
+                                    {d.updated_at
+                                      ? new Date(d.updated_at).toLocaleDateString(undefined, {
+                                          month: "short",
+                                          day: "numeric",
+                                        })
+                                      : ""}
+                                  </span>
+                                </div>
+                                <div className="mt-0.5 truncate font-semibold text-slate-900 dark:text-white">
+                                  {d.subject || "(No subject)"}
+                                </div>
+                                <div className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                                  {d.text_body || "(Empty draft)"}
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                data-icon-btn="true"
+                                title="Delete draft"
+                                onClick={async () => {
+                                  await fetch(`/api/v1/mail/drafts/${d.id}`, { method: "DELETE" });
+                                  if (selectedDraft?.id === d.id) setSelectedDraft(null);
+                                  await loadDrafts();
+                                }}
+                                className="!h-7 !w-7 !min-h-0 shrink-0 !rounded-[5px] text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )
+                ) : messages.length === 0 ? (
                   <p className="p-6 text-center text-xs text-slate-500">No messages in this folder.</p>
                 ) : (
                   <ul className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -1256,7 +1427,55 @@ export function WebmailClient({
 
               {/* Reading Pane */}
               <main className="min-h-0 overflow-y-auto bg-slate-50 p-5 dark:bg-slate-950">
-                {!selectedMsg ? (
+                {activeFolder?.name === "Drafts" && selectedDraft ? (
+                  <div className="space-y-4 rounded-[5px] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-[4px] border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                            Draft v{selectedDraft.version}
+                          </span>
+                          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                            {selectedDraft.subject || "(No subject)"}
+                          </h2>
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+                          <span>To: {selectedDraft.to_addrs || "(none)"}</span>
+                          {selectedDraft.cc_addrs && <span>Cc: {selectedDraft.cc_addrs}</span>}
+                          {selectedDraft.bcc_addrs && <span>Bcc: {selectedDraft.bcc_addrs}</span>}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs">
+                        <button
+                          type="button"
+                          data-card-btn="true"
+                          onClick={() => openDraftInCompose(selectedDraft)}
+                          className="inline-flex !h-8 !min-h-0 items-center gap-1.5 !rounded-[5px] bg-[#06122E] px-3 font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                          Resume &amp; Send
+                        </button>
+                        <button
+                          type="button"
+                          data-card-btn="true"
+                          onClick={async () => {
+                            await fetch(`/api/v1/mail/drafts/${selectedDraft.id}`, {
+                              method: "DELETE",
+                            });
+                            setSelectedDraft(null);
+                            await loadDrafts();
+                          }}
+                          className="!h-8 !min-h-0 !rounded-[5px] border border-rose-200 px-3 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/40"
+                        >
+                          Delete Draft
+                        </button>
+                      </div>
+                    </div>
+                    <div className="min-h-[160px] whitespace-pre-wrap rounded-[5px] border border-slate-100 bg-slate-50/50 p-4 text-xs leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-800/30 dark:text-slate-200">
+                      {selectedDraft.text_body || "(Empty draft message)"}
+                    </div>
+                  </div>
+                ) : !selectedMsg ? (
                   <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-slate-400">
                     <Mail className="h-8 w-8 text-slate-300 dark:text-slate-700" />
                     <span>Select a message to read</span>
@@ -1801,7 +2020,11 @@ export function WebmailClient({
                   <button
                     type="button"
                     data-icon-btn="true"
-                    onClick={() => setComposeOpen(false)}
+                    onClick={async () => {
+                      await saveDraftNow(false);
+                      setComposeOpen(false);
+                    }}
+                    title="Save draft & close"
                     className="!h-7 !w-7 !min-h-0 !rounded-[5px] hover:bg-slate-100 dark:hover:bg-slate-800"
                   >
                     <X className="h-4 w-4 text-slate-400" />
@@ -1837,8 +2060,18 @@ export function WebmailClient({
                       });
                       const data = await res.json();
                       if (data.success) {
+                        if (draftState?.id) {
+                          await fetch(`/api/v1/mail/drafts/${draftState.id}`, {
+                            method: "DELETE",
+                          }).catch(() => {});
+                          setDraftState(null);
+                          setSelectedDraft(null);
+                          await loadDrafts();
+                        }
                         setComposeOpen(false);
                         setComposeForm({ to: "", cc: "", bcc: "", subject: "", text_body: "", in_reply_to: "" });
+                        setShowCc(false);
+                        setShowBcc(false);
                         setComposeFiles([]);
                         const { local_delivered, queued_external, trace_id, attachments_count } = data.data;
                         const parts: string[] = [];
@@ -1857,25 +2090,61 @@ export function WebmailClient({
                   }}
                   className="mt-4 space-y-3 text-xs"
                 >
-                  <EmailTagInput
-                    label="To"
-                    required
-                    value={composeForm.to}
-                    onChange={(next) => setComposeForm({ ...composeForm, to: next })}
-                    placeholder="Type email and press Enter (e.g. user@pingdart.local)"
-                  />
-                  <EmailTagInput
-                    label="CC"
-                    value={composeForm.cc}
-                    onChange={(next) => setComposeForm({ ...composeForm, cc: next })}
-                    placeholder="Optional CC (press Enter for multiple)"
-                  />
-                  <EmailTagInput
-                    label="BCC"
-                    value={composeForm.bcc}
-                    onChange={(next) => setComposeForm({ ...composeForm, bcc: next })}
-                    placeholder="Optional BCC (press Enter for multiple)"
-                  />
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <div className="min-w-0 flex-1">
+                        <EmailTagInput
+                          label="To"
+                          required
+                          value={composeForm.to}
+                          onChange={(next) => setComposeForm({ ...composeForm, to: next })}
+                          placeholder="Type email and press Enter (e.g. user@pingdart.local)"
+                        />
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          data-card-btn="true"
+                          onClick={() => setShowCc((v) => !v)}
+                          className={`!h-8 !min-h-0 !rounded-[5px] border px-2.5 text-[11px] font-semibold transition ${
+                            showCc
+                              ? "border-cyan-300 bg-cyan-50 text-[#0891b2] dark:border-cyan-500/40 dark:bg-cyan-500/15 dark:text-[#67F5FF]"
+                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                          }`}
+                        >
+                          {showCc ? "CC" : "+ CC"}
+                        </button>
+                        <button
+                          type="button"
+                          data-card-btn="true"
+                          onClick={() => setShowBcc((v) => !v)}
+                          className={`!h-8 !min-h-0 !rounded-[5px] border px-2.5 text-[11px] font-semibold transition ${
+                            showBcc
+                              ? "border-cyan-300 bg-cyan-50 text-[#0891b2] dark:border-cyan-500/40 dark:bg-cyan-500/15 dark:text-[#67F5FF]"
+                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                          }`}
+                        >
+                          {showBcc ? "BCC" : "+ BCC"}
+                        </button>
+                      </div>
+                    </div>
+                    {showCc && (
+                      <EmailTagInput
+                        label="CC"
+                        value={composeForm.cc}
+                        onChange={(next) => setComposeForm({ ...composeForm, cc: next })}
+                        placeholder="Optional CC (press Enter for multiple)"
+                      />
+                    )}
+                    {showBcc && (
+                      <EmailTagInput
+                        label="BCC"
+                        value={composeForm.bcc}
+                        onChange={(next) => setComposeForm({ ...composeForm, bcc: next })}
+                        placeholder="Optional BCC (press Enter for multiple)"
+                      />
+                    )}
+                  </div>
                   <input
                     type="text"
                     required
@@ -1947,42 +2216,7 @@ export function WebmailClient({
                     <button
                       type="button"
                       data-card-btn="true"
-                      onClick={async () => {
-                        if (!draftState) {
-                          const res = await fetch("/api/v1/mail/drafts", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                              to_addrs: composeForm.to,
-                              cc_addrs: composeForm.cc,
-                              subject: composeForm.subject,
-                              text_body: composeForm.text_body,
-                            }),
-                          }).then((r) => r.json());
-                          if (res.success) {
-                            setDraftState(res.data.draft);
-                            setStatusMsg("Draft saved (v1).");
-                          }
-                        } else {
-                          const res = await fetch(`/api/v1/mail/drafts/${draftState.id}`, {
-                            method: "PATCH",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                              expected_version: draftState.version,
-                              to_addrs: composeForm.to,
-                              cc_addrs: composeForm.cc,
-                              subject: composeForm.subject,
-                              text_body: composeForm.text_body,
-                            }),
-                          }).then((r) => r.json());
-                          if (res.success) {
-                            setDraftState({ id: draftState.id, version: res.data.version });
-                            setStatusMsg(`Draft saved (v${res.data.version}).`);
-                          } else {
-                            setStatusMsg(res.error?.message ?? "Draft conflict.");
-                          }
-                        }
-                      }}
+                      onClick={() => saveDraftNow(false)}
                       className="!h-9 !min-h-0 !rounded-[5px] border border-slate-200 px-3 font-medium dark:border-slate-700"
                     >
                       Save Draft
