@@ -425,7 +425,10 @@ export function AppWorkspace({
     loadProtectedData();
   }, [loadProtectedData]);
 
-  const isSidebarWorkspace = (mode === "admin" && Boolean(user)) || mode === "setup";
+  const isSidebarWorkspace =
+    (mode === "admin" && Boolean(user)) ||
+    (mode === "webmail" && webmailAuthenticated) ||
+    mode === "setup";
 
   return (
     <div
@@ -438,8 +441,13 @@ export function AppWorkspace({
         <header className="sticky top-0 z-30 flex h-16 items-stretch border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-white/10 dark:bg-[#06131c]/95">
           {/* Brand Cap aligned with Sidebar */}
           <div
-            className={`flex shrink-0 items-center justify-between gap-3 bg-[#06122E] px-5 text-white ${mode === "setup" ? "md:w-72" : mode === "admin" ? "md:w-64" : ""
-              }`}
+            className={`flex shrink-0 items-center justify-between gap-3 bg-[#06122E] px-5 text-white ${
+              mode === "setup"
+                ? "md:w-72"
+                : mode === "admin" || (mode === "webmail" && webmailAuthenticated)
+                ? "md:w-64"
+                : ""
+            }`}
           >
             <div className="flex items-center gap-2.5">
               <img

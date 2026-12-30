@@ -365,58 +365,148 @@ export function WebmailClient({
   const activeFolder = folders.find((f) => f.id === activeFolderId) ?? null;
 
   return (
-    <div className="flex flex-1 flex-col">
-      {/* Sub-header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center gap-2 text-xs">
-          <span className="font-semibold">{mailboxEmail}</span>
-          {statusMsg && <span className="text-indigo-600">{statusMsg}</span>}
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search mail..."
-              className="rounded-lg border border-slate-200 bg-slate-50 py-1 pl-8 pr-3 text-xs dark:border-slate-700 dark:bg-slate-800"
-            />
+    <div className="flex min-h-0 flex-1 flex-col md:flex-row md:overflow-hidden">
+      {/* Midnight Navy Webmail Sidebar matching Admin Panel */}
+      <aside className="flex w-full shrink-0 flex-col justify-between bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-5 text-white md:h-full md:min-h-0 md:w-64 md:overflow-y-auto md:overscroll-contain">
+        <div>
+          <div className="rounded-[8px] border border-white/10 bg-white/5 p-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#67F5FF] text-xs font-bold text-[#06122E]">
+                {mailboxEmail.slice(0, 2).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <div className="truncate text-xs font-bold text-white">Mailbox</div>
+                <div className="truncate text-[11px] text-cyan-200/75">{mailboxEmail}</div>
+              </div>
+            </div>
           </div>
+
           <button
+            type="button"
             onClick={() => {
-              setSubView("contacts");
-              fetch("/api/v1/mail/contacts")
-                .then((r) => r.json())
-                .then((d) => d.success && setContacts(d.data.contacts));
+              setComposeOpen(true);
+              setDraftState(null);
             }}
-            className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs dark:border-slate-700"
+            className="mt-4 flex w-full items-center justify-center gap-2 bg-[#67F5FF] px-4 py-2.5 text-xs font-bold text-[#06122E] shadow-sm transition hover:bg-[#8cf7ff]"
           >
-            <Users className="h-3.5 w-3.5" /> Contacts
+            <Plus className="h-4 w-4" /> Compose Email
           </button>
+
+          <div className="mt-5 px-2 text-[10px] font-semibold uppercase tracking-wider text-cyan-200/55">
+            Folders
+          </div>
+          <ul className="mt-1.5 space-y-1">
+            {folders.map((f) => {
+              const Icon = folderIcon(f.name);
+              const active = subView === "mail" && activeFolderId === f.id;
+              return (
+                <li key={f.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubView("mail");
+                      setSearchQuery("");
+                      setActiveFolderId(f.id);
+                      setSelectedMsg(null);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-xs font-semibold transition ${
+                      active
+                        ? "bg-white/12 text-[#67F5FF] shadow-sm"
+                        : "text-slate-200/80 hover:bg-white/5 hover:text-white"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {f.name}
+                    </span>
+                    {f.unread_count > 0 && (
+                      <span className="rounded-full bg-[#67F5FF] px-2 py-0.5 text-[10px] font-bold text-[#06122E]">
+                        {f.unread_count}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="mt-5 px-2 text-[10px] font-semibold uppercase tracking-wider text-cyan-200/55">
+            Workspace
+          </div>
+          <div className="mt-1.5 space-y-1">
+            <button
+              type="button"
+              onClick={() => {
+                setSubView("contacts");
+                fetch("/api/v1/mail/contacts")
+                  .then((r) => r.json())
+                  .then((d) => d.success && setContacts(d.data.contacts));
+              }}
+              className={`flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-xs font-semibold transition ${
+                subView === "contacts"
+                  ? "bg-white/12 text-[#67F5FF] shadow-sm"
+                  : "text-slate-200/80 hover:bg-white/5 hover:text-white"
+              }`}
+            >
+              <Users className="h-4 w-4 shrink-0" /> Contacts
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSubView("settings");
+                fetch("/api/v1/mail/settings")
+                  .then((r) => r.json())
+                  .then((d) => d.success && setSignature(d.data.preferences.signature_html ?? ""));
+              }}
+              className={`flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-xs font-semibold transition ${
+                subView === "settings"
+                  ? "bg-white/12 text-[#67F5FF] shadow-sm"
+                  : "text-slate-200/80 hover:bg-white/5 hover:text-white"
+              }`}
+            >
+              <Settings className="h-4 w-4 shrink-0" /> Preferences
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-6 border-t border-white/10 pt-4">
           <button
-            onClick={() => {
-              setSubView("settings");
-              fetch("/api/v1/mail/settings")
-                .then((r) => r.json())
-                .then((d) => d.success && setSignature(d.data.preferences.signature_html ?? ""));
-            }}
-            className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs dark:border-slate-700"
-          >
-            <Settings className="h-3.5 w-3.5" /> Settings
-          </button>
-          <button
+            type="button"
             onClick={async () => {
               await fetch("/api/v1/mail/auth/logout", { method: "POST" });
               setMailboxEmail(null);
               onAuthChange?.(false);
             }}
-            className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300"
+            className="flex w-full items-center justify-center gap-2 border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 hover:text-white"
           >
-            <LogOut className="h-3.5 w-3.5" /> Sign Out
+            <LogOut className="h-3.5 w-3.5" /> Sign Out Mailbox
           </button>
         </div>
-      </div>
+      </aside>
+
+      {/* Right Main Area */}
+      <div className="flex min-h-0 flex-1 flex-col bg-[#f1f5f9] dark:bg-[#06131c]">
+        {/* Clean Search & Status Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-2.5 dark:border-white/10 dark:bg-[#0b1d29]">
+          <div className="relative w-full sm:w-80">
+            <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => {
+                setSubView("mail");
+                setSearchQuery(e.target.value);
+              }}
+              placeholder="Search subject, sender, or message..."
+              className="w-full border border-slate-200 bg-slate-50 pl-10 pr-3.5 text-xs text-slate-900 outline-none focus:border-[#0891b2] focus:bg-white dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+            />
+          </div>
+          {statusMsg && (
+            <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+              {statusMsg}
+            </span>
+          )}
+        </div>
 
       {subView === "contacts" && (
         <main className="mx-auto w-full max-w-2xl space-y-4 p-6">
@@ -509,53 +599,9 @@ export function WebmailClient({
       )}
 
       {subView === "mail" && (
-        <div className="grid flex-1 grid-cols-1 md:grid-cols-[210px_320px_1fr]">
-          {/* Folder Sidebar */}
-          <aside className="border-r border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-[#0b1d29]">
-            <button
-              onClick={() => {
-                setComposeOpen(true);
-                setDraftState(null);
-              }}
-              className="mb-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
-            >
-              <Plus className="h-4 w-4" /> Compose
-            </button>
-            <ul className="space-y-1">
-              {folders.map((f) => {
-                const Icon = folderIcon(f.name);
-                return (
-                  <li key={f.id}>
-                    <button
-                      onClick={() => {
-                        setSearchQuery("");
-                        setActiveFolderId(f.id);
-                        setSelectedMsg(null);
-                      }}
-                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs ${
-                        activeFolderId === f.id
-                          ? "bg-indigo-50 font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
-                          : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                      }`}
-                    >
-                      <span className="flex items-center gap-2">
-                        <Icon className="h-3.5 w-3.5" />
-                        {f.name}
-                      </span>
-                      {f.unread_count > 0 && (
-                        <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] text-white">
-                          {f.unread_count}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </aside>
-
+        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[330px_1fr]">
           {/* Message List */}
-          <section className="border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+          <section className="min-h-0 overflow-y-auto overscroll-contain border-r border-slate-200 bg-white dark:border-white/10 dark:bg-[#0b1d29]">
             <div className="border-b border-slate-200 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800">
               {searchQuery ? "Search Results" : activeFolder?.name ?? "Messages"} ({messages.length})
             </div>
@@ -804,7 +850,7 @@ export function WebmailClient({
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500"
+                  className="bg-[#06122E] px-5 py-2 font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
                 >
                   Send
                 </button>
@@ -813,6 +859,7 @@ export function WebmailClient({
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
