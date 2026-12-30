@@ -1,7 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Building2, Download, Plus, Search, Trash2, Upload, UserPlus, Users } from "lucide-react";
+import {
+  Building2,
+  Download,
+  Mail,
+  Pencil,
+  Phone,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
 
 interface ContactItem {
   id: string;
@@ -28,7 +41,11 @@ interface ContactGroup {
   contact_ids: string[];
 }
 
-export function WorkspaceContactsApp() {
+export function WorkspaceContactsApp({
+  onComposeTo,
+}: {
+  onComposeTo?: (email: string) => void;
+} = {}) {
   const [contacts, setContacts] = useState<ContactItem[]>([]);
   const [directory, setDirectory] = useState<DirectoryUser[]>([]);
   const [groups, setGroups] = useState<ContactGroup[]>([]);
@@ -36,6 +53,7 @@ export function WorkspaceContactsApp() {
   const [query, setQuery] = useState("");
   const [selectedGroup, setSelectedGroup] = useState<string>("all");
   const [status, setStatus] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     name: "",
@@ -147,9 +165,9 @@ export function WorkspaceContactsApp() {
                 e.preventDefault();
                 setStatus(null);
                 const res = await fetch("/api/v1/workspace/contacts", {
-                  method: "POST",
+                  method: editingId ? "PATCH" : "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify(form),
+                  body: JSON.stringify(editingId ? { id: editingId, ...form } : form),
                 }).then((r) => r.json());
                 if (res?.success) {
                   setForm({
@@ -160,18 +178,40 @@ export function WorkspaceContactsApp() {
                     job_title: "",
                     is_shared: false,
                   });
-                  setStatus("Contact added.");
+                  setEditingId(null);
+                  setStatus(editingId ? "Contact updated." : "Contact added.");
                   await load();
                 } else {
-                  setStatus(res?.error?.message ?? "Failed to add contact.");
+                  setStatus(res?.error?.message ?? "Failed to save contact.");
                 }
               }}
               className="space-y-3 rounded-[10px] border border-slate-200 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-[#0b1d29]"
             >
-              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-                <UserPlus className="h-4 w-4 text-[#0891b2]" />
-                Add Contact
-              </h2>
+              <div className="flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                  <UserPlus className="h-4 w-4 text-[#0891b2]" />
+                  {editingId ? "Edit Contact" : "Add Contact"}
+                </h2>
+                {editingId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingId(null);
+                      setForm({
+                        name: "",
+                        email: "",
+                        phone: "",
+                        company: "",
+                        job_title: "",
+                        is_shared: false,
+                      });
+                    }}
+                    className="flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800"
+                  >
+                    <X className="h-3.5 w-3.5" /> Cancel
+                  </button>
+                )}
+              </div>
               <input
                 required
                 placeholder="Full Name"
@@ -220,7 +260,7 @@ export function WorkspaceContactsApp() {
                 type="submit"
                 className="flex w-full items-center justify-center gap-1.5 bg-[#06122E] px-4 py-2 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
               >
-                <Plus className="h-4 w-4" /> Save Contact
+                <Plus className="h-4 w-4" /> {editingId ? "Update Contact" : "Save Contact"}
               </button>
             </form>
 
@@ -293,44 +333,102 @@ export function WorkspaceContactsApp() {
                 No contacts found.
               </p>
             ) : (
-              <div className="divide-y divide-slate-100 dark:divide-white/10">
-                {filteredContacts.map((c) => (
-                  <div key={c.id} className="flex items-center justify-between gap-3 py-3">
-                    <div className="min-w-0">
+              <div className="space-y-2.5">
+                {filteredContacts.map((c) => {
+                  const initials = c.name
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((w) => w[0]?.toUpperCase() ?? "")
+                    .join("") || c.email.slice(0, 2).toUpperCase();
+                  return (
+                    <div
+                      key={c.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-slate-200 bg-slate-50/50 p-3.5 transition hover:border-[#0891b2]/60 hover:bg-white dark:border-white/10 dark:bg-[#06131c] dark:hover:border-[#67F5FF]/50"
+                    >
+                      <div className="flex min-w-0 items-center gap-3.5">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#06122E] text-xs font-bold text-[#67F5FF]">
+                          {initials}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-slate-900 dark:text-white">
+                              {c.name}
+                            </span>
+                            {c.is_shared && (
+                              <span className="rounded-full bg-cyan-50 px-2.5 py-0.5 text-[10px] font-bold text-[#0891b2] dark:bg-cyan-500/15 dark:text-[#67F5FF]">
+                                Shared
+                              </span>
+                            )}
+                            {(c.company || c.job_title) && (
+                              <span className="rounded-full bg-slate-200/80 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-200">
+                                {[c.company, c.job_title].filter(Boolean).join(" · ")}
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
+                            <span className="inline-flex items-center gap-1">
+                              <Mail className="h-3.5 w-3.5 text-[#0891b2]" />
+                              {c.email}
+                            </span>
+                            {c.phone && (
+                              <span className="inline-flex items-center gap-1">
+                                <Phone className="h-3.5 w-3.5 text-emerald-600" />
+                                {c.phone}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                          {c.name}
-                        </span>
-                        {c.is_shared && (
-                          <span className="rounded-full bg-cyan-50 px-2 py-0.5 text-[10px] font-bold text-[#0891b2] dark:bg-cyan-500/15 dark:text-[#67F5FF]">
-                            Shared
-                          </span>
+                        {onComposeTo && (
+                          <button
+                            type="button"
+                            onClick={() => onComposeTo(c.email)}
+                            className="flex items-center gap-1.5 bg-[#06122E] px-3 py-1.5 text-xs font-semibold text-[#67F5FF] transition hover:bg-[#0c214e]"
+                          >
+                            <Mail className="h-3.5 w-3.5" /> Email
+                          </button>
+                        )}
+                        {c.is_owner && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingId(c.id);
+                                setForm({
+                                  name: c.name,
+                                  email: c.email,
+                                  phone: c.phone,
+                                  company: c.company,
+                                  job_title: c.job_title,
+                                  is_shared: c.is_shared,
+                                });
+                              }}
+                              className="flex items-center gap-1.5 border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200"
+                            >
+                              <Pencil className="h-3.5 w-3.5" /> Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await fetch(
+                                  `/api/v1/workspace/contacts?id=${encodeURIComponent(c.id)}`,
+                                  { method: "DELETE" }
+                                );
+                                await load();
+                              }}
+                              className="flex items-center gap-1 border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" /> Delete
+                            </button>
+                          </>
                         )}
                       </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-300">
-                        {c.email}
-                        {c.phone ? ` · ${c.phone}` : ""}
-                        {c.company ? ` · ${c.company}` : ""}
-                        {c.job_title ? ` (${c.job_title})` : ""}
-                      </p>
                     </div>
-                    {c.is_owner && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await fetch(
-                            `/api/v1/workspace/contacts?id=${encodeURIComponent(c.id)}`,
-                            { method: "DELETE" }
-                          );
-                          await load();
-                        }}
-                        className="flex h-8 w-8 items-center justify-center border border-slate-200 text-rose-600 hover:bg-rose-50 dark:border-white/10 dark:hover:bg-rose-500/10"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
