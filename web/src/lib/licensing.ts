@@ -7,6 +7,7 @@ export interface LicenseEntitlements {
   max_mailboxes: number;
   max_storage_gb: number;
   dkim: boolean;
+  api_access?: boolean;
   advanced_security: boolean;
   backup: boolean;
 }
@@ -33,12 +34,92 @@ export interface VerifiedLicenseState {
 
 export const FREE_ENTITLEMENTS: LicenseEntitlements = {
   max_domains: 1,
-  max_mailboxes: 10,
+  max_mailboxes: 5,
   max_storage_gb: 20,
   dkim: true,
+  api_access: false,
   advanced_security: false,
   backup: false,
 };
+
+export const BASIC_ENTITLEMENTS: LicenseEntitlements = {
+  max_domains: 5,
+  max_mailboxes: 50,
+  max_storage_gb: 200,
+  dkim: true,
+  api_access: true,
+  advanced_security: false,
+  backup: true,
+};
+
+export const ENTERPRISE_ENTITLEMENTS: LicenseEntitlements = {
+  max_domains: 100,
+  max_mailboxes: 1000,
+  max_storage_gb: 2000,
+  dkim: true,
+  api_access: true,
+  advanced_security: true,
+  backup: true,
+};
+
+export interface PlanDefinition {
+  edition: ProductEdition;
+  name: string;
+  tagline: string;
+  entitlements: LicenseEntitlements;
+  features: { label: string; included: boolean }[];
+}
+
+export const PLAN_CATALOG: PlanDefinition[] = [
+  {
+    edition: "free",
+    name: "Free",
+    tagline: "Personal & small team self-hosting",
+    entitlements: FREE_ENTITLEMENTS,
+    features: [
+      { label: "1 Email Domain", included: true },
+      { label: "5 Mailboxes", included: true },
+      { label: "20 GB Storage", included: true },
+      { label: "Webmail, SMTP, IMAP & POP3", included: true },
+      { label: "DKIM, SPF & DMARC Automation", included: true },
+      { label: "REST API & Webhook Support", included: false },
+      { label: "Automated S3 / FTP / API Backups", included: false },
+      { label: "Advanced Security (Rspamd / ClamAV)", included: false },
+    ],
+  },
+  {
+    edition: "basic",
+    name: "Basic",
+    tagline: "Growing businesses & multi-domain mail",
+    entitlements: BASIC_ENTITLEMENTS,
+    features: [
+      { label: "5 Email Domains", included: true },
+      { label: "50 Mailboxes", included: true },
+      { label: "200 GB Storage", included: true },
+      { label: "Webmail, SMTP, IMAP & POP3", included: true },
+      { label: "DKIM, SPF & DMARC Automation", included: true },
+      { label: "REST API & Webhook Support", included: true },
+      { label: "Automated S3 / FTP / API Backups", included: true },
+      { label: "Advanced Security (Rspamd / ClamAV)", included: false },
+    ],
+  },
+  {
+    edition: "pro",
+    name: "Enterprise",
+    tagline: "Full-scale organizations & service providers",
+    entitlements: ENTERPRISE_ENTITLEMENTS,
+    features: [
+      { label: "100 Email Domains", included: true },
+      { label: "1,000 Mailboxes", included: true },
+      { label: "2 TB Storage", included: true },
+      { label: "Webmail, SMTP, IMAP & POP3", included: true },
+      { label: "DKIM, SPF & DMARC Automation", included: true },
+      { label: "REST API & Webhook Support", included: true },
+      { label: "Automated S3 / FTP / API Backups", included: true },
+      { label: "Advanced Security (Rspamd / ClamAV)", included: true },
+    ],
+  },
+];
 
 /**
  * Verifies an offline Ed25519-signed license token (`base64url(payload).base64url(sig)`).

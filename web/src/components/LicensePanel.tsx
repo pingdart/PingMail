@@ -1,23 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Award } from "lucide-react";
+import { Award, Check, CheckCircle2, Copy, KeyRound, XCircle } from "lucide-react";
+import { PLAN_CATALOG, type ProductEdition } from "@/lib/licensing";
 
 export function LicensePanel() {
-  const [edition, setEdition] = useState("free");
+  const [edition, setEdition] = useState<ProductEdition>("free");
   const [installationId, setInstallationId] = useState("");
-  const [limits, setLimits] = useState({ max_domains: 1, max_mailboxes: 10 });
+  const [limits, setLimits] = useState({ max_domains: 1, max_mailboxes: 5 });
   const [token, setToken] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState(false);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/v1/license").then((r) => r.json()).catch(() => null);
     if (res?.success) {
       setInstallationId(res.data.installation_id);
-      setEdition(res.data.license.edition ?? "free");
+      setEdition((res.data.license.edition ?? "free") as ProductEdition);
       setLimits({
         max_domains: res.data.license.max_domains ?? 1,
-        max_mailboxes: res.data.license.max_mailboxes ?? 10,
+        max_mailboxes: res.data.license.max_mailboxes ?? 5,
       });
     }
   }, []);
@@ -26,41 +29,166 @@ export function LicensePanel() {
     load();
   }, [load]);
 
+  const activePlan = PLAN_CATALOG.find((p) => p.edition === edition) ?? PLAN_CATALOG[0];
+
   return (
-    <section className="space-y-3">
-      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-        <Award className="h-3.5 w-3.5 text-cyan-700 dark:text-[#67F5FF]" />
-        Edition & Offline License
+    <section className="space-y-5">
+      <div>
+        <h1 className="text-xl font-bold text-[#06122E] dark:text-white">
+          Plans &amp; Offline Ed25519 Licensing
+        </h1>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Compare Free, Basic, and Enterprise editions or activate an offline Ed25519-signed license key.
+        </p>
       </div>
-      <div className="rounded-[8px] border border-slate-200 bg-white p-4 text-xs shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span className="font-semibold uppercase">{edition} Edition</span>
-            <span className="ml-2 text-slate-500">
-              Limits: {limits.max_domains} domains · {limits.max_mailboxes} mailboxes · Install ID:{" "}
-              <code>{installationId || "..."}</code>
-            </span>
+
+      {/* Active Edition Summary Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[8px] border border-slate-200 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-[#06122E] text-[#67F5FF] dark:bg-[#67F5FF] dark:text-[#06122E]">
+            <Award className="h-5 w-5" />
           </div>
-          {edition !== "free" && (
-            <button
-              onClick={async () => {
-                await fetch("/api/v1/license", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ action: "deactivate" }),
-                });
-                await load();
-              }}
-              className="rounded border border-slate-200 px-2.5 py-1 dark:border-slate-700"
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-base font-bold text-[#06122E] dark:text-white">
+                {activePlan.name} Plan
+              </span>
+              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                Active
+              </span>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span>
+                <strong>{limits.max_domains}</strong> domains ·{" "}
+                <strong>{limits.max_mailboxes}</strong> mailboxes
+              </span>
+              <span>·</span>
+              <span>
+                API Support:{" "}
+                <strong>{activePlan.entitlements.api_access ? "Enabled" : "No"}</strong>
+              </span>
+              <span>·</span>
+              <span className="inline-flex items-center gap-1.5">
+                Install ID: <code className="font-mono text-[11px]">{installationId || "..."}</code>
+                {installationId && (
+                  <button
+                    type="button"
+                    data-icon-btn
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(installationId).catch(() => {});
+                      setCopiedId(true);
+                      setTimeout(() => setCopiedId(false), 1500);
+                    }}
+                    className="inline-flex items-center gap-1 border border-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300"
+                  >
+                    {copiedId ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+                    {copiedId ? "Copied" : "Copy"}
+                  </button>
+                )}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {edition !== "free" && (
+          <button
+            type="button"
+            onClick={async () => {
+              setError(null);
+              setMessage(null);
+              await fetch("/api/v1/license", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "deactivate" }),
+              });
+              setMessage("Reverted to Free plan.");
+              await load();
+            }}
+            className="border border-rose-200 bg-white px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-500/30 dark:bg-[#06131c] dark:text-rose-400"
+          >
+            Deactivate License
+          </button>
+        )}
+      </div>
+
+      {/* 3 Plans Grid: Free, Basic, Enterprise */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        {PLAN_CATALOG.map((plan) => {
+          const isCurrent = plan.edition === edition;
+          return (
+            <div
+              key={plan.edition}
+              className={`flex flex-col justify-between rounded-[10px] border p-5 shadow-xs transition ${
+                isCurrent
+                  ? "border-[#0891b2] bg-gradient-to-b from-cyan-50/50 to-white dark:border-[#67F5FF]/60 dark:from-cyan-500/10 dark:to-[#0b1d29]"
+                  : "border-slate-200 bg-white dark:border-white/10 dark:bg-[#0b1d29]"
+              }`}
             >
-              Deactivate
-            </button>
-          )}
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base font-bold text-[#06122E] dark:text-white">
+                    {plan.name}
+                  </h2>
+                  {isCurrent && (
+                    <span className="rounded-full bg-[#06122E] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#67F5FF] dark:bg-[#67F5FF] dark:text-[#06122E]">
+                      Current Plan
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{plan.tagline}</p>
+
+                <div className="mt-4 grid grid-cols-2 gap-2 rounded-[8px] border border-slate-100 bg-slate-50/80 p-3 text-xs dark:border-white/10 dark:bg-[#06131c]/60">
+                  <div>
+                    <div className="text-[10px] uppercase text-slate-400">Domains</div>
+                    <div className="font-bold text-slate-900 dark:text-white">
+                      {plan.entitlements.max_domains}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] uppercase text-slate-400">Mailboxes</div>
+                    <div className="font-bold text-slate-900 dark:text-white">
+                      {plan.entitlements.max_mailboxes}
+                    </div>
+                  </div>
+                </div>
+
+                <ul className="mt-4 space-y-2 text-xs">
+                  {plan.features.map((f) => (
+                    <li key={f.label} className="flex items-center gap-2">
+                      {f.included ? (
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+                      ) : (
+                        <XCircle className="h-4 w-4 shrink-0 text-slate-300 dark:text-slate-600" />
+                      )}
+                      <span
+                        className={
+                          f.included
+                            ? "text-slate-700 dark:text-slate-200"
+                            : "text-slate-400 line-through dark:text-slate-500"
+                        }
+                      >
+                        {f.label}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Offline License Activation */}
+      <div className="rounded-[8px] border border-slate-200 bg-white p-5 text-xs shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+        <div className="mb-3 flex items-center gap-2 font-bold text-[#06122E] dark:text-white">
+          <KeyRound className="h-4 w-4 text-[#0891b2] dark:text-[#67F5FF]" />
+          Activate Signed License Key
         </div>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
             setMessage(null);
+            setError(null);
             const res = await fetch("/api/v1/license", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -72,23 +200,30 @@ export function LicensePanel() {
               setMessage(`Activated ${data.data.edition} edition.`);
               await load();
             } else {
-              setMessage(data.error?.message ?? "Activation failed.");
+              setError(data.error?.message ?? "Activation failed.");
             }
           }}
-          className="mt-3 flex gap-2"
+          className="flex flex-wrap gap-2"
         >
           <input
             type="text"
+            required
             value={token}
             onChange={(e) => setToken(e.target.value)}
-            placeholder="Paste signed Ed25519 license token..."
-            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-[11px] text-slate-900 outline-none focus:border-cyan-600 dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+            placeholder="Paste signed Ed25519 license token (base64url.signature)..."
+            className="min-w-[260px] flex-1 border border-slate-200 bg-white px-3.5 font-mono text-[11px] text-slate-900 outline-none focus:border-[#0891b2] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
           />
-          <button type="submit" className="rounded-lg bg-[#06122E] px-3.5 py-1.5 font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]">
-            Activate
+          <button
+            type="submit"
+            className="bg-[#06122E] px-5 py-2 font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+          >
+            Activate License
           </button>
         </form>
-        {message && <p className="mt-2 text-indigo-600">{message}</p>}
+        {error && <p className="mt-2 font-medium text-rose-600 dark:text-rose-400">{error}</p>}
+        {message && (
+          <p className="mt-2 font-medium text-emerald-600 dark:text-emerald-300">{message}</p>
+        )}
       </div>
     </section>
   );
