@@ -34,6 +34,9 @@ type WorkspaceMode = "admin" | "webmail" | "setup";
 interface HealthData {
   control_plane: string;
   mysql: string;
+  sqlite?: string;
+  database?: string;
+  database_engine?: "mysql" | "sqlite";
   redis: string;
   mail_engine: string;
   version: string;
@@ -135,11 +138,9 @@ export default function HomePage() {
   });
   const [setupMsg, setSetupMsg] = useState<string | null>(null);
 
-  const servicesReady =
-    health?.control_plane === "healthy" &&
-    health?.mysql === "healthy" &&
-    health?.redis === "healthy" &&
-    health?.mail_engine === "healthy";
+  const databaseReady =
+    health?.mysql === "healthy" || health?.sqlite === "healthy" || health?.database === "healthy";
+  const servicesReady = health?.control_plane === "healthy" && databaseReady;
   const step2Valid = setupForm.mail_hostname.trim().includes(".");
   const step3Valid =
     setupForm.admin_email.includes("@") &&
@@ -480,7 +481,9 @@ export default function HomePage() {
                     Setup Wizard — P0 Bootstrap
                   </h1>
                   <p className="mt-1.5 text-xs text-slate-600 dark:text-cyan-200/80">
-                    Forward-only MySQL 8 migrations, Argon2id admin creation, and irreversible setup lock.
+                    {health?.database_engine === "sqlite"
+                      ? "SQLite fallback active (local mode), Argon2id admin creation, and irreversible setup lock."
+                      : "Forward-only MySQL 8 migrations, Argon2id admin creation, and irreversible setup lock."}
                   </p>
                 </div>
                 <div className="hidden items-center gap-2 sm:flex">
@@ -551,7 +554,16 @@ export default function HomePage() {
                         <div className="grid gap-3 sm:grid-cols-2">
                           {[
                             { label: "Control Plane", value: health?.control_plane },
-                            { label: "MySQL 8", value: health?.mysql },
+                            {
+                              label:
+                                health?.mysql === "healthy"
+                                  ? "MySQL 8"
+                                  : "Database (SQLite Fallback)",
+                              value:
+                                health?.mysql === "healthy"
+                                  ? health.mysql
+                                  : health?.sqlite ?? health?.mysql,
+                            },
                             { label: "Redis Bus", value: health?.redis },
                             { label: "Rust Engine (:8080)", value: health?.mail_engine },
                           ].map((item) => (
@@ -739,7 +751,7 @@ export default function HomePage() {
 
                     {activeStep === 0 && !servicesReady && (
                       <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
-                        All core services (Control Plane, MySQL 8, Redis Bus, and Rust Engine :8080) must be healthy before continuing to the next step.
+                        Control Plane and Database (MySQL 8 or SQLite fallback) must be healthy before continuing to the next step.
                       </p>
                     )}
 

@@ -6,8 +6,20 @@ target/
 dist/
 
 # Environment & secrets
+web/data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
 .env
+web/data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
 .env.local
+web/data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
 .env.*.local
 
 # Local runtime data

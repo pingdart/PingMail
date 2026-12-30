@@ -1,14 +1,39 @@
 import net from "node:net";
 import { ok } from "@/lib/api-response";
-import { getPool } from "@/lib/db";
+import { getActiveDbDriver, isMysqlReachable } from "@/lib/db";
+import { getSqliteDb } from "@/lib/sqlite-adapter";
 
-async function checkMysql(): Promise<string> {
-  try {
-    await getPool().query("SELECT 1");
-    return "healthy";
-  } catch {
-    return "unreachable";
+async function checkDatabase(): Promise<{
+  mysql: string;
+  sqlite: string;
+  database: string;
+  database_engine: "mysql" | "sqlite";
+}> {
+  const mysqlOk = await isMysqlReachable();
+  if (mysqlOk) {
+    return {
+      mysql: "healthy",
+      sqlite: "standby",
+      database: "healthy",
+      database_engine: "mysql",
+    };
   }
+
+  let sqliteStatus = "unreachable";
+  try {
+    getSqliteDb().prepare("SELECT 1").get();
+    sqliteStatus = "healthy";
+  } catch {
+    sqliteStatus = "unreachable";
+  }
+
+  const activeDriver = await getActiveDbDriver(true);
+  return {
+    mysql: "unreachable",
+    sqlite: sqliteStatus,
+    database: sqliteStatus === "healthy" ? "healthy" : "unreachable",
+    database_engine: activeDriver,
+  };
 }
 
 async function checkRedis(): Promise<string> {
@@ -57,15 +82,18 @@ async function checkRustEngine(): Promise<string> {
 }
 
 export async function GET() {
-  const [mysqlStatus, redisStatus, engineStatus] = await Promise.all([
-    checkMysql(),
+  const [dbStatus, redisStatus, engineStatus] = await Promise.all([
+    checkDatabase(),
     checkRedis(),
     checkRustEngine(),
   ]);
 
   return ok({
     control_plane: "healthy",
-    mysql: mysqlStatus,
+    mysql: dbStatus.mysql,
+    sqlite: dbStatus.sqlite,
+    database: dbStatus.database,
+    database_engine: dbStatus.database_engine,
     redis: redisStatus,
     mail_engine: engineStatus,
     version: process.env.APP_VERSION ?? "0.1.0",

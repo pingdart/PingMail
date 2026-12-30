@@ -2,7 +2,8 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import mysql from "mysql2/promise";
-import { getDbConfig } from "./db.ts";
+import { getActiveDbDriver, getDbConfig } from "./db.ts";
+import { getSqliteDb, translateMysqlDdlToSqlite } from "./sqlite-adapter.ts";
 
 export interface MigrationFile {
   version: string;
@@ -54,12 +55,120 @@ export async function loadMigrationFiles(dir: string): Promise<MigrationFile[]> 
 }
 
 /**
- * Executes forward-only SQL migrations under a crash-safe MySQL advisory lock.
- * Accounts for MySQL DDL implicit commits by verifying completion before marking applied.
+ * Executes forward-only SQL migrations under a crash-safe MySQL advisory lock,
+ * or falls back to SQLite when MySQL is unavailable.
  */
+async function runSqliteMigrations(migrationsDir: string): Promise<MigrationResult> {
+  const files = await loadMigrationFiles(migrationsDir);
+  const db = getSqliteDb();
+  const applied: string[] = [];
+  const skipped: string[] = [];
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version TEXT NOT NULL PRIMARY KEY,
+      checksum TEXT NOT NULL,
+      applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  const hasStatus = () => {
+    const cols = db.prepare("PRAGMA table_info(schema_migrations)").all() as { name: string }[];
+    return cols.some((c) => c.name === "status");
+  };
+
+  let hasStatusCol = hasStatus();
+  const existingRows = db
+    .prepare(
+      hasStatusCol
+        ? "SELECT version, checksum, status FROM schema_migrations"
+        : "SELECT version, checksum, 'applied' AS status FROM schema_migrations"
+    )
+    .all() as { version: string; checksum: string; status: string }[];
+
+  const existing = new Map<string, { checksum: string; status: string }>();
+  for (const row of existingRows) {
+    if (row.status === "pending" || row.status === "failed") {
+      throw new Error(
+        `Interrupted or failed migration detected (${row.version}: ${row.status}). Manual inspection required.`
+      );
+    }
+    existing.set(String(row.version), {
+      checksum: String(row.checksum),
+      status: String(row.status),
+    });
+  }
+
+  for (const m of files) {
+    const record = existing.get(m.version);
+    if (record) {
+      if (record.checksum !== m.checksum) {
+        throw new Error(
+          `Migration checksum mismatch for ${m.version}: expected ${record.checksum}, got ${m.checksum}`
+        );
+      }
+      skipped.push(m.version);
+      continue;
+    }
+
+    if (hasStatusCol) {
+      db.prepare(
+        "INSERT INTO schema_migrations (version, checksum, status) VALUES (?, ?, 'pending')"
+      ).run(m.version, m.checksum);
+    }
+
+    const statements = translateMysqlDdlToSqlite(m.sql);
+    try {
+      db.exec("BEGIN IMMEDIATE");
+      for (const stmt of statements) {
+        db.exec(stmt);
+      }
+      db.exec("COMMIT");
+
+      if (!hasStatusCol) {
+        hasStatusCol = hasStatus();
+      }
+
+      if (hasStatusCol) {
+        db.prepare(
+          `INSERT INTO schema_migrations (version, checksum, status)
+           VALUES (?, ?, 'applied')
+           ON CONFLICT(version) DO UPDATE SET status = 'applied', checksum = excluded.checksum`
+        ).run(m.version, m.checksum);
+      } else {
+        db.prepare("INSERT INTO schema_migrations (version, checksum) VALUES (?, ?)").run(
+          m.version,
+          m.checksum
+        );
+      }
+
+      applied.push(m.version);
+    } catch (err) {
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        // Ignore if not in transaction
+      }
+      if (hasStatusCol) {
+        db.prepare("UPDATE schema_migrations SET status = 'failed' WHERE version = ?").run(
+          m.version
+        );
+      }
+      throw err;
+    }
+  }
+
+  return { applied, skipped };
+}
+
 export async function runMigrations(
   migrationsDir = path.resolve(process.cwd(), "../db/migrations")
 ): Promise<MigrationResult> {
+  const driver = await getActiveDbDriver(true);
+  if (driver === "sqlite") {
+    return runSqliteMigrations(migrationsDir);
+  }
+
   const files = await loadMigrationFiles(migrationsDir);
   const conn = await mysql.createConnection({
     ...getDbConfig(),
