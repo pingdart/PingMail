@@ -24,7 +24,7 @@ export async function GET() {
   }
 
   const [avatarRows] = await pool.query<mysql.RowDataPacket[]>(
-    "SELECT setting_value FROM system_settings WHERE setting_key = ? LIMIT 1",
+    "SELECT setting_value FROM server_settings WHERE setting_key = ? LIMIT 1",
     [`mailbox_avatar:${auth.mailbox.id}`]
   );
 

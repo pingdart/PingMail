@@ -22,7 +22,7 @@ export async function GET() {
   if (auth.response) return auth.response;
 
   const [rows] = await getPool().query<mysql.RowDataPacket[]>(
-    "SELECT setting_value FROM system_settings WHERE setting_key = ? LIMIT 1",
+    "SELECT setting_value FROM server_settings WHERE setting_key = ? LIMIT 1",
     [`mailbox_avatar:${auth.mailbox.id}`]
   );
 
@@ -93,7 +93,7 @@ export async function POST(req: Request) {
   const updatedAt = Date.now();
   const metaValue = JSON.stringify({ filePath, contentType, updatedAt });
   await getPool().query(
-    `INSERT INTO system_settings (setting_key, setting_value)
+    `INSERT INTO server_settings (setting_key, setting_value)
      VALUES (?, ?)
      ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`,
     [`mailbox_avatar:${auth.mailbox.id}`, metaValue]
@@ -113,7 +113,7 @@ export async function DELETE(req: Request) {
 
   const pool = getPool();
   const [rows] = await pool.query<mysql.RowDataPacket[]>(
-    "SELECT setting_value FROM system_settings WHERE setting_key = ? LIMIT 1",
+    "SELECT setting_value FROM server_settings WHERE setting_key = ? LIMIT 1",
     [`mailbox_avatar:${auth.mailbox.id}`]
   );
 
@@ -131,7 +131,7 @@ export async function DELETE(req: Request) {
     }
   }
 
-  await pool.query("DELETE FROM system_settings WHERE setting_key = ?", [
+  await pool.query("DELETE FROM server_settings WHERE setting_key = ?", [
     `mailbox_avatar:${auth.mailbox.id}`,
   ]);
 
