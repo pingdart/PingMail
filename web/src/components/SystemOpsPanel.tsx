@@ -202,7 +202,9 @@ export function SystemOpsPanel() {
             <div className="text-xs text-slate-600 dark:text-slate-300">
               <div>
                 <strong>Daily Schedule:</strong>{" "}
-                {targets.auto_backup_enabled
+                {edition === "free"
+                  ? "Locked on Free Plan (Upgrade to Basic or Enterprise)"
+                  : targets.auto_backup_enabled
                   ? `Enabled at ${targets.schedule_time_utc} UTC (${targets.retention_days}d retention)`
                   : "Disabled"}
               </div>
