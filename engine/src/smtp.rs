@@ -1,5 +1,7 @@
 use std::sync::Arc;
 use crate::auth::{normalize_email, AuthError, AuthService};
+use crate::delivery::{DeliveryError, DeliveryPipeline};
+use crate::quota::QuotaError;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct SmtpResponse {
@@ -86,5 +88,46 @@ impl SmtpSession {
 
     pub fn authenticated_user(&self) -> Option<&str> {
         self.authenticated_user.as_deref()
+    }
+
+    /// Delivers message data to a local mailbox, returning RFC-compliant quota/storage codes.
+    pub fn data_deliver(
+        &self,
+        pipeline: &DeliveryPipeline,
+        mailbox_id: &str,
+        raw_bytes: &[u8],
+    ) -> SmtpResponse {
+        if self.recipients.is_empty() {
+            return SmtpResponse {
+                code: 503,
+                message: "5.5.1 Need RCPT command".into(),
+            };
+        }
+        match pipeline.deliver_to_folder(mailbox_id, "INBOX", raw_bytes) {
+            Ok(_) => SmtpResponse {
+                code: 250,
+                message: "2.0.0 Ok: queued/delivered".into(),
+            },
+            Err(DeliveryError::Quota(QuotaError::MailboxSuspended)) => SmtpResponse {
+                code: 550,
+                message: "5.2.1 Mailbox disabled".into(),
+            },
+            Err(DeliveryError::Quota(QuotaError::MailboxNotFound)) => SmtpResponse {
+                code: 550,
+                message: "5.1.1 User unknown".into(),
+            },
+            Err(DeliveryError::Quota(QuotaError::MessageTooLarge)) => SmtpResponse {
+                code: 552,
+                message: "5.3.4 Message size exceeds fixed maximum".into(),
+            },
+            Err(DeliveryError::Quota(QuotaError::QuotaExceeded)) => SmtpResponse {
+                code: 552,
+                message: "5.2.2 Mailbox quota exceeded".into(),
+            },
+            Err(DeliveryError::StorageUnavailable) => SmtpResponse {
+                code: 451,
+                message: "4.3.0 Temporary storage failure".into(),
+            },
+        }
     }
 }
