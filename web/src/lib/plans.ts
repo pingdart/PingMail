@@ -1,5 +1,16 @@
 export type ProductEdition = "free" | "basic" | "pro";
 
+export type WorkspaceAppKey =
+  | "mail"
+  | "contacts"
+  | "calendar"
+  | "tasks"
+  | "drive"
+  | "chat"
+  | "bookings"
+  | "invoices"
+  | "ai";
+
 export interface LicenseEntitlements {
   max_domains: number;
   max_mailboxes: number;
@@ -8,6 +19,7 @@ export interface LicenseEntitlements {
   api_access?: boolean;
   advanced_security: boolean;
   backup: boolean;
+  workspace_apps?: WorkspaceAppKey[];
 }
 
 export const FREE_ENTITLEMENTS: LicenseEntitlements = {
@@ -18,6 +30,7 @@ export const FREE_ENTITLEMENTS: LicenseEntitlements = {
   api_access: false,
   advanced_security: false,
   backup: false,
+  workspace_apps: ["mail", "contacts"],
 };
 
 export const BASIC_ENTITLEMENTS: LicenseEntitlements = {
@@ -28,6 +41,7 @@ export const BASIC_ENTITLEMENTS: LicenseEntitlements = {
   api_access: true,
   advanced_security: false,
   backup: true,
+  workspace_apps: ["mail", "contacts", "calendar", "tasks", "drive"],
 };
 
 export const ENTERPRISE_ENTITLEMENTS: LicenseEntitlements = {
@@ -38,6 +52,17 @@ export const ENTERPRISE_ENTITLEMENTS: LicenseEntitlements = {
   api_access: true,
   advanced_security: true,
   backup: true,
+  workspace_apps: [
+    "mail",
+    "contacts",
+    "calendar",
+    "tasks",
+    "drive",
+    "chat",
+    "bookings",
+    "invoices",
+    "ai",
+  ],
 };
 
 export interface PlanDefinition {

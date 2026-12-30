@@ -167,6 +167,7 @@ const ADMIN_ROUTES: Record<AdminSection, string> = {
   api: "/admin/api",
   admins: "/admin/admins",
   license: "/admin/license",
+  workspace: "/admin/workspace",
 };
 
 const MODE_ROUTES: Record<WorkspaceMode, string> = {

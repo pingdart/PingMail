@@ -7,6 +7,7 @@ import {
   Globe,
   HardDrive,
   Key,
+  LayoutGrid,
   Lock,
   Mail,
   Send,
@@ -27,7 +28,8 @@ export type AdminSection =
   | "logs"
   | "api"
   | "admins"
-  | "license";
+  | "license"
+  | "workspace";
 
 interface AdminSidebarProps {
   user: {
@@ -73,6 +75,7 @@ const NAV_GROUPS: readonly {
   {
     title: "Operations & Admin",
     items: [
+      { key: "workspace", label: "Workspace & Apps", icon: LayoutGrid },
       { key: "logs", label: "Logs & Audit Trail", icon: FileText },
       { key: "api", label: "API Keys & Webhooks", icon: Key },
       { key: "admins", label: "Admins & Roles", icon: Users },

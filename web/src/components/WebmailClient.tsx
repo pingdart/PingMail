@@ -82,6 +82,7 @@ export interface WebmailClientProps {
   setupCompleted?: boolean;
   darkMode?: boolean;
   onToggleTheme?: () => void;
+  embeddedInWorkspace?: boolean;
 }
 
 export function WebmailClient({
@@ -91,6 +92,7 @@ export function WebmailClient({
   setupCompleted = true,
   darkMode = false,
   onToggleTheme,
+  embeddedInWorkspace = false,
 }: WebmailClientProps) {
   const [mailboxEmail, setMailboxEmail] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -430,7 +432,8 @@ export function WebmailClient({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-[#f1f5f9] dark:bg-[#06131c]">
-      {/* Single Unified Webmail Header */}
+      {/* Single Unified Webmail Header (hidden when embedded in WorkspaceShell) */}
+      {!embeddedInWorkspace && (
       <header className="sticky top-0 z-30 flex h-16 shrink-0 items-stretch border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-white/10 dark:bg-[#06131c]/95">
         {/* Midnight Navy Brand Cap aligned with Sidebar */}
         <div className="flex shrink-0 items-center justify-between gap-3 bg-[#06122E] px-5 text-white md:w-64">
@@ -498,6 +501,7 @@ export function WebmailClient({
           </div>
         </div>
       </header>
+      )}
 
       <div className="flex min-h-0 flex-1 flex-col md:flex-row md:overflow-hidden">
         {/* Midnight Navy Webmail Sidebar matching Admin Panel */}
@@ -768,6 +772,28 @@ export function WebmailClient({
                       <p className="mt-1 text-xs text-slate-500">From: {selectedMsg.from_addr}</p>
                     </div>
                     <div className="flex items-center gap-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await fetch("/api/v1/workspace/tasks", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              title: selectedMsg.subject || "Follow up on email",
+                              description: `From: ${selectedMsg.from_addr}`,
+                              source_message_id: selectedMsg.id,
+                            }),
+                          }).then((r) => r.json());
+                          setStatusMsg(
+                            res?.success
+                              ? "Created task from email."
+                              : res?.error?.message ?? "Could not create task."
+                          );
+                        }}
+                        className="rounded border border-cyan-200 bg-cyan-50 px-2.5 py-1 font-semibold text-[#0891b2] hover:bg-cyan-100 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-[#67F5FF]"
+                      >
+                        + Create Task
+                      </button>
                       <button
                         onClick={() => setAllowRemoteImages((v) => !v)}
                         className="rounded border border-slate-200 px-2.5 py-1 dark:border-slate-700"
