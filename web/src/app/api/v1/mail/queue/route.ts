@@ -27,7 +27,7 @@ export async function GET(req: Request) {
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
   const [rows] = await getPool().query<mysql.RowDataPacket[]>(
-    `SELECT id, message_id, recipient, trace_id, status, attempt_count, next_attempt_at, last_error, created_at, updated_at
+    `SELECT id, message_id, recipient, trace_id, status, attempts AS attempt_count, max_attempts, next_attempt_at, last_error, created_at, updated_at
      FROM mail_queue ${where}
      ORDER BY created_at DESC LIMIT 100`,
     params
