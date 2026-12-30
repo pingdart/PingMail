@@ -1,7 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRightLeft, AtSign, Bot, KeyRound, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowRightLeft,
+  AtSign,
+  Bot,
+  KeyRound,
+  Mail,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 
 interface MailboxItem {
   id: string;
@@ -23,12 +32,32 @@ interface ForwardingItem {
   keep_copy: boolean;
 }
 
+function MailboxStatusPill({ status }: { status: MailboxItem["status"] }) {
+  const isActive = status === "active";
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+        isActive
+          ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+          : "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+      }`}
+    >
+      <span
+        className={`h-1.5 w-1.5 rounded-full ${isActive ? "bg-emerald-500" : "bg-rose-500"}`}
+      />
+      {isActive ? "Active" : "Suspended"}
+    </span>
+  );
+}
+
 export function MailboxRoutingPanel() {
   const [mailboxes, setMailboxes] = useState<MailboxItem[]>([]);
   const [domains, setDomains] = useState<{ id: string; domain: string }[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const [createForm, setCreateForm] = useState({
     domain_id: "",
@@ -101,107 +130,196 @@ export function MailboxRoutingPanel() {
   const selected = mailboxes.find((m) => m.id === selectedId) ?? null;
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Mailbox Directory, Aliases, Forwarding & Autoresponders
-        </h2>
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search mailboxes..."
-          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900"
-        />
+    <section className="space-y-5">
+      {/* Page Header & Search */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold text-[#06122E] dark:text-white">
+            Mailboxes &amp; Routing
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Create email accounts, manage aliases, forwarding rules, autoresponders, and reset passwords.
+          </p>
+        </div>
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search mailboxes..."
+            className="w-full border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 placeholder-slate-400 outline-none focus:border-[#0891b2] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+          />
+        </div>
       </div>
 
-      {/* Create Mailbox Bar */}
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setError(null);
-          const res = await fetch("/api/v1/mailboxes", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(createForm),
-          });
-          const data = await res.json();
-          if (data.success) {
-            setCreateForm((prev) => ({ ...prev, email: "", display_name: "", password: "" }));
-            setSelectedId(data.data.mailbox.id);
-            await loadList();
-          } else {
-            setError(data.error?.message ?? "Failed to create mailbox.");
-          }
-        }}
-        className="grid gap-2 rounded-[8px] border border-slate-200 bg-white p-3 shadow-xs sm:grid-cols-5 dark:border-white/10 dark:bg-[#0b1d29]"
-      >
-        <select
-          value={createForm.domain_id}
-          onChange={(e) => setCreateForm({ ...createForm, domain_id: e.target.value })}
-          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-        >
-          {domains.map((d) => (
-            <option key={d.id} value={d.id}>
-              @{d.domain}
-            </option>
-          ))}
-        </select>
-        <input
-          type="text"
-          required
-          value={createForm.email}
-          onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
-          placeholder="Local part (e.g. alice)"
-          className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
-        />
-        <input
-          type="text"
-          required
-          value={createForm.display_name}
-          onChange={(e) => setCreateForm({ ...createForm, display_name: e.target.value })}
-          placeholder="Display Name"
-          className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
-        />
-        <input
-          type="password"
-          required
-          minLength={10}
-          value={createForm.password}
-          onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
-          placeholder="Password (min 10)"
-          className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
-        />
-        <button
-          type="submit"
-          className="flex items-center justify-center gap-1 rounded-xl bg-[#06122E] px-3 py-1.5 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
-        >
-          <Plus className="h-3.5 w-3.5" /> Create Mailbox
-        </button>
-      </form>
+      {/* Create Mailbox Card */}
+      <div className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+        <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          Create New Mailbox
+        </div>
+        {domains.length === 0 ? (
+          <p className="text-xs text-amber-700 dark:text-amber-300">
+            Add at least one domain in <strong>Domains &amp; DNS</strong> before creating mailboxes.
+          </p>
+        ) : (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setError(null);
+              setNotice(null);
+              setCreating(true);
+              try {
+                const res = await fetch("/api/v1/mailboxes", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(createForm),
+                });
+                const data = await res.json();
+                if (data.success) {
+                  setCreateForm((prev) => ({
+                    ...prev,
+                    email: "",
+                    display_name: "",
+                    password: "",
+                  }));
+                  setSelectedId(data.data.mailbox.id);
+                  setNotice(`Created mailbox ${data.data.mailbox.email}.`);
+                  await loadList();
+                } else {
+                  setError(data.error?.message ?? "Failed to create mailbox.");
+                }
+              } finally {
+                setCreating(false);
+              }
+            }}
+            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+          >
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Domain
+              </label>
+              <select
+                value={createForm.domain_id}
+                onChange={(e) => setCreateForm({ ...createForm, domain_id: e.target.value })}
+                className="w-full border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#0891b2] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+              >
+                {domains.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    @{d.domain}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Username
+              </label>
+              <input
+                type="text"
+                required
+                value={createForm.email}
+                onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
+                placeholder="e.g. alice"
+                className="w-full border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#0891b2] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Display Name
+              </label>
+              <input
+                type="text"
+                required
+                value={createForm.display_name}
+                onChange={(e) => setCreateForm({ ...createForm, display_name: e.target.value })}
+                placeholder="Alice Smith"
+                className="w-full border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#0891b2] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Password (min 10 chars)
+              </label>
+              <input
+                type="password"
+                required
+                minLength={10}
+                value={createForm.password}
+                onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
+                placeholder="••••••••••"
+                className="w-full border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#0891b2] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+              />
+            </div>
+            <div className="flex items-end">
+              <button
+                type="submit"
+                disabled={creating}
+                className="flex w-full items-center justify-center gap-1.5 bg-[#06122E] px-4 py-2.5 text-xs font-semibold text-[#67F5FF] shadow-xs hover:bg-[#0c214e] disabled:opacity-50 dark:bg-[#67F5FF] dark:text-[#06122E]"
+              >
+                <Plus className="h-4 w-4" />
+                {creating ? "Creating..." : "Create Mailbox"}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
 
-      {error && <p className="text-xs text-rose-500">{error}</p>}
+      {error && (
+        <div className="rounded-[8px] border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="rounded-[8px] border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+          {notice}
+        </div>
+      )}
 
-      <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
-        <div className="rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
+      <div className="grid gap-5 lg:grid-cols-[290px_1fr]">
+        {/* Left: Mailbox Directory */}
+        <div className="rounded-[8px] border border-slate-200 bg-white p-3 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+          <div className="mb-2.5 px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Mailboxes ({mailboxes.length})
+          </div>
+
           {mailboxes.length === 0 ? (
-            <p className="p-4 text-center text-xs text-slate-500">No mailboxes found.</p>
+            <div className="rounded-[8px] border border-dashed border-slate-200 p-6 text-center dark:border-white/10">
+              <Mail className="mx-auto h-7 w-7 text-slate-300 dark:text-slate-600" />
+              <p className="mt-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                No mailboxes found
+              </p>
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                Create a mailbox above to configure aliases, forwarding, and autoresponders.
+              </p>
+            </div>
           ) : (
-            <ul className="space-y-1">
+            <ul className="space-y-1.5">
               {mailboxes.map((m) => (
                 <li key={m.id}>
                   <button
-                    onClick={() => setSelectedId(m.id)}
-                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs ${
+                    type="button"
+                    data-card-btn
+                    onClick={() => {
+                      setSelectedId(m.id);
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 rounded-[8px] border px-3 py-2.5 text-left transition ${
                       selectedId === m.id
-                        ? "bg-indigo-50 font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
-                        : "hover:bg-slate-50 dark:hover:bg-slate-800"
+                        ? "border-[#0891b2] bg-cyan-50/70 dark:border-[#67F5FF]/50 dark:bg-cyan-500/10"
+                        : "border-transparent hover:bg-slate-50 dark:hover:bg-white/5"
                     }`}
                   >
-                    <span className="truncate">{m.email}</span>
-                    <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase dark:bg-slate-800">
-                      {m.status}
-                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                        {m.email}
+                      </div>
+                      <div className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                        {m.display_name} · {m.quota_mb} MB
+                      </div>
+                    </div>
+                    <MailboxStatusPill status={m.status} />
                   </button>
                 </li>
               ))}
@@ -209,48 +327,84 @@ export function MailboxRoutingPanel() {
           )}
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        {/* Right: Selected Mailbox Configuration */}
+        <div className="rounded-[8px] border border-slate-200 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
           {!selected ? (
-            <div className="flex h-36 items-center justify-center text-xs text-slate-400">
-              Select a mailbox to configure aliases, forwarding, autoresponder, or password
+            <div className="flex min-h-[260px] flex-col items-center justify-center text-center">
+              <Mail className="h-9 w-9 text-slate-300 dark:text-slate-600" />
+              <p className="mt-3 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                Select or create a mailbox
+              </p>
+              <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
+                Choose a mailbox on the left to manage email aliases, forwarding rules, autoresponders, or reset its password.
+              </p>
             </div>
           ) : (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
-                <div>
-                  <h3 className="text-sm font-semibold">{selected.email}</h3>
-                  <p className="text-xs text-slate-500">{selected.display_name}</p>
+            <div className="space-y-5">
+              {/* Mailbox Header */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-white/10">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#06122E] text-xs font-bold text-[#67F5FF] dark:bg-[#67F5FF] dark:text-[#06122E]">
+                    {selected.display_name.slice(0, 2).toUpperCase()}
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-base font-bold text-[#06122E] dark:text-white">
+                        {selected.email}
+                      </h2>
+                      <MailboxStatusPill status={selected.status} />
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {selected.display_name} · Quota: {selected.quota_mb} MB
+                    </p>
+                  </div>
                 </div>
+
                 <div className="flex items-center gap-2">
                   <button
+                    type="button"
                     onClick={async () => {
                       const endpoint = selected.status === "active" ? "suspend" : "activate";
-                      await fetch(`/api/v1/mailboxes/${selected.id}/${endpoint}`, { method: "POST" });
+                      await fetch(`/api/v1/mailboxes/${selected.id}/${endpoint}`, {
+                        method: "POST",
+                      });
+                      setNotice(
+                        `${selected.email} ${selected.status === "active" ? "suspended" : "activated"}.`
+                      );
                       await loadList();
                     }}
-                    className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs dark:border-slate-700"
+                    className="border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-200"
                   >
                     {selected.status === "active" ? "Suspend" : "Activate"}
                   </button>
                   <button
+                    type="button"
+                    data-icon-btn
+                    title="Delete mailbox"
                     onClick={async () => {
-                      const res = await fetch(`/api/v1/mailboxes/${selected.id}`, { method: "DELETE" });
+                      setError(null);
+                      setNotice(null);
+                      const res = await fetch(`/api/v1/mailboxes/${selected.id}`, {
+                        method: "DELETE",
+                      });
                       const data = await res.json();
                       if (data.success) {
+                        setNotice(`Deleted ${selected.email}.`);
                         setSelectedId(null);
                         await loadList();
                       } else {
                         setError(data.error?.message ?? "Delete failed.");
                       }
                     }}
-                    className="rounded-lg border border-rose-200 px-2 py-1 text-xs text-rose-600 dark:border-rose-900"
+                    className="flex h-[42px] w-[42px] items-center justify-center border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 dark:border-rose-500/30 dark:bg-[#06131c] dark:text-rose-400"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              {/* Segmented Tabs */}
+              <div className="inline-flex flex-wrap gap-1 rounded-full border border-slate-200 bg-slate-100 p-1 dark:border-white/10 dark:bg-[#06131c]">
                 {(
                   [
                     ["aliases", "Aliases", AtSign],
@@ -261,11 +415,12 @@ export function MailboxRoutingPanel() {
                 ).map(([key, label, Icon]) => (
                   <button
                     key={key}
+                    type="button"
                     onClick={() => setTab(key)}
-                    className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                    className={`flex items-center gap-1.5 px-4 py-2 text-xs font-semibold transition ${
                       tab === key
-                        ? "bg-indigo-600 text-white"
-                        : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                        ? "bg-[#06122E] text-[#67F5FF] shadow-xs dark:bg-[#67F5FF] dark:text-[#06122E]"
+                        : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
@@ -274,12 +429,17 @@ export function MailboxRoutingPanel() {
                 ))}
               </div>
 
+              {/* Tab 1: Aliases */}
               {tab === "aliases" && (
-                <div className="space-y-3">
+                <div className="space-y-4">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Aliases deliver mail sent to alternate addresses (such as <code>sales@</code> or <code>support@</code>) directly into <strong>{selected.email}</strong>.
+                  </p>
                   <form
                     onSubmit={async (e) => {
                       e.preventDefault();
                       setError(null);
+                      setNotice(null);
                       const res = await fetch(`/api/v1/mailboxes/${selected.id}/aliases`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
@@ -288,12 +448,13 @@ export function MailboxRoutingPanel() {
                       const data = await res.json();
                       if (data.success) {
                         setNewAlias("");
+                        setNotice("Alias added.");
                         await loadDetails(selected.id);
                       } else {
                         setError(data.error?.message ?? "Failed to add alias.");
                       }
                     }}
-                    className="flex gap-2"
+                    className="flex flex-wrap gap-2"
                   >
                     <input
                       type="text"
@@ -301,39 +462,57 @@ export function MailboxRoutingPanel() {
                       value={newAlias}
                       onChange={(e) => setNewAlias(e.target.value)}
                       placeholder="Alias local part (e.g. sales)"
-                      className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+                      className="flex-1 border border-slate-200 bg-white px-3.5 text-xs text-slate-900 outline-none focus:border-[#0891b2] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
                     />
-                    <button type="submit" className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs text-white">
+                    <button
+                      type="submit"
+                      className="bg-[#06122E] px-4 py-2 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                    >
                       Add Alias
                     </button>
                   </form>
-                  <ul className="space-y-1 text-xs">
-                    {aliases.map((a) => (
-                      <li key={a.id} className="flex items-center justify-between rounded border border-slate-100 px-3 py-1.5 dark:border-slate-800">
-                        <span>{a.source_email}</span>
-                        <button
-                          onClick={async () => {
-                            await fetch(`/api/v1/mailboxes/${selected.id}/aliases?alias_id=${a.id}`, {
-                              method: "DELETE",
-                            });
-                            await loadDetails(selected.id);
-                          }}
-                          className="text-rose-500"
+                  {aliases.length === 0 ? (
+                    <p className="text-xs text-slate-400">No aliases configured for this mailbox.</p>
+                  ) : (
+                    <ul className="space-y-2 text-xs">
+                      {aliases.map((a) => (
+                        <li
+                          key={a.id}
+                          className="flex items-center justify-between rounded-[8px] border border-slate-200 px-3.5 py-2.5 dark:border-white/10"
                         >
-                          Remove
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+                          <span className="font-mono font-medium text-slate-800 dark:text-slate-200">
+                            {a.source_email}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await fetch(`/api/v1/mailboxes/${selected.id}/aliases?alias_id=${a.id}`, {
+                                method: "DELETE",
+                              });
+                              await loadDetails(selected.id);
+                            }}
+                            className="border border-rose-200 px-3 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-400"
+                          >
+                            Remove
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               )}
 
+              {/* Tab 2: Forwarding */}
               {tab === "forwarding" && (
-                <div className="space-y-3">
+                <div className="space-y-4">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Automatically forward incoming mail to another address, with loop protection and optional local copy retention.
+                  </p>
                   <form
                     onSubmit={async (e) => {
                       e.preventDefault();
                       setError(null);
+                      setNotice(null);
                       const res = await fetch(`/api/v1/mailboxes/${selected.id}/forwarding`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
@@ -342,132 +521,182 @@ export function MailboxRoutingPanel() {
                       const data = await res.json();
                       if (data.success) {
                         setNewForward({ forward_to: "", keep_copy: true });
+                        setNotice("Forwarding rule added.");
                         await loadDetails(selected.id);
                       } else {
                         setError(data.error?.message ?? "Failed to add forwarding rule.");
                       }
                     }}
-                    className="flex flex-wrap items-center gap-2"
+                    className="flex flex-wrap items-center gap-3"
                   >
                     <input
                       type="email"
                       required
                       value={newForward.forward_to}
                       onChange={(e) => setNewForward({ ...newForward, forward_to: e.target.value })}
-                      placeholder="Forward to email"
-                      className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+                      placeholder="Forward to email (e.g. team@other.com)"
+                      className="min-w-[220px] flex-1 border border-slate-200 bg-white px-3.5 text-xs text-slate-900 outline-none focus:border-[#0891b2] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
                     />
-                    <label className="flex items-center gap-1 text-xs">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
                       <input
                         type="checkbox"
                         checked={newForward.keep_copy}
                         onChange={(e) => setNewForward({ ...newForward, keep_copy: e.target.checked })}
+                        className="h-4 w-4 accent-[#0891b2]"
                       />
-                      Keep copy
+                      Keep local copy
                     </label>
-                    <button type="submit" className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs text-white">
+                    <button
+                      type="submit"
+                      className="bg-[#06122E] px-4 py-2 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                    >
                       Add Rule
                     </button>
                   </form>
-                  <ul className="space-y-1 text-xs">
-                    {rules.map((r) => (
-                      <li key={r.id} className="flex items-center justify-between rounded border border-slate-100 px-3 py-1.5 dark:border-slate-800">
-                        <span>
-                          {r.forward_to} ({r.keep_copy ? "keep copy" : "no local copy"})
-                        </span>
-                        <button
-                          onClick={async () => {
-                            await fetch(`/api/v1/mailboxes/${selected.id}/forwarding?rule_id=${r.id}`, {
-                              method: "DELETE",
-                            });
-                            await loadDetails(selected.id);
-                          }}
-                          className="text-rose-500"
+                  {rules.length === 0 ? (
+                    <p className="text-xs text-slate-400">No forwarding rules configured.</p>
+                  ) : (
+                    <ul className="space-y-2 text-xs">
+                      {rules.map((r) => (
+                        <li
+                          key={r.id}
+                          className="flex items-center justify-between rounded-[8px] border border-slate-200 px-3.5 py-2.5 dark:border-white/10"
                         >
-                          Remove
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+                          <div>
+                            <span className="font-mono font-medium text-slate-800 dark:text-slate-200">
+                              {r.forward_to}
+                            </span>
+                            <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                              {r.keep_copy ? "Keep copy" : "Forward only"}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await fetch(
+                                `/api/v1/mailboxes/${selected.id}/forwarding?rule_id=${r.id}`,
+                                { method: "DELETE" }
+                              );
+                              await loadDetails(selected.id);
+                            }}
+                            className="border border-rose-200 px-3 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-400"
+                          >
+                            Remove
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               )}
 
+              {/* Tab 3: Autoresponder */}
               {tab === "autoresponder" && (
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
-                    await fetch(`/api/v1/mailboxes/${selected.id}/autoresponder`, {
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/mailboxes/${selected.id}/autoresponder`, {
                       method: "PUT",
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify(autoresponder),
                     });
-                    setError("Autoresponder saved.");
+                    if (res.ok) {
+                      setNotice("Autoresponder settings saved.");
+                    } else {
+                      setError("Failed to save autoresponder.");
+                    }
                   }}
-                  className="space-y-2 text-xs"
+                  className="space-y-3 text-xs"
                 >
-                  <label className="flex items-center gap-2 font-medium">
+                  <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-slate-800 dark:text-white">
                     <input
                       type="checkbox"
                       checked={autoresponder.is_enabled}
                       onChange={(e) =>
                         setAutoresponder({ ...autoresponder, is_enabled: e.target.checked })
                       }
+                      className="h-4 w-4 accent-[#0891b2]"
                     />
-                    Enable Autoresponder
+                    Enable Autoresponder (Out of Office)
                   </label>
-                  <input
-                    type="text"
-                    value={autoresponder.subject}
-                    onChange={(e) => setAutoresponder({ ...autoresponder, subject: e.target.value })}
-                    placeholder="Auto-reply Subject"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-800"
-                  />
-                  <textarea
-                    rows={3}
-                    value={autoresponder.body}
-                    onChange={(e) => setAutoresponder({ ...autoresponder, body: e.target.value })}
-                    placeholder="Auto-reply message body"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-800"
-                  />
-                  <button type="submit" className="rounded-lg bg-indigo-600 px-3 py-1.5 text-white">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Reply Subject
+                    </label>
+                    <input
+                      type="text"
+                      value={autoresponder.subject}
+                      onChange={(e) => setAutoresponder({ ...autoresponder, subject: e.target.value })}
+                      placeholder="Out of office: Back on Monday"
+                      className="w-full border border-slate-200 bg-white px-3.5 text-xs text-slate-900 outline-none focus:border-[#0891b2] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Reply Message
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={autoresponder.body}
+                      onChange={(e) => setAutoresponder({ ...autoresponder, body: e.target.value })}
+                      placeholder="Thank you for your email. I am currently away and will respond shortly."
+                      className="w-full border border-slate-200 bg-white p-3 text-xs text-slate-900 outline-none focus:border-[#0891b2] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="bg-[#06122E] px-4 py-2 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                  >
                     Save Autoresponder
                   </button>
                 </form>
               )}
 
+              {/* Tab 4: Password Reset */}
               {tab === "security" && (
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    setError(null);
-                    const res = await fetch(`/api/v1/mailboxes/${selected.id}/reset-password`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ password: resetPw }),
-                    });
-                    const data = await res.json();
-                    if (data.success) {
-                      setResetPw("");
-                      setError("Password reset and active sessions invalidated.");
-                    } else {
-                      setError(data.error?.message ?? "Password reset failed.");
-                    }
-                  }}
-                  className="flex gap-2"
-                >
-                  <input
-                    type="password"
-                    required
-                    minLength={10}
-                    value={resetPw}
-                    onChange={(e) => setResetPw(e.target.value)}
-                    placeholder="New password (min 10 chars)"
-                    className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
-                  />
-                  <button type="submit" className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs text-white">
-                    Reset Password
-                  </button>
-                </form>
+                <div className="space-y-3">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Resetting the mailbox password re-hashes credentials with Argon2id and immediately invalidates active Webmail/SMTP/IMAP/POP3 sessions.
+                  </p>
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setError(null);
+                      setNotice(null);
+                      const res = await fetch(`/api/v1/mailboxes/${selected.id}/reset-password`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ password: resetPw }),
+                      });
+                      const data = await res.json();
+                      if (data.success) {
+                        setResetPw("");
+                        setNotice("Password reset and active sessions invalidated.");
+                      } else {
+                        setError(data.error?.message ?? "Password reset failed.");
+                      }
+                    }}
+                    className="flex flex-wrap gap-2"
+                  >
+                    <input
+                      type="password"
+                      required
+                      minLength={10}
+                      value={resetPw}
+                      onChange={(e) => setResetPw(e.target.value)}
+                      placeholder="New password (min 10 chars)"
+                      className="flex-1 border border-slate-200 bg-white px-3.5 text-xs text-slate-900 outline-none focus:border-[#0891b2] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                    <button
+                      type="submit"
+                      className="bg-[#06122E] px-4 py-2 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                    >
+                      Reset Password
+                    </button>
+                  </form>
+                </div>
               )}
             </div>
           )}
