@@ -78,8 +78,8 @@ export async function GET(req: Request) {
   const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
 
   const [personalRows] = await getPool().query<mysql.RowDataPacket[]>(
-    `SELECT c.id, c.mailbox_id, c.name, c.email, c.phone, c.company, c.notes, c.created_at,
-            p.job_title, p.secondary_email, p.address, p.birthday, p.is_shared
+    `SELECT c.id, c.mailbox_id, c.name, c.email, c.notes, c.created_at,
+            p.phone, p.company, p.job_title, p.secondary_email, p.address, p.birthday, p.is_shared
      FROM contacts c
      LEFT JOIN workspace_contact_profiles p ON p.contact_id = c.id
      WHERE c.mailbox_id = ? OR (p.domain_id = ? AND p.is_shared = TRUE)
@@ -234,12 +234,12 @@ export async function POST(req: Request) {
       }
       const id = crypto.randomUUID();
       await getPool().query(
-        "INSERT INTO contacts (id, mailbox_id, name, email, phone, company, notes) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [id, mailbox.id, item.name, item.email, item.phone ?? null, item.company ?? null, item.notes ?? null]
+        "INSERT INTO contacts (id, mailbox_id, name, email, group_name, notes) VALUES (?, ?, ?, ?, '', ?)",
+        [id, mailbox.id, item.name, item.email, item.notes ?? ""]
       );
       await getPool().query(
-        "INSERT INTO workspace_contact_profiles (contact_id, domain_id, job_title, is_shared) VALUES (?, ?, ?, FALSE)",
-        [id, mailbox.domain_id, item.job_title ?? null]
+        "INSERT INTO workspace_contact_profiles (contact_id, domain_id, phone, company, job_title, is_shared) VALUES (?, ?, ?, ?, ?, FALSE)",
+        [id, mailbox.domain_id, item.phone ?? null, item.company ?? null, item.job_title ?? null]
       );
       imported++;
     }
@@ -262,25 +262,25 @@ export async function POST(req: Request) {
 
   const id = crypto.randomUUID();
   await getPool().query(
-    "INSERT INTO contacts (id, mailbox_id, name, email, phone, company, notes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO contacts (id, mailbox_id, name, email, group_name, notes) VALUES (?, ?, ?, ?, '', ?)",
     [
       id,
       mailbox.id,
       name,
       email,
-      typeof body.phone === "string" ? body.phone.trim() || null : null,
-      typeof body.company === "string" ? body.company.trim() || null : null,
-      typeof body.notes === "string" ? body.notes.trim() || null : null,
+      typeof body.notes === "string" ? body.notes.trim() : "",
     ]
   );
 
   await getPool().query(
     `INSERT INTO workspace_contact_profiles
-      (contact_id, domain_id, job_title, secondary_email, address, birthday, is_shared)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      (contact_id, domain_id, phone, company, job_title, secondary_email, address, birthday, is_shared)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       mailbox.domain_id,
+      typeof body.phone === "string" ? body.phone.trim() || null : null,
+      typeof body.company === "string" ? body.company.trim() || null : null,
       typeof body.job_title === "string" ? body.job_title.trim() || null : null,
       typeof body.secondary_email === "string" ? body.secondary_email.trim().toLowerCase() || null : null,
       typeof body.address === "string" ? body.address.trim() || null : null,
@@ -317,12 +317,10 @@ export async function PATCH(req: Request) {
   if (existing.length === 0) return fail("NOT_FOUND", "Contact not found.", 404);
 
   await getPool().query(
-    "UPDATE contacts SET name = COALESCE(?, name), phone = ?, company = ?, notes = ? WHERE id = ? AND mailbox_id = ?",
+    "UPDATE contacts SET name = COALESCE(?, name), notes = COALESCE(?, notes) WHERE id = ? AND mailbox_id = ?",
     [
       typeof body.name === "string" && body.name.trim() ? body.name.trim() : null,
-      typeof body.phone === "string" ? body.phone.trim() || null : null,
-      typeof body.company === "string" ? body.company.trim() || null : null,
-      typeof body.notes === "string" ? body.notes.trim() || null : null,
+      typeof body.notes === "string" ? body.notes.trim() : null,
       id,
       mailbox.id,
     ]
@@ -335,9 +333,11 @@ export async function PATCH(req: Request) {
   if (prof.length > 0) {
     await getPool().query(
       `UPDATE workspace_contact_profiles
-       SET job_title = ?, secondary_email = ?, address = ?, birthday = ?, is_shared = ?, updated_at = CURRENT_TIMESTAMP
+       SET phone = ?, company = ?, job_title = ?, secondary_email = ?, address = ?, birthday = ?, is_shared = ?, updated_at = CURRENT_TIMESTAMP
        WHERE contact_id = ?`,
       [
+        typeof body.phone === "string" ? body.phone.trim() || null : null,
+        typeof body.company === "string" ? body.company.trim() || null : null,
         typeof body.job_title === "string" ? body.job_title.trim() || null : null,
         typeof body.secondary_email === "string" ? body.secondary_email.trim().toLowerCase() || null : null,
         typeof body.address === "string" ? body.address.trim() || null : null,
@@ -349,11 +349,13 @@ export async function PATCH(req: Request) {
   } else {
     await getPool().query(
       `INSERT INTO workspace_contact_profiles
-        (contact_id, domain_id, job_title, secondary_email, address, birthday, is_shared)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        (contact_id, domain_id, phone, company, job_title, secondary_email, address, birthday, is_shared)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         mailbox.domain_id,
+        typeof body.phone === "string" ? body.phone.trim() || null : null,
+        typeof body.company === "string" ? body.company.trim() || null : null,
         typeof body.job_title === "string" ? body.job_title.trim() || null : null,
         typeof body.secondary_email === "string" ? body.secondary_email.trim().toLowerCase() || null : null,
         typeof body.address === "string" ? body.address.trim() || null : null,

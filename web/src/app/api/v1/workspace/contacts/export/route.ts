@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   const format = url.searchParams.get("format") === "vcard" ? "vcard" : "csv";
 
   const [rows] = await getPool().query<mysql.RowDataPacket[]>(
-    `SELECT c.name, c.email, c.phone, c.company, c.notes, p.job_title
+    `SELECT c.name, c.email, c.notes, p.phone, p.company, p.job_title
      FROM contacts c
      LEFT JOIN workspace_contact_profiles p ON p.contact_id = c.id
      WHERE c.mailbox_id = ?
