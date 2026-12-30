@@ -24,6 +24,7 @@ import {
   HardDrive,
   Activity,
 } from "lucide-react";
+import { AdminSidebar, type AdminSection } from "@/components/AdminSidebar";
 import { DomainManager } from "@/components/DomainManager";
 import { LicensePanel } from "@/components/LicensePanel";
 import { MailboxQuotaPanel } from "@/components/MailboxQuotaPanel";
@@ -32,7 +33,6 @@ import { SystemOpsPanel } from "@/components/SystemOpsPanel";
 import { WebmailClient } from "@/components/WebmailClient";
 
 type WorkspaceMode = "admin" | "webmail" | "setup";
-type AdminSection = "overview" | "domains" | "mailboxes" | "quotas" | "license" | "system";
 
 interface HealthData {
   control_plane: string;
@@ -276,8 +276,14 @@ export default function HomePage() {
     loadProtectedData();
   }, [loadProtectedData]);
 
+  const isSidebarWorkspace = (mode === "admin" && Boolean(user)) || mode === "setup";
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#f1f5f9] dark:bg-[#06131c]">
+    <div
+      className={`flex min-h-screen flex-col bg-[#f1f5f9] dark:bg-[#06131c] ${
+        isSidebarWorkspace ? "md:h-screen md:overflow-hidden" : ""
+      }`}
+    >
       {/* Top Bar (hidden on full-screen login) */}
       {!((mode === "admin" && !user) || (mode === "webmail" && !webmailAuthenticated)) && (
         <header className="sticky top-0 z-30 flex h-16 items-stretch border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-white/10 dark:bg-[#06131c]/95">
@@ -619,77 +625,17 @@ export default function HomePage() {
 
       {/* Admin Dashboard (Authenticated Sidebar Layout) */}
       {mode === "admin" && user && (
-        <div className="flex flex-1 flex-col md:h-[calc(100vh-4rem)] md:flex-row md:overflow-hidden">
-          {/* Midnight Navy Admin Sidebar */}
-          <aside className="flex w-full shrink-0 flex-col justify-between bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-5 text-white md:h-full md:w-64 md:overflow-y-auto">
-            <div>
-              <div className="rounded-[8px] border border-white/10 bg-white/5 p-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#67F5FF] text-xs font-bold text-[#06122E]">
-                    {user.display_name.slice(0, 2).toUpperCase()}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-bold text-white">
-                      {user.display_name}
-                    </div>
-                    <div className="truncate text-[11px] text-cyan-200/75">
-                      {user.email}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-5 px-2 text-[10px] font-semibold uppercase tracking-wider text-cyan-200/60">
-                Control Plane
-              </div>
-              <nav className="mt-2 space-y-1">
-                {(
-                  [
-                    ["overview", "Overview", Activity, "Health & summary"],
-                    ["domains", "Domains & DNS", Globe, "DKIM, SPF & DMARC"],
-                    ["mailboxes", "Mailboxes", Mail, "Accounts & routing"],
-                    ["quotas", "Storage & Quotas", HardDrive, "Usage & limits"],
-                    ["license", "Licensing", Shield, "Edition & entitlements"],
-                    ["system", "System & Backups", Settings, "Updates & restore"],
-                  ] as const
-                ).map(([key, label, NavIcon]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setAdminSection(key)}
-                    className={`flex w-full items-center gap-3 rounded-[8px] px-3 py-2.5 text-left text-xs font-semibold transition ${adminSection === key
-                      ? "bg-white/12 text-[#67F5FF] shadow-sm"
-                      : "text-slate-200/80 hover:bg-white/5 hover:text-white"
-                      }`}
-                  >
-                    <NavIcon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{label}</span>
-                  </button>
-                ))}
-              </nav>
-            </div>
-
-            <div className="mt-6 space-y-2 border-t border-white/10 pt-4 text-[11px] text-cyan-200/80">
-              <div className="flex items-center justify-between">
-                <span>Database</span>
-                <span className="font-semibold text-[#67F5FF]">
-                  {health?.database_engine === "sqlite" ? "SQLite" : "MySQL 8"}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>Rust Engine</span>
-                <span
-                  className={`font-semibold capitalize ${health?.mail_engine === "healthy" ? "text-emerald-300" : "text-slate-300"
-                    }`}
-                >
-                  {health?.mail_engine ?? "..."}
-                </span>
-              </div>
-            </div>
-          </aside>
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row md:overflow-hidden">
+          <AdminSidebar
+            user={user}
+            activeSection={adminSection}
+            onSelectSection={setAdminSection}
+            databaseEngine={health?.database_engine}
+            mailEngineStatus={health?.mail_engine}
+          />
 
           {/* Main Admin Workspace */}
-          <main className="flex-1 p-6 md:h-full md:overflow-y-auto md:p-8">
+          <main className="min-h-0 flex-1 p-6 md:h-full md:overflow-y-auto md:overscroll-contain md:p-8">
             <div className="mx-auto max-w-6xl space-y-6">
               {adminSection === "overview" && (
                 <>
@@ -991,9 +937,9 @@ export default function HomePage() {
 
       {/* Setup Wizard View */}
       {mode === "setup" && (
-        <div className="flex flex-1 flex-col md:h-[calc(100vh-4rem)] md:flex-row md:overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row md:overflow-hidden">
           {/* Deep Midnight Navy Left Sidebar matching Logo */}
-          <aside className="w-full shrink-0 bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-6 text-white md:h-full md:w-72 md:overflow-y-auto">
+          <aside className="w-full shrink-0 bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-6 text-white md:h-full md:min-h-0 md:w-72 md:overflow-y-auto md:overscroll-contain">
             <div className="flex items-center gap-2.5">
               <img src="/logo.png" alt="PingMail" className="h-7 w-7 object-contain" />
               <div>
@@ -1034,7 +980,7 @@ export default function HomePage() {
           </aside>
 
           {/* Main Setup Card */}
-          <main className="flex-1 p-5 md:h-full md:overflow-y-auto md:p-8">
+          <main className="min-h-0 flex-1 p-5 md:h-full md:overflow-y-auto md:overscroll-contain md:p-8">
             <div className="mx-auto max-w-4xl overflow-hidden rounded-[8px] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b1d29]">
               {/* Soft Aqua-Navy Header Banner */}
               <div className="flex items-center justify-between gap-4 border-b border-cyan-100 bg-gradient-to-r from-[#ecfeff] via-[#f0fdfa] to-[#e0f2fe] px-7 py-6 dark:border-white/10 dark:from-[#06122E] dark:via-[#091c47] dark:to-[#0e2a66]">
