@@ -54,6 +54,61 @@ export function WorkspaceSettingsApp({
   });
   const [migrating, setMigrating] = useState(false);
 
+  const [importSource, setImportSource] = useState("auto");
+  const [importOptions, setImportOptions] = useState({
+    preserve_folders: true,
+    import_attachments: true,
+    import_contacts: true,
+    preserve_timestamps: true,
+    skip_duplicates: true,
+    import_flags: true,
+  });
+  const [importPreview, setImportPreview] = useState<{
+    job_id: string;
+    filename: string;
+    format_label: string;
+    supported_for_direct_import: boolean;
+    warning?: string;
+    folders: { name: string; count: number }[];
+    total_messages: number;
+    attachments_count: number;
+    contacts_count: number;
+  } | null>(null);
+  const [importReport, setImportReport] = useState<{
+    imported_count: number;
+    duplicate_count: number;
+    skipped_count: number;
+    failed_count: number;
+    attachments_count: number;
+  } | null>(null);
+  const [importingFile, setImportingFile] = useState(false);
+
+  const handleStageImportFile = async (file: File) => {
+    setError(null);
+    setStatus(null);
+    setImportReport(null);
+    setImportingFile(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("source_type", importSource);
+      const res = await fetch("/api/v1/mail/import", { method: "POST", body: fd }).then((r) =>
+        r.json()
+      );
+      if (res?.success) {
+        setImportPreview({
+          job_id: res.data.job_id,
+          filename: res.data.filename,
+          ...res.data.preview,
+        });
+      } else {
+        setError(res?.error?.message ?? "Could not inspect backup file.");
+      }
+    } finally {
+      setImportingFile(false);
+    }
+  };
+
   const load = useCallback(async () => {
     const [prefRes, migRes] = await Promise.all([
       fetch("/api/v1/mail/settings").then((r) => r.json()).catch(() => null),
@@ -91,7 +146,7 @@ export function WorkspaceSettingsApp({
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-6">
+    <div className="mx-auto max-w-6xl space-y-6 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white">
@@ -141,11 +196,10 @@ export function WorkspaceSettingsApp({
               setError(null);
               setStatus(null);
             }}
-            className={`flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold transition ${
-              tab === k
-                ? "bg-[#06122E] text-[#67F5FF] dark:bg-[#67F5FF] dark:text-[#06122E]"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-300"
-            }`}
+            className={`flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold transition ${tab === k
+              ? "bg-[#06122E] text-[#67F5FF] dark:bg-[#67F5FF] dark:text-[#06122E]"
+              : "text-slate-600 hover:text-slate-900 dark:text-slate-300"
+              }`}
           >
             <Icon className="h-3.5 w-3.5" />
             {label}
@@ -223,7 +277,199 @@ export function WorkspaceSettingsApp({
       )}
 
       {tab === "backup" && (
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="space-y-6">
+          {/* Universal Import Dropzone */}
+          <div className="space-y-5 rounded-[10px] border border-slate-200 bg-white p-6 shadow-2xs dark:border-white/10 dark:bg-[#0b1d29]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                  <Upload className="h-4 w-4 text-[#0891b2]" /> Import Mailbox &amp; Backup
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Import messages and attachments from other email providers or backup files.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                ["auto", "Auto Detect"],
+                ["pst", "Outlook PST"],
+                ["google", "Google Takeout"],
+                ["thunderbird", "Thunderbird"],
+                ["apple", "Apple Mail"],
+                ["mbox", "Generic MBOX / EML"],
+                ["pingmail", "PingMail Backup"],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setImportSource(key)}
+                  className={`px-3 py-1.5 text-xs font-semibold transition ${
+                    importSource === key
+                      ? "bg-[#06122E] text-[#67F5FF]"
+                      : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <label
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const f = e.dataTransfer.files?.[0];
+                if (f) handleStageImportFile(f);
+              }}
+              className="flex cursor-pointer flex-col items-center justify-center rounded-[10px] border-2 border-dashed border-slate-300 bg-slate-50/70 px-6 py-8 text-center transition hover:border-[#0891b2] hover:bg-cyan-50/30 dark:border-white/15 dark:bg-[#06131c]/70 dark:hover:border-[#67F5FF]"
+            >
+              <Upload className="h-7 w-7 text-[#0891b2]" />
+              <span className="mt-2 text-xs font-bold text-slate-900 dark:text-white">
+                {importingFile
+                  ? "Inspecting archive & detecting format..."
+                  : "Drag and drop backup files here, or click to browse"}
+              </span>
+              <span className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                PST, MBOX, EML, MSG, ZIP, TAR, GZ, Maildir and PingMail JSON
+              </span>
+              <input
+                type="file"
+                accept=".pst,.ost,.mbox,.mbx,.eml,.msg,.zip,.tar,.gz,.tgz,.json,.csv,.vcf,.vcard"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleStageImportFile(f);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {(
+                [
+                  ["preserve_folders", "Preserve folder structure"],
+                  ["import_attachments", "Import attachments"],
+                  ["import_contacts", "Import contacts"],
+                  ["preserve_timestamps", "Preserve original timestamps"],
+                  ["skip_duplicates", "Skip duplicates"],
+                  ["import_flags", "Import email flags & read status"],
+                ] as const
+              ).map(([optKey, label]) => (
+                <label
+                  key={optKey}
+                  className="flex cursor-pointer items-center gap-2 rounded-[8px] border border-slate-200 bg-slate-50/60 px-3 py-2 text-xs font-medium text-slate-700 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-200"
+                >
+                  <input
+                    type="checkbox"
+                    checked={importOptions[optKey]}
+                    onChange={(e) =>
+                      setImportOptions({ ...importOptions, [optKey]: e.target.checked })
+                    }
+                    className="h-4 w-4 accent-[#0891b2]"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+
+            {importPreview && (
+              <div className="space-y-3 rounded-[10px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-slate-900 dark:text-white">
+                      Preview: {importPreview.filename}
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                      Detected Format: <strong>{importPreview.format_label}</strong> ·{" "}
+                      <strong>{importPreview.total_messages}</strong> messages ·{" "}
+                      <strong>{importPreview.attachments_count}</strong> attachments
+                    </div>
+                  </div>
+                  {importPreview.supported_for_direct_import && (
+                    <button
+                      type="button"
+                      disabled={importingFile}
+                      onClick={async () => {
+                        setImportingFile(true);
+                        setError(null);
+                        try {
+                          const res = await fetch("/api/v1/mail/import", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              job_id: importPreview.job_id,
+                              options: importOptions,
+                            }),
+                          }).then((r) => r.json());
+                          if (res?.success) {
+                            setImportReport(res.data);
+                            setStatus(
+                              `Import completed: ${res.data.imported_count} imported, ${res.data.duplicate_count} duplicates skipped.`
+                            );
+                          } else {
+                            setError(res?.error?.message ?? "Import failed.");
+                          }
+                        } finally {
+                          setImportingFile(false);
+                        }
+                      }}
+                      className="bg-[#06122E] px-5 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      {importingFile ? "Importing..." : "Start Import"}
+                    </button>
+                  )}
+                </div>
+                {importPreview.warning && (
+                  <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                    {importPreview.warning}
+                  </p>
+                )}
+                {importPreview.folders.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {importPreview.folders.map((f) => (
+                      <span
+                        key={f.name}
+                        className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-[#06131c] dark:text-slate-200"
+                      >
+                        {f.name} ({f.count})
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {importReport && (
+              <div className="grid grid-cols-2 gap-3 rounded-[8px] border border-emerald-200 bg-emerald-50/70 p-4 text-xs sm:grid-cols-5 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                <div>
+                  <div className="text-[10px] uppercase text-slate-500">Imported</div>
+                  <div className="font-bold text-emerald-700 dark:text-emerald-300">
+                    {importReport.imported_count}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase text-slate-500">Duplicates</div>
+                  <div className="font-bold">{importReport.duplicate_count}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase text-slate-500">Skipped</div>
+                  <div className="font-bold">{importReport.skipped_count}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase text-slate-500">Failed</div>
+                  <div className="font-bold text-rose-600">{importReport.failed_count}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase text-slate-500">Attachments</div>
+                  <div className="font-bold">{importReport.attachments_count}</div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Export Backup */}
           <div className="space-y-4 rounded-[10px] border border-slate-200 bg-white p-6 shadow-2xs dark:border-white/10 dark:bg-[#0b1d29]">
             <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
               <Download className="h-4 w-4 text-[#0891b2]" /> Export Mailbox Backup
@@ -246,43 +492,6 @@ export function WorkspaceSettingsApp({
               </a>
             </div>
           </div>
-
-          <div className="space-y-4 rounded-[10px] border border-slate-200 bg-white p-6 shadow-2xs dark:border-white/10 dark:bg-[#0b1d29]">
-            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-              <Upload className="h-4 w-4 text-[#0891b2]" /> Restore Mailbox Backup
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Upload a previously exported `.json` PingMail backup file. Existing messages are preserved without duplicates.
-            </p>
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#0891b2] px-4 py-2 text-xs font-semibold text-white hover:opacity-95">
-              <Upload className="h-3.5 w-3.5" /> Choose .json Backup &amp; Restore
-              <input
-                type="file"
-                accept=".json,application/json"
-                className="hidden"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  setError(null);
-                  setStatus(null);
-                  const fd = new FormData();
-                  fd.append("file", file);
-                  const res = await fetch("/api/v1/mail/backup", {
-                    method: "POST",
-                    body: fd,
-                  }).then((r) => r.json());
-                  if (res?.success) {
-                    setStatus(
-                      `Restored ${res.data.restored} messages (${res.data.skipped} duplicates skipped).`
-                    );
-                  } else {
-                    setError(res?.error?.message ?? "Restore failed.");
-                  }
-                  e.target.value = "";
-                }}
-              />
-            </label>
-          </div>
         </div>
       )}
 
@@ -299,11 +508,10 @@ export function WorkspaceSettingsApp({
                   type="button"
                   data-card-btn
                   onClick={() => handleProviderChange(p.key)}
-                  className={`!rounded-[6px] border px-3 py-2 text-left text-xs font-semibold transition ${
-                    selectedProvider === p.key
-                      ? "border-[#0891b2] bg-cyan-50/70 text-[#06122E] dark:border-[#67F5FF] dark:bg-cyan-500/15 dark:text-white"
-                      : "border-slate-200 bg-slate-50 text-slate-700 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
-                  }`}
+                  className={`!rounded-[6px] border px-3 py-2 text-left text-xs font-semibold transition ${selectedProvider === p.key
+                    ? "border-[#0891b2] bg-cyan-50/70 text-[#06122E] dark:border-[#67F5FF] dark:bg-cyan-500/15 dark:text-white"
+                    : "border-slate-200 bg-slate-50 text-slate-700 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    }`}
                 >
                   {p.name}
                 </button>

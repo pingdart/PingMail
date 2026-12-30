@@ -15,7 +15,7 @@ const MAIL_BLOB_ROOT = path.resolve(
   process.env.MAIL_DATA_DIR ?? path.join(process.cwd(), "data", "mail")
 );
 
-export const MIGRATION_PROVIDERS = [
+const MIGRATION_PROVIDERS = [
   { key: "google", name: "Google Workspace / Gmail", host: "imap.gmail.com", port: 993, tls: true, note: "Requires a Google App Password or IMAP enabled" },
   { key: "outlook", name: "Microsoft 365 / Outlook", host: "outlook.office365.com", port: 993, tls: true, note: "Standard IMAP over SSL/TLS" },
   { key: "godaddy", name: "GoDaddy Workspace / Titan", host: "imap.secureserver.net", port: 993, tls: true, note: "For Titan use imap.titan.email" },
