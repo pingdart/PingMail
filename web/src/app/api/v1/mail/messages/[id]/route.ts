@@ -30,6 +30,74 @@ function parseEmlBody(raw: string): {
   return { text_body: body, html_body: "", to_addrs, cc_addrs };
 }
 
+function normalizeSubject(subject: string): string {
+  return subject.replace(/^((re|fwd|fw)\s*:\s*)+/i, "").trim().toLowerCase();
+}
+
+async function hydrateMessageContent(
+  pool: ReturnType<typeof getPool>,
+  msg: mysql.RowDataPacket
+): Promise<{
+  id: string;
+  folder_id: string;
+  folder_name: string;
+  from_addr: string;
+  to_addrs: string;
+  cc_addrs: string;
+  subject: string;
+  snippet: string;
+  text_body: string;
+  html_body: string;
+  received_at: string;
+  is_read: boolean;
+}> {
+  let textBody = String(msg.snippet ?? "");
+  let htmlBody = "";
+  let toAddrs = "";
+  let ccAddrs = "";
+  const blobPath = msg.blob_path ? path.resolve(String(msg.blob_path)) : "";
+  if (blobPath && blobPath.startsWith(`${MAIL_DATA_ROOT}${path.sep}`)) {
+    try {
+      const raw = await fs.readFile(blobPath, "utf8");
+      const parsed = parseEmlBody(raw);
+      if (parsed.text_body || parsed.html_body) {
+        textBody = parsed.text_body;
+        htmlBody = parsed.html_body;
+      }
+      toAddrs = parsed.to_addrs;
+      ccAddrs = parsed.cc_addrs;
+    } catch {
+      // Fall back to snippet when .eml file is not on local disk.
+    }
+  }
+
+  if (!toAddrs && msg.trace_id) {
+    const [qRows] = await pool.query<mysql.RowDataPacket[]>(
+      "SELECT recipient FROM mail_queue WHERE trace_id = ? OR message_id = ?",
+      [msg.trace_id, msg.id]
+    );
+    const list = Array.from(
+      new Set(qRows.map((q) => String(q.recipient ?? "").trim()).filter(Boolean))
+    );
+    toAddrs = list.join(", ");
+  }
+
+  return {
+    id: String(msg.id),
+    folder_id: String(msg.folder_id),
+    folder_name: String(msg.folder_name ?? ""),
+    from_addr: String(msg.from_addr ?? ""),
+    to_addrs: toAddrs,
+    cc_addrs: ccAddrs,
+    subject: String(msg.subject ?? ""),
+    snippet: String(msg.snippet ?? ""),
+    text_body: textBody,
+    html_body: htmlBody,
+    received_at: String(msg.received_at ?? ""),
+    is_read: Boolean(msg.is_read),
+  };
+}
+
 export async function GET(
   _req: Request,
   context: { params: Promise<{ id: string }> }
@@ -61,46 +129,57 @@ export async function GET(
     [id, auth.mailbox.id]
   );
 
-  let textBody = String(message.snippet ?? "");
-  let htmlBody = "";
-  let toAddrs = "";
-  let ccAddrs = "";
-  const blobPath = message.blob_path ? path.resolve(String(message.blob_path)) : "";
-  if (blobPath && blobPath.startsWith(`${MAIL_DATA_ROOT}${path.sep}`)) {
-    try {
-      const raw = await fs.readFile(blobPath, "utf8");
-      const parsed = parseEmlBody(raw);
-      if (parsed.text_body || parsed.html_body) {
-        textBody = parsed.text_body;
-        htmlBody = parsed.html_body;
-      }
-      toAddrs = parsed.to_addrs;
-      ccAddrs = parsed.cc_addrs;
-    } catch {
-      // Fall back to snippet when .eml file is not on local disk.
-    }
-  }
+  const hydrated = await hydrateMessageContent(pool, message);
 
-  if (!toAddrs && message.trace_id) {
-    const [qRows] = await pool.query<mysql.RowDataPacket[]>(
-      "SELECT recipient FROM mail_queue WHERE trace_id = ? OR message_id = ?",
-      [message.trace_id, id]
-    );
-    const list = Array.from(
-      new Set(qRows.map((q) => String(q.recipient ?? "").trim()).filter(Boolean))
-    );
-    toAddrs = list.join(", ");
-  }
+  // Build chronological conversation thread across non-Trash folders
+  const baseSubject = normalizeSubject(String(message.subject ?? ""));
+  const [candidateRows] = await pool.query<mysql.RowDataPacket[]>(
+    `SELECT m.id, m.folder_id, m.imap_uid, m.message_id_header, m.in_reply_to, m.thread_id,
+            m.trace_id, m.from_addr, m.subject, m.snippet, m.blob_path, m.is_read, m.received_at,
+            f.name AS folder_name
+     FROM messages m
+     JOIN mail_folders f ON f.id = m.folder_id
+     WHERE m.mailbox_id = ? AND f.name != 'Trash'
+     ORDER BY m.received_at ASC, m.imap_uid ASC
+     LIMIT 200`,
+    [auth.mailbox.id]
+  );
+
+  const threadRows = candidateRows.filter((row) => {
+    if (String(row.id) === String(message.id)) return true;
+    if (message.thread_id && row.thread_id && String(row.thread_id) === String(message.thread_id)) {
+      return true;
+    }
+    if (
+      (message.in_reply_to &&
+        (String(row.id) === String(message.in_reply_to) ||
+          String(row.message_id_header ?? "") === String(message.in_reply_to))) ||
+      (row.in_reply_to &&
+        (String(row.in_reply_to) === String(message.id) ||
+          String(row.in_reply_to) === String(message.message_id_header ?? "")))
+    ) {
+      return true;
+    }
+    if (baseSubject && normalizeSubject(String(row.subject ?? "")) === baseSubject) {
+      return true;
+    }
+    return false;
+  });
+
+  const threadMessages = await Promise.all(
+    threadRows.slice(-50).map((row) => hydrateMessageContent(pool, row))
+  );
 
   return ok({
     message: {
       ...message,
-      text_body: textBody,
-      html_body: htmlBody,
-      to_addrs: toAddrs,
-      cc_addrs: ccAddrs,
+      text_body: hydrated.text_body,
+      html_body: hydrated.html_body,
+      to_addrs: hydrated.to_addrs,
+      cc_addrs: hydrated.cc_addrs,
     },
     attachments,
+    thread_messages: threadMessages,
   });
 }
 

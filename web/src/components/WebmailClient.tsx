@@ -76,6 +76,37 @@ interface AttachmentItem {
   size_bytes: number;
 }
 
+interface ThreadMessage {
+  id: string;
+  folder_id: string;
+  folder_name: string;
+  from_addr: string;
+  to_addrs: string;
+  cc_addrs: string;
+  subject: string;
+  snippet: string;
+  text_body: string;
+  html_body: string;
+  received_at: string;
+  is_read: boolean;
+}
+
+function splitQuotedReply(text: string): {
+  mainText: string;
+  quotedHeader: string | null;
+  quotedText: string | null;
+} {
+  const match = text.match(/\n?---\s*(On .+?\bwrote|Forwarded message)\s*---\r?\n([\s\S]*)$/i);
+  if (!match || match.index === undefined) {
+    return { mainText: text, quotedHeader: null, quotedText: null };
+  }
+  return {
+    mainText: text.slice(0, match.index).trimEnd(),
+    quotedHeader: match[1].trim(),
+    quotedText: match[2].trim(),
+  };
+}
+
 function folderIcon(name: string) {
   switch (name) {
     case "INBOX":
@@ -175,6 +206,9 @@ export function WebmailClient({
     cc_addrs: string;
   } | null>(null);
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
+  const [threadMessages, setThreadMessages] = useState<ThreadMessage[]>([]);
+  const [expandedThreadIds, setExpandedThreadIds] = useState<Record<string, boolean>>({});
+  const [showQuotedIds, setShowQuotedIds] = useState<Record<string, boolean>>({});
   const [previewAttachment, setPreviewAttachment] = useState<AttachmentItem | null>(null);
   const [allowRemoteImages, setAllowRemoteImages] = useState(false);
 
@@ -838,6 +872,7 @@ export function WebmailClient({
                             onClick={async () => {
                               setSelectedMsg(m);
                               setSelectedBody(null);
+                              setThreadMessages([]);
                               setAllowRemoteImages(false);
                               const detail = await fetch(`/api/v1/mail/messages/${m.id}`).then((r) =>
                                 r.json()
@@ -850,6 +885,16 @@ export function WebmailClient({
                                   to_addrs: String(detail.data.message?.to_addrs ?? m.to_addrs ?? ""),
                                   cc_addrs: String(detail.data.message?.cc_addrs ?? m.cc_addrs ?? ""),
                                 });
+                                const tMsgs: ThreadMessage[] = Array.isArray(detail.data.thread_messages)
+                                  ? detail.data.thread_messages
+                                  : [];
+                                setThreadMessages(tMsgs);
+                                const nextExpanded: Record<string, boolean> = {};
+                                tMsgs.forEach((tm, idx) => {
+                                  nextExpanded[tm.id] = tMsgs.length <= 4 || idx === tMsgs.length - 1 || tm.id === m.id;
+                                });
+                                setExpandedThreadIds(nextExpanded);
+                                setShowQuotedIds({});
                               }
                               if (!m.is_read) {
                                 await fetch(`/api/v1/mail/messages/${m.id}/read`, {
@@ -1080,22 +1125,177 @@ export function WebmailClient({
                       </div>
                     </div>
 
-                    {/* Sandboxed HTML preview */}
-                    <iframe
-                      title="Email Content"
-                      sandbox=""
-                      srcDoc={sanitizeEmailHtml(
-                        selectedBody?.html_body ||
-                          `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 13px; line-height: 1.6; color: #1e293b; white-space: pre-wrap;">${(selectedBody?.text_body || selectedMsg.snippet || "")
-                            .replace(/&/g, "&amp;")
-                            .replace(/</g, "&lt;")
-                            .replace(/>/g, "&gt;")}</div>`,
-                        {
+                    {/* Conversation Thread Tree or Single Message Preview */}
+                    {threadMessages.length > 1 ? (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                          <span>Conversation Thread ({threadMessages.length} messages)</span>
+                          <button
+                            type="button"
+                            data-card-btn="true"
+                            onClick={() => {
+                              const allOpen = threadMessages.every((tm) => expandedThreadIds[tm.id]);
+                              const next: Record<string, boolean> = {};
+                              threadMessages.forEach((tm, idx) => {
+                                next[tm.id] = allOpen ? idx === threadMessages.length - 1 : true;
+                              });
+                              setExpandedThreadIds(next);
+                            }}
+                            className="!h-6 !min-h-0 !rounded-[4px] border border-slate-200 px-2 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                          >
+                            {threadMessages.every((tm) => expandedThreadIds[tm.id])
+                              ? "Collapse Older"
+                              : "Expand All"}
+                          </button>
+                        </div>
+
+                        <div className="relative ml-3 space-y-3 border-l-2 border-cyan-500/35 pl-5">
+                          {threadMessages.map((tm, idx) => {
+                            const isOpen = expandedThreadIds[tm.id] ?? idx === threadMessages.length - 1;
+                            const isCurrent = tm.id === selectedMsg.id;
+                            const parts = splitQuotedReply(tm.text_body || tm.snippet || "");
+                            const showQuoted = Boolean(showQuotedIds[tm.id]);
+                            return (
+                              <div
+                                key={tm.id}
+                                className={`relative rounded-[5px] border transition ${
+                                  isCurrent
+                                    ? "border-cyan-300 bg-white shadow-xs dark:border-cyan-500/40 dark:bg-slate-900"
+                                    : "border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/60"
+                                }`}
+                              >
+                                {/* Tree Node Dot */}
+                                <span
+                                  className={`absolute -left-[27px] top-4 h-2.5 w-2.5 rounded-full ring-4 ring-white dark:ring-slate-900 ${
+                                    isCurrent ? "bg-cyan-500" : "bg-slate-300 dark:bg-slate-600"
+                                  }`}
+                                />
+                                <button
+                                  type="button"
+                                  data-card-btn="true"
+                                  onClick={() =>
+                                    setExpandedThreadIds((prev) => ({
+                                      ...prev,
+                                      [tm.id]: !isOpen,
+                                    }))
+                                  }
+                                  className="flex w-full items-center justify-between gap-3 !rounded-[5px] px-4 py-2.5 text-left"
+                                >
+                                  <div className="flex min-w-0 items-center gap-2.5">
+                                    <SenderAvatar
+                                      email={tm.from_addr}
+                                      messageId={tm.id}
+                                      version={avatarVersion}
+                                      size="sm"
+                                    />
+                                    <div className="min-w-0">
+                                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                                        <span className="truncate font-semibold text-slate-900 dark:text-white">
+                                          {tm.from_addr}
+                                        </span>
+                                        <span className="rounded-[4px] bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                          {tm.folder_name || "Mail"}
+                                        </span>
+                                        {tm.to_addrs && (
+                                          <span className="truncate text-[11px] text-slate-500">
+                                            → {tm.to_addrs}
+                                          </span>
+                                        )}
+                                      </div>
+                                      {!isOpen && (
+                                        <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                                          {parts.mainText || tm.snippet}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <span className="shrink-0 text-[11px] text-slate-400">
+                                    {tm.received_at ? new Date(tm.received_at).toLocaleString() : ""}
+                                  </span>
+                                </button>
+
+                                {isOpen && (
+                                  <div className="border-t border-slate-100 px-4 py-3 text-xs leading-relaxed text-slate-800 dark:border-slate-800 dark:text-slate-200">
+                                    {tm.html_body ? (
+                                      <iframe
+                                        title={`Thread message ${idx + 1}`}
+                                        sandbox=""
+                                        srcDoc={sanitizeEmailHtml(tm.html_body, { allowRemoteImages })}
+                                        className="h-56 w-full rounded-[5px] border border-slate-100 bg-white dark:border-slate-800"
+                                      />
+                                    ) : (
+                                      <div className="whitespace-pre-wrap">
+                                        {parts.mainText || tm.snippet}
+                                      </div>
+                                    )}
+                                    {parts.quotedText && (
+                                      <div className="mt-2.5">
+                                        <button
+                                          type="button"
+                                          data-card-btn="true"
+                                          onClick={() =>
+                                            setShowQuotedIds((prev) => ({
+                                              ...prev,
+                                              [tm.id]: !showQuoted,
+                                            }))
+                                          }
+                                          className="!h-6 !min-h-0 !rounded-[4px] border border-slate-200 bg-slate-50 px-2 text-[11px] font-medium text-slate-500 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
+                                        >
+                                          {showQuoted ? "Hide quoted text" : "••• Show quoted text"}
+                                        </button>
+                                        {showQuoted && (
+                                          <div className="mt-2 border-l-2 border-slate-200 pl-3 text-[11px] text-slate-500 whitespace-pre-wrap dark:border-slate-700 dark:text-slate-400">
+                                            {parts.quotedHeader && (
+                                              <div className="mb-1 font-medium text-slate-600 dark:text-slate-300">
+                                                {parts.quotedHeader}
+                                              </div>
+                                            )}
+                                            {parts.quotedText}
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : selectedBody?.html_body ? (
+                      <iframe
+                        title="Email Content"
+                        sandbox=""
+                        srcDoc={sanitizeEmailHtml(selectedBody.html_body, {
                           allowRemoteImages,
-                        }
-                      )}
-                      className="h-72 w-full rounded-[5px] border border-slate-100 bg-white dark:border-slate-800"
-                    />
+                        })}
+                        className="h-72 w-full rounded-[5px] border border-slate-100 bg-white dark:border-slate-800"
+                      />
+                    ) : (
+                      (() => {
+                        const parts = splitQuotedReply(
+                          selectedBody?.text_body || selectedMsg.snippet || ""
+                        );
+                        return (
+                          <div className="space-y-3 rounded-[5px] border border-slate-100 bg-white p-4 text-xs leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
+                            <div className="whitespace-pre-wrap">{parts.mainText}</div>
+                            {parts.quotedText && (
+                              <div className="relative ml-2 border-l-2 border-cyan-500/35 pl-4 pt-1">
+                                <span className="absolute -left-[5px] top-2 h-2 w-2 rounded-full bg-slate-300 dark:bg-slate-600" />
+                                {parts.quotedHeader && (
+                                  <div className="mb-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                    {parts.quotedHeader}
+                                  </div>
+                                )}
+                                <div className="rounded-[5px] border border-slate-100 bg-slate-50/70 p-3 text-[11px] text-slate-600 whitespace-pre-wrap dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300">
+                                  {parts.quotedText}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()
+                    )}
 
                     {attachments.length > 0 && (
                       <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
