@@ -17,6 +17,13 @@ import {
   LogOut,
   X,
   RotateCcw,
+  Lock,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  Shield,
+  Paperclip,
+  FolderKanban,
 } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/html-sanitizer";
 
@@ -65,9 +72,20 @@ function folderIcon(name: string) {
   }
 }
 
-export function WebmailClient() {
+export interface WebmailClientProps {
+  onAuthChange?: (authenticated: boolean) => void;
+  onNavigateMode?: (mode: "admin" | "webmail" | "setup") => void;
+  version?: string;
+}
+
+export function WebmailClient({
+  onAuthChange,
+  onNavigateMode,
+  version = "0.1.0",
+}: WebmailClientProps) {
   const [mailboxEmail, setMailboxEmail] = useState<string | null>(null);
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
+  const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [folders, setFolders] = useState<FolderItem[]>([]);
@@ -98,14 +116,16 @@ export function WebmailClient() {
     const res = await fetch("/api/v1/mail/folders").then((r) => r.json()).catch(() => null);
     if (res?.success) {
       setMailboxEmail(res.data.mailbox.email);
+      onAuthChange?.(true);
       setFolders(res.data.folders);
       if (!activeFolderId && res.data.folders.length > 0) {
         setActiveFolderId(res.data.folders[0].id);
       }
     } else {
       setMailboxEmail(null);
+      onAuthChange?.(false);
     }
-  }, [activeFolderId]);
+  }, [activeFolderId, onAuthChange]);
 
   const loadMessages = useCallback(async () => {
     if (!mailboxEmail) return;
@@ -132,62 +152,209 @@ export function WebmailClient() {
 
   if (!mailboxEmail) {
     return (
-      <main className="mx-auto mt-10 w-full max-w-md rounded-[8px] border border-slate-200 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-50 text-cyan-700 dark:bg-cyan-500/15 dark:text-[#67F5FF]">
-            <Mail className="h-4 w-4" />
+      <div className="relative flex min-h-screen flex-1 items-center justify-center overflow-hidden bg-gradient-to-br from-[#030b1c] via-[#06122E] to-[#0a2352] px-6 py-10 text-white">
+        {/* Subtle Ambient Cyan Glows */}
+        <div className="pointer-events-none absolute -bottom-32 -left-24 h-96 w-96 rounded-full bg-[#67F5FF]/10 blur-3xl" />
+        <div className="pointer-events-none absolute -top-24 right-1/4 h-80 w-80 rounded-full bg-[#0891b2]/15 blur-3xl" />
+
+        <div className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-10 lg:grid-cols-12">
+          {/* Left Side: Branding & 3x2 Webmail Feature Grid */}
+          <div className="space-y-6 lg:col-span-7">
+            <div className="flex items-center gap-3.5">
+              <img
+                src="/logo.png"
+                alt="PingMail"
+                className="h-11 w-11 object-contain"
+              />
+              <div>
+                <div className="text-2xl font-bold tracking-tight text-white">
+                  PingMail
+                </div>
+                <div className="flex items-center gap-2 text-xs text-slate-300">
+                  <span>Webmail &amp; Mailbox Portal</span>
+                  <span className="rounded-full border border-[#67F5FF]/40 bg-[#67F5FF]/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#67F5FF]">
+                    v{version}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <h1 className="text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl">
+                Fast, Secure Webmail for Your Domain
+              </h1>
+              <p className="max-w-xl text-sm leading-relaxed text-slate-300">
+                Access your inbox, send authenticated emails via Rust SMTP, manage folders and contacts, and stay protected with HTML sanitization.
+              </p>
+            </div>
+
+            <div className="grid gap-3.5 sm:grid-cols-3">
+              {[
+                { icon: Inbox, title: "IMAP UID Synchronization" },
+                { icon: Shield, title: "Sanitized HTML & Image Guard" },
+                { icon: Paperclip, title: "Compose, Reply & Attachments" },
+                { icon: FileText, title: "Autosave Drafts & Recovery" },
+                { icon: Search, title: "Full-Text Search & Folders" },
+                { icon: FolderKanban, title: "Contacts, Signatures & Settings" },
+              ].map(({ icon: CardIcon, title }) => (
+                <div
+                  key={title}
+                  className="rounded-[10px] border border-white/10 bg-white/[0.04] p-4 backdrop-blur-xs transition hover:border-[#67F5FF]/30 hover:bg-white/[0.07]"
+                >
+                  <CardIcon className="h-5 w-5 text-[#67F5FF]" />
+                  <div className="mt-3 text-xs font-medium leading-snug text-slate-100">
+                    {title}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-          <div>
-            <h1 className="text-base font-semibold">Webmail Sign In</h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Sign in with your mailbox email and password.
-            </p>
+
+          {/* Right Side: White Floating Login Card */}
+          <div className="flex justify-center lg:col-span-5 lg:justify-end">
+            <div className="w-full max-w-md rounded-[16px] bg-white p-8 text-slate-900 shadow-[0_0_55px_rgba(103,245,255,0.22)]">
+              <div className="flex flex-col items-center text-center">
+                <img
+                  src="/icon.png"
+                  alt="PingMail"
+                  className="h-12 w-12 rounded-[12px] object-contain shadow-md"
+                />
+                <div className="mt-3 text-xl font-bold tracking-tight text-[#06122E]">
+                  PingMail
+                </div>
+                <h2 className="mt-0.5 text-sm font-bold text-slate-800">
+                  Webmail Sign In
+                </h2>
+                <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-500">
+                  Sign in with your mailbox email and password to access your inbox.
+                </p>
+              </div>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setLoginError(null);
+                  const res = await fetch("/api/v1/mail/auth/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(loginForm),
+                  });
+                  const data = await res.json();
+                  if (data.success) {
+                    setLoginForm({ email: "", password: "" });
+                    await loadFolders();
+                  } else {
+                    setLoginError(data.error?.message ?? "Login failed.");
+                  }
+                }}
+                className="mt-6 space-y-4"
+              >
+                <div>
+                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                    <Mail className="h-3.5 w-3.5 text-slate-500" />
+                    Mailbox Email
+                  </label>
+                  <div className="relative">
+                    <Mail className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                    <input
+                      type="email"
+                      required
+                      value={loginForm.email}
+                      onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
+                      placeholder="you@company.com"
+                      className="w-full border border-slate-200 bg-slate-50/70 pl-10 pr-3.5 text-sm text-slate-900 outline-none focus:border-[#0891b2] focus:bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                    <Lock className="h-3.5 w-3.5 text-slate-500" />
+                    Password
+                  </label>
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      required
+                      value={loginForm.password}
+                      onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                      placeholder="••••••••••••"
+                      className="w-full border border-slate-200 bg-slate-50/70 pl-10 pr-10 text-sm text-slate-900 outline-none focus:border-[#0891b2] focus:bg-white"
+                    />
+                    <button
+                      type="button"
+                      data-icon-btn
+                      onClick={() => setShowPassword((v) => !v)}
+                      className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {loginError && <p className="text-xs font-medium text-rose-600">{loginError}</p>}
+
+                <button
+                  type="submit"
+                  className="flex w-full items-center justify-center gap-2 bg-gradient-to-r from-[#0891b2] via-[#0a4d7c] to-[#06122E] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:opacity-95"
+                >
+                  Open Webmail <ArrowRight className="h-4 w-4" />
+                </button>
+
+                <div className="flex items-center justify-between pt-0.5 text-xs text-slate-600">
+                  <label className="inline-flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      defaultChecked
+                      className="h-3.5 w-3.5 rounded accent-[#0891b2]"
+                    />
+                    <span>Remember me</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLoginError("Contact your domain administrator to reset your mailbox password.")
+                    }
+                    className="font-medium text-[#0891b2] hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              </form>
+
+              {onNavigateMode && (
+                <div className="mt-6">
+                  <div className="relative flex items-center justify-center">
+                    <div className="w-full border-t border-slate-200" />
+                    <span className="bg-white px-3 text-[11px] font-medium text-slate-400">
+                      Quick Access
+                    </span>
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onNavigateMode("admin")}
+                      className="flex items-center justify-center gap-2 border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+                    >
+                      <Shield className="h-3.5 w-3.5 text-slate-500" />
+                      Admin Sign In
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateMode("setup")}
+                      className="flex items-center justify-center gap-2 border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+                    >
+                      <Settings className="h-3.5 w-3.5 text-slate-500" />
+                      System Setup
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setLoginError(null);
-            const res = await fetch("/api/v1/mail/auth/login", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(loginForm),
-            });
-            const data = await res.json();
-            if (data.success) {
-              setLoginForm({ email: "", password: "" });
-              await loadFolders();
-            } else {
-              setLoginError(data.error?.message ?? "Login failed.");
-            }
-          }}
-          className="mt-5 space-y-3"
-        >
-          <input
-            type="email"
-            required
-            value={loginForm.email}
-            onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
-            placeholder="you@company.com"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-600 dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-          />
-          <input
-            type="password"
-            required
-            value={loginForm.password}
-            onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
-            placeholder="Mailbox Password"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-600 dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-          />
-          {loginError && <p className="text-xs text-rose-600 dark:text-rose-400">{loginError}</p>}
-          <button
-            type="submit"
-            className="w-full rounded-xl bg-[#06122E] px-4 py-2.5 text-sm font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
-          >
-            Open Webmail
-          </button>
-        </form>
-      </main>
+      </div>
     );
   }
 
@@ -238,6 +405,7 @@ export function WebmailClient() {
             onClick={async () => {
               await fetch("/api/v1/mail/auth/logout", { method: "POST" });
               setMailboxEmail(null);
+              onAuthChange?.(false);
             }}
             className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300"
           >

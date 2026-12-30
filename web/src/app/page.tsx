@@ -120,6 +120,7 @@ export default function HomePage() {
   const [mode, setMode] = useState<WorkspaceMode>("admin");
   const [darkMode, setDarkMode] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [webmailAuthenticated, setWebmailAuthenticated] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
 
   const [health, setHealth] = useState<HealthData | null>(null);
@@ -252,7 +253,7 @@ export default function HomePage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#f1f5f9] dark:bg-[#06131c]">
       {/* Top Bar (hidden on full-screen login) */}
-      {!(mode === "admin" && !user) && (
+      {!((mode === "admin" && !user) || (mode === "webmail" && !webmailAuthenticated)) && (
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-2xs dark:border-white/10 dark:bg-[#06131c]/95">
         <div className="flex items-center gap-3">
           <img
@@ -642,7 +643,13 @@ export default function HomePage() {
       )}
 
       {/* Webmail View */}
-      {mode === "webmail" && <WebmailClient />}
+      {mode === "webmail" && (
+        <WebmailClient
+          onAuthChange={setWebmailAuthenticated}
+          onNavigateMode={setMode}
+          version={health?.version ?? "0.1.0"}
+        />
+      )}
 
       {/* Setup Wizard View */}
       {mode === "setup" && (
