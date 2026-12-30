@@ -27,8 +27,8 @@ export function SystemOpsPanel() {
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-          <ArchiveRestore className="h-3.5 w-3.5 text-indigo-500" />
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <ArchiveRestore className="h-3.5 w-3.5 text-[#00d2e6]" />
           Coordinated Backups & Recovery
         </div>
         <button
@@ -41,13 +41,13 @@ export function SystemOpsPanel() {
               await loadBackups();
             }
           }}
-          className="flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+          className="flex items-center gap-1 rounded-full bg-[#00d2e6] px-3.5 py-1.5 text-xs font-semibold text-[#04151f] hover:bg-[#22e0f2]"
         >
           <RefreshCw className="h-3.5 w-3.5" /> Create Coordinated Backup
         </button>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-slate-900">
+      <div className="rounded-2xl border border-white/10 bg-[#0b1d29]/90 p-4 text-xs">
         {statusMsg && <p className="mb-2 text-indigo-600">{statusMsg}</p>}
         {backups.length === 0 ? (
           <p className="text-slate-500">No backup snapshots recorded yet.</p>

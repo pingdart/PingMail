@@ -132,14 +132,18 @@ export function WebmailClient() {
 
   if (!mailboxEmail) {
     return (
-      <main className="mx-auto mt-10 w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center gap-2">
-          <Mail className="h-5 w-5 text-indigo-500" />
-          <h1 className="text-base font-semibold">Webmail Sign In</h1>
+      <main className="mx-auto mt-10 w-full max-w-md rounded-2xl border border-white/10 bg-[#0b1d29]/95 p-7 shadow-2xl shadow-black/40">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-500/15 text-[#00d2e6]">
+            <Mail className="h-4 w-4" />
+          </div>
+          <div>
+            <h1 className="text-base font-bold text-white">Webmail Sign In</h1>
+            <p className="text-xs text-slate-400">
+              Sign in with your mailbox email and password.
+            </p>
+          </div>
         </div>
-        <p className="mt-1 text-xs text-slate-500">
-          Sign in with your mailbox email and password.
-        </p>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -157,7 +161,7 @@ export function WebmailClient() {
               setLoginError(data.error?.message ?? "Login failed.");
             }
           }}
-          className="mt-4 space-y-3"
+          className="mt-5 space-y-3"
         >
           <input
             type="email"
@@ -165,7 +169,7 @@ export function WebmailClient() {
             value={loginForm.email}
             onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
             placeholder="you@company.com"
-            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+            className="w-full rounded-xl border border-white/10 bg-[#06131c] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-[#00d2e6]"
           />
           <input
             type="password"
@@ -173,12 +177,12 @@ export function WebmailClient() {
             value={loginForm.password}
             onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
             placeholder="Mailbox Password"
-            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+            className="w-full rounded-xl border border-white/10 bg-[#06131c] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-[#00d2e6]"
           />
-          {loginError && <p className="text-xs text-rose-500">{loginError}</p>}
+          {loginError && <p className="text-xs text-rose-400">{loginError}</p>}
           <button
             type="submit"
-            className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+            className="w-full rounded-full bg-[#00d2e6] px-4 py-2.5 text-sm font-semibold text-[#04151f] shadow-md shadow-cyan-500/20 transition hover:bg-[#22e0f2]"
           >
             Open Webmail
           </button>
@@ -335,13 +339,13 @@ export function WebmailClient() {
       {subView === "mail" && (
         <div className="grid flex-1 grid-cols-1 md:grid-cols-[210px_320px_1fr]">
           {/* Folder Sidebar */}
-          <aside className="border-r border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+          <aside className="border-r border-white/10 bg-[#0b1d29]/80 p-3">
             <button
               onClick={() => {
                 setComposeOpen(true);
                 setDraftState(null);
               }}
-              className="mb-4 flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-500"
+              className="mb-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#00d2e6] px-3 py-2 text-xs font-semibold text-[#04151f] hover:bg-[#22e0f2]"
             >
               <Plus className="h-4 w-4" /> Compose
             </button>

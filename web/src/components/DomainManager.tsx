@@ -108,11 +108,11 @@ export function DomainManager() {
             value={newDomain}
             onChange={(e) => setNewDomain(e.target.value)}
             placeholder="Add domain (e.g. company.com)"
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900"
+            className="rounded-xl border border-white/10 bg-[#06131c] px-3 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-[#00d2e6]"
           />
           <button
             type="submit"
-            className="flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+            className="flex items-center gap-1 rounded-full bg-[#00d2e6] px-3.5 py-1.5 text-xs font-semibold text-[#04151f] hover:bg-[#22e0f2]"
           >
             <Plus className="h-3.5 w-3.5" /> Add Domain
           </button>
@@ -123,23 +123,23 @@ export function DomainManager() {
 
       <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
         {/* Domain List */}
-        <div className="rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-2xl border border-white/10 bg-[#0b1d29]/90 p-2">
           {domains.length === 0 ? (
-            <p className="p-4 text-center text-xs text-slate-500">No domains configured yet.</p>
+            <p className="p-4 text-center text-xs text-slate-400">No domains configured yet.</p>
           ) : (
             <ul className="space-y-1">
               {domains.map((d) => (
                 <li key={d.id}>
                   <button
                     onClick={() => setSelectedId(d.id)}
-                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition ${
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition ${
                       selectedId === d.id
-                        ? "bg-indigo-50 font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
-                        : "hover:bg-slate-50 dark:hover:bg-slate-800"
+                        ? "bg-cyan-500/15 font-semibold text-[#00d2e6]"
+                        : "text-slate-300 hover:bg-white/5"
                     }`}
                   >
                     <span className="truncate">{d.domain}</span>
-                    <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase dark:bg-slate-800">
+                    <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 text-[10px] uppercase">
                       {d.status}
                     </span>
                   </button>
@@ -150,7 +150,7 @@ export function DomainManager() {
         </div>
 
         {/* Domain Detail Panel */}
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-2xl border border-white/10 bg-[#0b1d29]/90 p-4">
           {!selectedDomain ? (
             <div className="flex h-40 items-center justify-center text-xs text-slate-400">
               Select or add a domain to manage DNS and DKIM
@@ -228,10 +228,10 @@ export function DomainManager() {
                   <button
                     key={key}
                     onClick={() => setActiveTab(key)}
-                    className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                    className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold ${
                       activeTab === key
-                        ? "bg-indigo-600 text-white"
-                        : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                        ? "bg-[#00d2e6] text-[#04151f]"
+                        : "bg-white/5 text-slate-300 hover:bg-white/10"
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
