@@ -21,6 +21,8 @@ import {
   Shield,
   Play,
   Rocket,
+  HardDrive,
+  Activity,
 } from "lucide-react";
 import { DomainManager } from "@/components/DomainManager";
 import { LicensePanel } from "@/components/LicensePanel";
@@ -319,213 +321,242 @@ export default function HomePage() {
 
       {/* Admin Login (Full Screen Split) */}
       {mode === "admin" && !user && (
-        <div className="flex min-h-screen flex-1 flex-col md:flex-row">
-          {/* Left Side: Full-Height Platform Info Panel */}
-          <aside className="flex w-full flex-col justify-between bg-gradient-to-br from-[#06122E] via-[#091c47] to-[#0e2a66] p-8 text-white md:w-1/2 lg:p-12">
-            <div className="mx-auto w-full max-w-lg">
-              <div className="flex items-center gap-3">
+        <div className="relative flex min-h-screen flex-1 items-center justify-center overflow-hidden bg-gradient-to-br from-[#030b1c] via-[#06122E] to-[#0a2352] px-6 py-10 text-white">
+          {/* Subtle Ambient Cyan Glows */}
+          <div className="pointer-events-none absolute -bottom-32 -left-24 h-96 w-96 rounded-full bg-[#67F5FF]/10 blur-3xl" />
+          <div className="pointer-events-none absolute -top-24 right-1/4 h-80 w-80 rounded-full bg-[#0891b2]/15 blur-3xl" />
+
+          <div className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-10 lg:grid-cols-12">
+            {/* Left Side: Branding & 3x2 Feature Grid */}
+            <div className="space-y-6 lg:col-span-7">
+              <div className="flex items-center gap-3.5">
                 <img
                   src="/logo.png"
                   alt="PingMail"
-                  className="h-10 w-10 object-contain"
+                  className="h-11 w-11 object-contain"
                 />
                 <div>
-                  <div className="text-lg font-bold tracking-tight text-white">
-                    PingMail Control Plane
+                  <div className="text-2xl font-bold tracking-tight text-white">
+                    PingMail
                   </div>
-                  <div className="text-xs text-cyan-200/75">
-                    Self-Hosted Mail Infrastructure
+                  <div className="flex items-center gap-2 text-xs text-slate-300">
+                    <span>Mail Server &amp; Control Plane</span>
+                    <span className="rounded-full border border-[#67F5FF]/40 bg-[#67F5FF]/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#67F5FF]">
+                      v{health?.version ?? "0.1.0"}
+                    </span>
                   </div>
                 </div>
               </div>
 
-              <h2 className="mt-8 text-2xl font-bold leading-snug text-white lg:text-3xl">
-                Unified Admin, Webmail &amp; Rust Mail Engine
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-slate-300">
-                Manage domains, DKIM keys, mailboxes, quotas, backups, and live SMTP/IMAP/POP3 delivery from one secure dashboard.
-              </p>
+              <div className="space-y-3">
+                <h1 className="text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl">
+                  Unified Admin, Webmail &amp; Rust Mail Engine
+                </h1>
+                <p className="max-w-xl text-sm leading-relaxed text-slate-300">
+                  A self-hosted, secure and scalable mail infrastructure for businesses, organizations and service providers.
+                </p>
+              </div>
 
-              <ul className="mt-7 space-y-3.5 text-sm text-slate-200">
-                <li className="flex items-center gap-3">
-                  <Shield className="h-4.5 w-4.5 shrink-0 text-[#67F5FF]" />
-                  <span>Argon2id authentication &amp; role-based access control</span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <Server className="h-4.5 w-4.5 shrink-0 text-[#67F5FF]" />
-                  <span>Rust Mail Engine (:8080) for SMTP, IMAP &amp; POP3</span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <Globe className="h-4.5 w-4.5 shrink-0 text-[#67F5FF]" />
-                  <span>Automated DNS records, DKIM signing &amp; live diagnostics</span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <Database className="h-4.5 w-4.5 shrink-0 text-[#67F5FF]" />
-                  <span>MySQL 8 (local/remote) or zero-config SQLite fallback</span>
-                </li>
-              </ul>
+              {/* 3x2 Feature Cards */}
+              <div className="grid gap-3.5 sm:grid-cols-3">
+                {[
+                  { icon: Shield, title: "Argon2id Auth & Role-Based Access" },
+                  { icon: Server, title: "Rust Mail Engine (SMTP, IMAP, POP3)" },
+                  { icon: Globe, title: "DNS, DKIM & Deliverability Tools" },
+                  { icon: Database, title: "MySQL / SQLite with Auto Fallback" },
+                  { icon: HardDrive, title: "Backups & Restore Guard" },
+                  { icon: Activity, title: "Live Health & System Monitoring" },
+                ].map(({ icon: CardIcon, title }) => (
+                  <div
+                    key={title}
+                    className="rounded-[10px] border border-white/10 bg-white/[0.04] p-4 backdrop-blur-xs transition hover:border-[#67F5FF]/30 hover:bg-white/[0.07]"
+                  >
+                    <CardIcon className="h-5 w-5 text-[#67F5FF]" />
+                    <div className="mt-3 text-xs font-medium leading-snug text-slate-100">
+                      {title}
+                    </div>
+                  </div>
+                ))}
+              </div>
 
-              <div className="mt-8 grid grid-cols-2 gap-2.5">
+              {/* Compact Live Health Strip */}
+              <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-slate-300">
                 {[
                   { label: "Control Plane", value: health?.control_plane },
                   {
                     label: health?.mysql === "healthy" ? "MySQL 8" : "SQLite Fallback",
-                    value: health?.mysql === "healthy" ? health.mysql : health?.sqlite ?? health?.mysql,
+                    value:
+                      health?.mysql === "healthy"
+                        ? health.mysql
+                        : health?.sqlite ?? health?.mysql,
                   },
-                  { label: "Redis Bus", value: health?.redis },
-                  { label: "Rust Engine (:8080)", value: health?.mail_engine },
+                  { label: "Redis", value: health?.redis },
+                  { label: "Rust (:8080)", value: health?.mail_engine },
                 ].map((s) => (
-                  <div
+                  <span
                     key={s.label}
-                    className="flex items-center justify-between rounded-[8px] border border-white/10 bg-white/5 px-3 py-2 text-xs"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1"
                   >
-                    <span className="text-slate-200">{s.label}</span>
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        s.value === "healthy" ? "bg-emerald-400" : "bg-slate-400"
+                      }`}
+                    />
+                    <span className="text-slate-300">{s.label}:</span>
                     <span
                       className={`font-semibold capitalize ${
-                        s.value === "healthy" ? "text-emerald-300" : "text-cyan-200/70"
+                        s.value === "healthy" ? "text-emerald-300" : "text-slate-400"
                       }`}
                     >
                       {s.value ?? "..."}
                     </span>
-                  </div>
+                  </span>
                 ))}
               </div>
             </div>
 
-            <div className="mx-auto mt-8 flex w-full max-w-lg items-center justify-between border-t border-white/10 pt-4 text-xs text-cyan-200/80">
-              <span>
-                DB Mode:{" "}
-                <strong className="text-[#67F5FF]">
-                  {health?.database_engine === "sqlite" ? "SQLite" : "MySQL 8"}
-                </strong>
-              </span>
-              <span className="font-mono">v{health?.version ?? "0.1.0"}</span>
-            </div>
-          </aside>
-
-          {/* Right Side: Full-Height Centered Login Form */}
-          <main className="relative flex flex-1 flex-col items-center justify-center p-6 md:w-1/2 lg:p-12">
-            {/* Minimal Floating Quick Switcher */}
-            <div className="absolute right-6 top-6 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setMode("webmail")}
-                className="flex items-center gap-1.5 border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200"
-              >
-                <Mail className="h-3.5 w-3.5" />
-                Webmail
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("setup")}
-                className="flex items-center gap-1.5 border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200"
-              >
-                <Settings className="h-3.5 w-3.5" />
-                Setup
-              </button>
-              <button
-                type="button"
-                data-icon-btn
-                onClick={toggleTheme}
-                title={darkMode ? "Switch to Light theme" : "Switch to Dark theme"}
-                className="flex h-[42px] w-[42px] items-center justify-center border border-slate-200 bg-white text-slate-600 shadow-2xs hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-300"
-              >
-                {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              </button>
-            </div>
-
-            <div className="w-full max-w-md rounded-[10px] border border-slate-200 bg-white p-8 shadow-lg shadow-slate-200/60 dark:border-white/10 dark:bg-[#0b1d29] dark:shadow-none">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-cyan-50 text-[#06122E] dark:bg-cyan-500/15 dark:text-[#67F5FF]">
-                  <Lock className="h-5 w-5" />
-                </div>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 dark:text-white">
+            {/* Right Side: White Floating Login Card with Subtle Cyan Glow */}
+            <div className="flex justify-center lg:col-span-5 lg:justify-end">
+              <div className="w-full max-w-md rounded-[16px] bg-white p-8 text-slate-900 shadow-[0_0_55px_rgba(103,245,255,0.22)]">
+                <div className="flex flex-col items-center text-center">
+                  <img
+                    src="/icon.png"
+                    alt="PingMail"
+                    className="h-12 w-12 rounded-[12px] object-contain shadow-md"
+                  />
+                  <div className="mt-3 text-xl font-bold tracking-tight text-[#06122E]">
+                    PingMail
+                  </div>
+                  <h2 className="mt-0.5 text-sm font-bold text-slate-800">
                     Administrator Sign In
-                  </h1>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Argon2id authenticated control plane
+                  </h2>
+                  <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-500">
+                    Access the mail control plane, manage domains, users, mailboxes and system services.
                   </p>
                 </div>
-              </div>
 
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  setLoginError(null);
-                  const res = await fetch("/api/v1/auth/login", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(loginForm),
-                  });
-                  const data = await res.json();
-                  if (data.success) {
-                    setLoginForm({ email: "", password: "" });
-                    await loadProtectedData();
-                  } else {
-                    setLoginError(data.error?.message ?? "Login failed.");
-                  }
-                }}
-                className="mt-6 space-y-4"
-              >
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Email
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={loginForm.email}
-                    onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
-                    placeholder="admin@company.com"
-                    className="w-full border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      required
-                      value={loginForm.password}
-                      onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
-                      placeholder="••••••••••••"
-                      className="w-full border border-slate-200 bg-white pl-3.5 pr-10 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-                    />
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setLoginError(null);
+                    const res = await fetch("/api/v1/auth/login", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(loginForm),
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                      setLoginForm({ email: "", password: "" });
+                      await loadProtectedData();
+                    } else {
+                      setLoginError(data.error?.message ?? "Login failed.");
+                    }
+                  }}
+                  className="mt-6 space-y-4"
+                >
+                  <div>
+                    <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                      <Mail className="h-3.5 w-3.5 text-slate-500" />
+                      Email
+                    </label>
+                    <div className="relative">
+                      <Mail className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                      <input
+                        type="email"
+                        required
+                        value={loginForm.email}
+                        onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
+                        placeholder="admin@company.com"
+                        className="w-full border border-slate-200 bg-slate-50/70 pl-10 pr-3.5 text-sm text-slate-900 outline-none focus:border-[#0891b2] focus:bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                      <Lock className="h-3.5 w-3.5 text-slate-500" />
+                      Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        required
+                        value={loginForm.password}
+                        onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                        placeholder="••••••••••••"
+                        className="w-full border border-slate-200 bg-slate-50/70 pl-10 pr-10 text-sm text-slate-900 outline-none focus:border-[#0891b2] focus:bg-white"
+                      />
+                      <button
+                        type="button"
+                        data-icon-btn
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {loginError && <p className="text-xs font-medium text-rose-600">{loginError}</p>}
+
+                  <button
+                    type="submit"
+                    className="flex w-full items-center justify-center gap-2 bg-gradient-to-r from-[#0891b2] via-[#0a4d7c] to-[#06122E] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:opacity-95"
+                  >
+                    Sign In <ArrowRight className="h-4 w-4" />
+                  </button>
+
+                  <div className="flex items-center justify-between pt-0.5 text-xs text-slate-600">
+                    <label className="inline-flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        defaultChecked
+                        className="h-3.5 w-3.5 rounded accent-[#0891b2]"
+                      />
+                      <span>Remember me</span>
+                    </label>
                     <button
                       type="button"
-                      data-icon-btn
-                      onClick={() => setShowPassword((v) => !v)}
-                      className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                      onClick={() =>
+                        setLoginError("Ask an administrator or reset via server CLI.")
+                      }
+                      className="font-medium text-[#0891b2] hover:underline"
                     >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      Forgot password?
+                    </button>
+                  </div>
+                </form>
+
+                <div className="mt-6">
+                  <div className="relative flex items-center justify-center">
+                    <div className="w-full border-t border-slate-200" />
+                    <span className="bg-white px-3 text-[11px] font-medium text-slate-400">
+                      Quick Access
+                    </span>
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setMode("webmail")}
+                      className="flex items-center justify-center gap-2 border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+                    >
+                      <Mail className="h-3.5 w-3.5 text-slate-500" />
+                      Open Webmail
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMode("setup")}
+                      className="flex items-center justify-center gap-2 border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+                    >
+                      <Settings className="h-3.5 w-3.5 text-slate-500" />
+                      System Setup
                     </button>
                   </div>
                 </div>
-                {loginError && <p className="text-xs text-rose-600 dark:text-rose-400">{loginError}</p>}
-                <button
-                  type="submit"
-                  className="flex w-full items-center justify-center gap-2 bg-[#06122E] px-4 py-2.5 text-sm font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
-                >
-                  Sign In <ArrowRight className="h-4 w-4" />
-                </button>
-              </form>
-
-              {setupCompleted === false && (
-                <div className="mt-5 border-t border-slate-100 pt-4 text-center dark:border-white/10">
-                  <button
-                    type="button"
-                    onClick={() => setMode("setup")}
-                    className="text-xs font-medium text-[#06122E] underline-offset-4 hover:underline dark:text-[#67F5FF]"
-                  >
-                    Initial setup not completed — Open Setup Wizard
-                  </button>
-                </div>
-              )}
+              </div>
             </div>
-          </main>
+          </div>
         </div>
       )}
 
