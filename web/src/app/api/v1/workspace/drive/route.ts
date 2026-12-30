@@ -138,6 +138,30 @@ export async function GET(req: Request) {
     permMap.set(key, list);
   }
 
+  const [recentRows] = await getPool().query<mysql.RowDataPacket[]>(
+    `SELECT DISTINCT f.id, f.folder_id, f.owner_mailbox_id, f.name, f.mime_type, f.size_bytes,
+            f.is_shared, f.is_starred, f.version, f.updated_at
+     FROM workspace_drive_files f
+     LEFT JOIN workspace_drive_permissions p
+       ON p.target_type = 'file' AND p.target_id = f.id AND p.grantee_mailbox_id = ?
+     WHERE f.domain_id = ? AND f.is_trashed = FALSE
+       AND (f.owner_mailbox_id = ? OR f.is_shared = TRUE OR p.id IS NOT NULL)
+     ORDER BY f.updated_at DESC
+     LIMIT 8`,
+    [mailbox.id, mailbox.domain_id, mailbox.id]
+  );
+
+  const [countRows] = await getPool().query<mysql.RowDataPacket[]>(
+    `SELECT
+       (SELECT COUNT(*) FROM workspace_drive_files WHERE owner_mailbox_id = ? AND is_trashed = FALSE) AS total_files,
+       (SELECT COUNT(*) FROM workspace_drive_folders WHERE owner_mailbox_id = ?) AS total_folders,
+       (SELECT COUNT(*) FROM workspace_drive_files WHERE owner_mailbox_id = ? AND is_trashed = FALSE AND is_starred = TRUE) AS starred_count,
+       (SELECT COUNT(DISTINCT id) FROM workspace_drive_shares WHERE created_by = ?) AS shared_links`,
+    [mailbox.id, mailbox.id, mailbox.id, mailbox.id]
+  );
+
+  const statsRow = countRows[0] ?? {};
+
   return ok({
     folders: folderRows.map((d) => ({
       id: String(d.id),
@@ -150,6 +174,27 @@ export async function GET(req: Request) {
       ...f,
       permissions: permMap.get(`file:${f.id}`) ?? [],
     })),
+    recent_files: recentRows.map((f) => ({
+      id: String(f.id),
+      folder_id: f.folder_id ? String(f.folder_id) : null,
+      is_owner: String(f.owner_mailbox_id) === mailbox.id,
+      name: String(f.name),
+      mime_type: String(f.mime_type),
+      size_bytes: Number(f.size_bytes ?? 0),
+      is_shared: Boolean(f.is_shared),
+      is_starred: Boolean(f.is_starred),
+      is_trashed: false,
+      version: Number(f.version ?? 1),
+      updated_at: String(f.updated_at),
+      shares: shareMap.get(String(f.id)) ?? [],
+      permissions: permMap.get(`file:${String(f.id)}`) ?? [],
+    })),
+    stats: {
+      total_files: Number(statsRow.total_files ?? 0),
+      total_folders: Number(statsRow.total_folders ?? 0),
+      starred_count: Number(statsRow.starred_count ?? 0),
+      shared_links: Number(statsRow.shared_links ?? 0),
+    },
     used_bytes: Number(usageRows[0]?.used_bytes ?? 0),
     org_users: orgUsers.map((u) => ({
       id: String(u.id),
