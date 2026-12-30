@@ -12,7 +12,7 @@ pub enum DeliveryStatus {
 }
 
 #[allow(dead_code)]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QueueJob {
     pub id: String,
     pub attempts: u32,
