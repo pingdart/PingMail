@@ -1,8 +1,10 @@
+import crypto from "node:crypto";
 import type mysql from "mysql2/promise";
 import { fail, ok } from "@/lib/api-response";
 import { isSameOriginRequest } from "@/lib/csrf";
 import { getPool } from "@/lib/db";
 import { requireWorkspaceAccess } from "@/lib/workspace-auth";
+import { emitWorkspaceNotification } from "@/lib/workspace-notifications";
 
 export async function GET() {
   const access = await requireWorkspaceAccess("notifications");
@@ -123,4 +125,50 @@ export async function PATCH(req: Request) {
   }
 
   return fail("VALIDATION_ERROR", "Provide id, mark_all, or preferences.", 400);
+}
+
+export async function POST(req: Request) {
+  if (!isSameOriginRequest(req)) {
+    return fail("CSRF_REJECTED", "Cross-origin request rejected.", 403);
+  }
+  const access = await requireWorkspaceAccess("notifications");
+  if (access.response) return access.response;
+  const { mailbox } = access.ctx;
+
+  const id = await emitWorkspaceNotification({
+    mailboxId: mailbox.id,
+    domainId: mailbox.domain_id,
+    appKey: "system",
+    eventType: "system.test",
+    title: "Test Notification",
+    body: `Real-time workspace alerts are active for ${mailbox.email}.`,
+    linkUrl: "/webmail",
+  });
+
+  return ok({ id, sent: Boolean(id) }, 201);
+}
+
+export async function DELETE(req: Request) {
+  if (!isSameOriginRequest(req)) {
+    return fail("CSRF_REJECTED", "Cross-origin request rejected.", 403);
+  }
+  const access = await requireWorkspaceAccess("notifications");
+  if (access.response) return access.response;
+  const { mailbox } = access.ctx;
+
+  const url = new URL(req.url);
+  const id = url.searchParams.get("id")?.trim();
+  if (id) {
+    await getPool().query(
+      "DELETE FROM workspace_notifications WHERE id = ? AND mailbox_id = ?",
+      [id, mailbox.id]
+    );
+    return ok({ deleted: id });
+  }
+
+  await getPool().query(
+    "DELETE FROM workspace_notifications WHERE mailbox_id = ? AND is_read = TRUE",
+    [mailbox.id]
+  );
+  return ok({ cleared_read: true });
 }

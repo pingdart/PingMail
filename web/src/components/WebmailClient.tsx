@@ -648,12 +648,7 @@ export function WebmailClient({
 
         {subView === "contacts" && (
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <WorkspaceContactsApp
-              onComposeTo={(email) => {
-                setComposeForm({ to: email, cc: "", subject: "", text_body: "" });
-                setComposeOpen(true);
-              }}
-            />
+            <WorkspaceContactsApp />
           </div>
         )}
 
