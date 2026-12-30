@@ -106,6 +106,7 @@ export function WorkspaceDriveApp() {
   const [folderId, setFolderId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [blockedMsg, setBlockedMsg] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<string | null>(null);
   const [newFolderName, setNewFolderName] = useState("");
@@ -128,14 +129,18 @@ export function WorkspaceDriveApp() {
   const folderInputRef = useRef<HTMLInputElement | null>(null);
 
   const load = useCallback(async () => {
+    setLoadError(null);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
     try {
       const params = new URLSearchParams({ view });
       if (folderId) params.set("folder_id", folderId);
       if (query.trim()) params.set("q", query.trim());
-      const res = await fetch(`/api/v1/workspace/drive?${params.toString()}`).then((r) =>
-        r.json()
-      );
-      if (res?.success) {
+      const resp = await fetch(`/api/v1/workspace/drive?${params.toString()}`, {
+        signal: controller.signal,
+      });
+      const res = await resp.json().catch(() => null);
+      if (resp.ok && res?.success) {
         setBlockedMsg(null);
         setFolders(res.data.folders);
         setFiles(res.data.files);
@@ -148,8 +153,20 @@ export function WorkspaceDriveApp() {
         res?.error?.code === "APP_DISABLED_BY_ADMIN"
       ) {
         setBlockedMsg(res.error.message);
+      } else {
+        setLoadError(
+          res?.error?.message ?? `Failed to load Drive (HTTP ${resp.status}).`
+        );
       }
+    } catch (err) {
+      const isAbort = err instanceof Error && err.name === "AbortError";
+      setLoadError(
+        isAbort
+          ? "Drive took too long to respond. Please retry."
+          : "Network error while loading Drive."
+      );
     } finally {
+      clearTimeout(timer);
       setLoading(false);
     }
   }, [view, folderId, query]);
@@ -163,6 +180,29 @@ export function WorkspaceDriveApp() {
       <div className="flex items-center justify-center p-16 text-xs font-semibold text-slate-500 dark:text-slate-400">
         <span className="mr-2.5 h-4 w-4 animate-spin rounded-full border-2 border-[#0891b2] border-t-transparent" />
         Loading Drive...
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="mx-auto max-w-xl p-8">
+        <div className="rounded-[12px] border border-rose-200 bg-white p-8 text-center shadow-sm dark:border-rose-500/30 dark:bg-[#0b1d29]">
+          <p className="text-sm font-bold text-rose-700 dark:text-rose-300">
+            Could not load PingMail Drive
+          </p>
+          <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              load();
+            }}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-[6px] bg-[#06122E] px-4 py-2 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+          >
+            Retry
+          </button>
+        </div>
       </div>
     );
   }

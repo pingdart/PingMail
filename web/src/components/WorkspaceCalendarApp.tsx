@@ -15,6 +15,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { formatLocalDateTime, formatLocalTime, parseUtcTimestamp } from "@/lib/date-utils";
 
 interface CalendarItem {
   id: string;
@@ -231,7 +232,16 @@ export function WorkspaceCalendarApp({
                 const res = await fetch("/api/v1/workspace/calendar", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ ...eventForm, attendees }),
+                  body: JSON.stringify({
+                    ...eventForm,
+                    start_utc: eventForm.start_utc
+                      ? new Date(eventForm.start_utc).toISOString()
+                      : "",
+                    end_utc: eventForm.end_utc
+                      ? new Date(eventForm.end_utc).toISOString()
+                      : "",
+                    attendees,
+                  }),
                 }).then((r) => r.json());
                 if (res?.success) {
                   setEventForm((prev) => ({
@@ -409,7 +419,8 @@ export function WorkspaceCalendarApp({
                       {cells.map((day, idx) => {
                         if (!day) return <div key={`empty-${idx}`} className="h-20 rounded-[6px] bg-slate-50/40 dark:bg-[#06131c]/40" />;
                         const dayEvents = events.filter((ev) => {
-                          const d = new Date(ev.start_utc);
+                          const d = parseUtcTimestamp(ev.start_utc);
+                          if (!d) return false;
                           return d.getFullYear() === year && d.getMonth() === month && d.getDate() === day;
                         });
                         return (
@@ -455,8 +466,7 @@ export function WorkspaceCalendarApp({
                   <div className="space-y-3">
                     {events.map((ev) => {
                       const myInvite = ev.attendees.find((a) => a.email === mailboxEmail);
-                      const startDate = new Date(ev.start_utc);
-                      const endDate = new Date(ev.end_utc);
+                      const startDate = parseUtcTimestamp(ev.start_utc) ?? new Date(ev.start_utc);
                       const monthLabel = startDate.toLocaleString(undefined, { month: "short" }).toUpperCase();
                       const dayNum = startDate.getDate();
                       const repeatLabel = ev.rrule
@@ -490,7 +500,7 @@ export function WorkspaceCalendarApp({
                               <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                                 <span className="inline-flex items-center gap-1">
                                   <Clock className="h-3.5 w-3.5 text-[#0891b2]" />
-                                  {startDate.toLocaleString()} — {endDate.toLocaleTimeString()} ({ev.original_timezone})
+                                  {formatLocalDateTime(ev.start_utc)} — {formatLocalTime(ev.end_utc)} ({Intl.DateTimeFormat().resolvedOptions().timeZone || ev.original_timezone})
                                 </span>
                                 {ev.location && (
                                   <span className="inline-flex items-center gap-1 rounded-full bg-slate-200/70 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-white/10 dark:text-slate-200">

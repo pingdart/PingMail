@@ -42,6 +42,7 @@ export function WorkspaceSettingsApp({
   }, [initialTab]);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loadingProfile, setLoadingProfile] = useState(true);
 
   const [displayName, setDisplayName] = useState("");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -130,26 +131,30 @@ export function WorkspaceSettingsApp({
   };
 
   const load = useCallback(async () => {
-    const [prefRes, migRes, profRes] = await Promise.all([
-      fetch("/api/v1/mail/settings").then((r) => r.json()).catch(() => null),
-      fetch("/api/v1/mail/migrate").then((r) => r.json()).catch(() => null),
-      fetch("/api/v1/mail/profile").then((r) => r.json()).catch(() => null),
-    ]);
-    if (prefRes?.success) {
-      setPrefs({
-        signature_html: prefRes.data.preferences.signature_html ?? "",
-        default_reply_mode: prefRes.data.preferences.default_reply_mode ?? "reply",
-        block_remote_images: prefRes.data.preferences.block_remote_images !== false,
-        theme: prefRes.data.preferences.theme ?? "system",
-      });
-    }
-    if (migRes?.success) {
-      setProviders(migRes.data.providers);
-      setSessions(migRes.data.sessions);
-    }
-    if (profRes?.success) {
-      setDisplayName(String(profRes.data.profile.display_name ?? ""));
-      setAvatarUrl(profRes.data.profile.avatar_url ?? null);
+    try {
+      const [prefRes, migRes, profRes] = await Promise.all([
+        fetch("/api/v1/mail/settings").then((r) => r.json()).catch(() => null),
+        fetch("/api/v1/mail/migrate").then((r) => r.json()).catch(() => null),
+        fetch("/api/v1/mail/profile").then((r) => r.json()).catch(() => null),
+      ]);
+      if (prefRes?.success) {
+        setPrefs({
+          signature_html: prefRes.data.preferences.signature_html ?? "",
+          default_reply_mode: prefRes.data.preferences.default_reply_mode ?? "reply",
+          block_remote_images: prefRes.data.preferences.block_remote_images !== false,
+          theme: prefRes.data.preferences.theme ?? "system",
+        });
+      }
+      if (migRes?.success) {
+        setProviders(migRes.data.providers);
+        setSessions(migRes.data.sessions);
+      }
+      if (profRes?.success) {
+        setDisplayName(String(profRes.data.profile.display_name ?? ""));
+        setAvatarUrl(profRes.data.profile.avatar_url ?? null);
+      }
+    } finally {
+      setLoadingProfile(false);
     }
   }, []);
 
@@ -272,6 +277,16 @@ export function WorkspaceSettingsApp({
               </div>
 
               <div className="flex flex-wrap items-center gap-4">
+                {loadingProfile ? (
+                  <>
+                    <div className="h-16 w-16 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 w-36 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                      <div className="h-3 w-48 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+                    </div>
+                  </>
+                ) : (
+                  <>
                 <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-[#06122E] text-base font-bold text-[#67F5FF] dark:border-white/10">
                   {avatarUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -345,6 +360,8 @@ export function WorkspaceSettingsApp({
                     </button>
                   )}
                 </div>
+                  </>
+                )}
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -352,14 +369,18 @@ export function WorkspaceSettingsApp({
                   <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
                     Display Name
                   </label>
-                  <input
-                    type="text"
-                    required
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Your Name"
-                    className="w-full rounded-[5px] border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-                  />
+                  {loadingProfile ? (
+                    <div className="h-8 w-full animate-pulse rounded-[5px] bg-slate-200 dark:bg-slate-700" />
+                  ) : (
+                    <input
+                      type="text"
+                      required
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder="Your Name"
+                      className="w-full rounded-[5px] border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  )}
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">

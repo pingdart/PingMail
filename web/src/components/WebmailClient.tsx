@@ -44,6 +44,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/html-sanitizer";
+import { formatLocalDateTime, formatMailListDate } from "@/lib/date-utils";
 import { WorkspaceCalendarApp } from "./WorkspaceCalendarApp";
 import { WorkspaceContactsApp } from "./WorkspaceContactsApp";
 import { WorkspaceDriveApp } from "./WorkspaceDriveApp";
@@ -460,6 +461,7 @@ export function WebmailClient({
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [folders, setFolders] = useState<FolderItem[]>([]);
+  const [loadingFolders, setLoadingFolders] = useState(true);
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
   const [messages, setMessages] = useState<MessageSummary[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
@@ -669,6 +671,7 @@ export function WebmailClient({
         }
       } finally {
         setAuthChecked(true);
+        setLoadingFolders(false);
       }
       return inboxChanged;
     }, [onAuthChange]);
@@ -751,6 +754,8 @@ export function WebmailClient({
           setDraftState(res.data.draft);
           if (!silent) setStatusMsg("Draft saved.");
           await loadDrafts();
+        } else if (!silent) {
+          setStatusMsg(res?.error?.message ?? "Could not save draft.");
         }
       } else {
         const res = await fetch(`/api/v1/mail/drafts/${draftState.id}`, {
@@ -778,6 +783,58 @@ export function WebmailClient({
     },
     [composeForm, draftState, loadDrafts]
   );
+
+  const hasComposeChanges = useCallback(() => {
+    const trimmedBody = composeForm.text_body.trim();
+    const trimmedSig = sigBlock.trim();
+    const bodyHasContent = Boolean(trimmedBody && trimmedBody !== trimmedSig);
+    return Boolean(
+      composeForm.to.trim() ||
+        composeForm.cc.trim() ||
+        composeForm.bcc.trim() ||
+        composeForm.subject.trim() ||
+        bodyHasContent ||
+        composeFiles.length > 0 ||
+        draftState?.id
+    );
+  }, [composeForm, sigBlock, composeFiles.length, draftState?.id]);
+
+  const discardCompose = useCallback(async () => {
+    if (
+      hasComposeChanges() &&
+      !window.confirm("Discard this message? Any unsaved changes and draft will be deleted.")
+    ) {
+      return;
+    }
+    if (draftState?.id) {
+      await fetch(`/api/v1/mail/drafts/${draftState.id}`, { method: "DELETE" }).catch(() => null);
+      await loadDrafts();
+    }
+    setDraftState(null);
+    setSelectedDraft(null);
+    setComposeForm({ to: "", cc: "", bcc: "", subject: "", text_body: "", in_reply_to: "" });
+    setShowCc(false);
+    setShowBcc(false);
+    setComposeFiles([]);
+    setComposeOpen(false);
+    setStatusMsg("Draft discarded.");
+  }, [hasComposeChanges, draftState?.id, loadDrafts]);
+
+  useEffect(() => {
+    if (!composeOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        if (hasComposeChanges()) {
+          saveDraftNow(false).then(() => setComposeOpen(false));
+        } else {
+          setComposeOpen(false);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [composeOpen, hasComposeChanges, saveDraftNow]);
 
   const openDraftInCompose = useCallback((d: DraftItem) => {
     setComposeForm({
@@ -1251,12 +1308,16 @@ return (
                     {(profile?.display_name || mailboxEmail).slice(0, 2).toUpperCase()}
                   </div>
                 )}
-                <div className="min-w-0">
-                  <div className="truncate text-xs font-bold text-white">
-                    {profile?.display_name || "Mailbox"}
+                  <div className="min-w-0">
+                    {!profile ? (
+                      <div className="h-3.5 w-24 animate-pulse rounded bg-white/20" />
+                    ) : (
+                      <div className="truncate text-xs font-bold text-white">
+                        {profile.display_name || mailboxEmail}
+                      </div>
+                    )}
+                    <div className="truncate text-[11px] text-cyan-200/75">{mailboxEmail}</div>
                   </div>
-                  <div className="truncate text-[11px] text-cyan-200/75">{mailboxEmail}</div>
-                </div>
               </div>
               <span className="shrink-0 rounded-[4px] bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#67F5FF]">
                 Edit
@@ -1422,10 +1483,10 @@ return (
 
         {(subView === "settings" || subView === "profile") && (
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <WorkspaceSettingsApp
-              mailboxEmail={mailboxEmail}
-              initialTab={subView === "profile" ? "profile" : "backup"}
-              onBackToMail={() => navigateSubView("mail")}
+              <WorkspaceSettingsApp
+                mailboxEmail={mailboxEmail}
+                initialTab="profile"
+                onBackToMail={() => navigateSubView("mail")}
               onProfileUpdated={() => {
                 loadProfile();
                 loadSignature();
@@ -1533,10 +1594,16 @@ return (
                           title="Select all"
                           className="h-3.5 w-3.5 rounded accent-[#0891b2]"
                         />
-                        <span>{searchQuery ? "Search Results" : activeFolder?.name ?? "Messages"}</span>
+                        <span>
+                          {searchQuery
+                            ? "Search Results"
+                            : activeFolder?.name ?? (loadingFolders ? "Loading..." : "Messages")}
+                        </span>
                       </label>
                       <span className="rounded-[5px] bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                        {currentIds.length}
+                        {(loadingFolders || (loadingMessages && messages.length === 0))
+                          ? "…"
+                          : currentIds.length}
                       </span>
                     </div>
 
@@ -1671,12 +1738,7 @@ return (
                                   </span>
                                 </div>
                                 <span className="shrink-0 text-[11px] text-slate-400">
-                                  {d.updated_at
-                                    ? new Date(d.updated_at).toLocaleDateString(undefined, {
-                                      month: "short",
-                                      day: "numeric",
-                                    })
-                                    : ""}
+                                  {formatMailListDate(d.updated_at)}
                                 </span>
                               </div>
                               <div className="mt-0.5 truncate font-semibold text-slate-900 dark:text-white">
@@ -1705,8 +1767,22 @@ return (
                     })}
                   </ul>
                 )
-              ) : loadingMessages && messages.length === 0 ? (
-                <p className="p-6 text-center text-xs text-slate-500">Loading messages...</p>
+              ) : (loadingFolders || (loadingMessages && messages.length === 0)) ? (
+                <ul className="divide-y divide-slate-100 dark:divide-slate-800/80" aria-label="Loading messages">
+                  {[0, 1, 2, 3, 4].map((idx) => (
+                    <li key={`msg-skeleton-${idx}`} className="flex items-start gap-2.5 px-4 py-3">
+                      <div className="h-8 w-8 shrink-0 animate-pulse rounded-[5px] bg-slate-200 dark:bg-slate-700" />
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="h-3 w-28 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                          <div className="h-2.5 w-10 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+                        </div>
+                        <div className="h-3 w-44 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                        <div className="h-2.5 w-56 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               ) : messagesError && messages.length === 0 ? (
                 <div className="p-6 text-center">
                   <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
@@ -1751,12 +1827,7 @@ return (
                     const extraRecipientsCount = isOutgoing
                       ? Math.max(0, allRecipients.length - 1)
                       : Math.max(0, allRecipients.length - 1);
-                    const formattedTime = m.received_at
-                      ? new Date(m.received_at).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                      })
-                      : "";
+                    const formattedTime = formatMailListDate(m.received_at);
                     return (
                       <li key={m.id}>
                         <div
@@ -1971,69 +2042,104 @@ return (
                           );
                         })()}
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                        <button
-                          type="button"
-                          data-card-btn="true"
-                          onClick={() => {
-                            setComposeForm({
-                              to: selectedMsg.from_addr,
-                              cc: "",
-                              bcc: "",
-                              subject: selectedMsg.subject.startsWith("Re:")
-                                ? selectedMsg.subject
-                                : `Re: ${selectedMsg.subject}`,
-                              text_body: `${sigBlock}\n\n--- On ${new Date(selectedMsg.received_at).toLocaleString()}, ${selectedMsg.from_addr} wrote ---\n${selectedBody?.text_body || selectedMsg.snippet}`,
-                              in_reply_to: selectedMsg.id,
-                            });
-                            setShowCc(false);
-                            setShowBcc(false);
-                            setComposeFiles([]);
-                            setComposeOpen(true);
-                          }}
-                          className="inline-flex !h-8 !min-h-0 items-center gap-1.5 !rounded-[5px] border border-slate-200 bg-white px-2.5 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                        >
-                          <Reply className="h-3.5 w-3.5" />
-                          Reply
-                        </button>
-                        {(() => {
-                          const toItems = (selectedBody?.to_addrs || selectedMsg.to_addrs || "")
-                            .split(",")
-                            .map((s) => s.trim())
-                            .filter((s) => s && s.toLowerCase() !== mailboxEmail.toLowerCase());
-                          const ccItems = (selectedBody?.cc_addrs || selectedMsg.cc_addrs || "")
-                            .split(",")
-                            .map((s) => s.trim())
-                            .filter((s) => s && s.toLowerCase() !== mailboxEmail.toLowerCase());
-                          if (toItems.length + ccItems.length === 0) return null;
-                          return (
-                            <button
-                              type="button"
-                              data-card-btn="true"
-                              onClick={() => {
-                                const allTo = Array.from(new Set([selectedMsg.from_addr, ...toItems]));
-                                setComposeForm({
-                                  to: allTo.join(", "),
-                                  cc: ccItems.join(", "),
-                                  bcc: "",
-                                  subject: selectedMsg.subject.startsWith("Re:")
-                                    ? selectedMsg.subject
-                                    : `Re: ${selectedMsg.subject}`,
-                                  text_body: `${sigBlock}\n\n--- On ${new Date(selectedMsg.received_at).toLocaleString()}, ${selectedMsg.from_addr} wrote ---\n${selectedBody?.text_body || selectedMsg.snippet}`,
-                                  in_reply_to: selectedMsg.id,
-                                });
-                                setShowCc(ccItems.length > 0);
-                                setShowBcc(false);
-                                setComposeFiles([]);
-                                setComposeOpen(true);
-                              }}
-                              className="inline-flex !h-8 !min-h-0 items-center gap-1.5 !rounded-[5px] border border-slate-200 bg-white px-2.5 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                            >
-                              <Reply className="h-3.5 w-3.5" />
-                              Reply All
-                            </button>
-                          );
-                        })()}
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          {(() => {
+                            const meLower = mailboxEmail.trim().toLowerCase();
+                            const fromLower = selectedMsg.from_addr.trim().toLowerCase();
+                            const isSentByMe =
+                              activeFolder?.name === "Sent" || fromLower === meLower;
+                            const rawTo = (selectedBody?.to_addrs || selectedMsg.to_addrs || "")
+                              .split(",")
+                              .map((s) => s.trim())
+                              .filter(Boolean);
+                            const rawCc = (selectedBody?.cc_addrs || selectedMsg.cc_addrs || "")
+                              .split(",")
+                              .map((s) => s.trim())
+                              .filter(Boolean);
+
+                            const replyTargets = isSentByMe
+                              ? (() => {
+                                  const nonMeTo = rawTo.filter((s) => s.toLowerCase() !== meLower);
+                                  if (nonMeTo.length > 0) return nonMeTo;
+                                  const nonMeCc = rawCc.filter((s) => s.toLowerCase() !== meLower);
+                                  if (nonMeCc.length > 0) return nonMeCc;
+                                  return rawTo.length > 0 ? rawTo : [selectedMsg.from_addr];
+                                })()
+                              : [selectedMsg.from_addr];
+
+                            const otherTo = rawTo.filter(
+                              (s) =>
+                                s.toLowerCase() !== meLower &&
+                                (isSentByMe || s.toLowerCase() !== fromLower)
+                            );
+                            const otherCc = rawCc.filter(
+                              (s) =>
+                                s.toLowerCase() !== meLower &&
+                                (isSentByMe || s.toLowerCase() !== fromLower)
+                            );
+                            const showReplyAll = isSentByMe
+                              ? otherTo.length + otherCc.length > 1
+                              : otherTo.length + otherCc.length >= 1;
+                            const replyTimestamp = formatLocalDateTime(selectedMsg.received_at);
+
+                            return (
+                              <>
+                                <button
+                                  type="button"
+                                  data-card-btn="true"
+                                  onClick={() => {
+                                    setComposeForm({
+                                      to: replyTargets.join(", "),
+                                      cc: "",
+                                      bcc: "",
+                                      subject: selectedMsg.subject.startsWith("Re:")
+                                        ? selectedMsg.subject
+                                        : `Re: ${selectedMsg.subject}`,
+                                      text_body: `${sigBlock}\n\n--- On ${replyTimestamp}, ${selectedMsg.from_addr} wrote ---\n${selectedBody?.text_body || selectedMsg.snippet}`,
+                                      in_reply_to: selectedMsg.id,
+                                    });
+                                    setShowCc(false);
+                                    setShowBcc(false);
+                                    setComposeFiles([]);
+                                    setComposeOpen(true);
+                                  }}
+                                  className="inline-flex !h-8 !min-h-0 items-center gap-1.5 !rounded-[5px] border border-slate-200 bg-white px-2.5 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                >
+                                  <Reply className="h-3.5 w-3.5" />
+                                  Reply
+                                </button>
+                                {showReplyAll && (
+                                  <button
+                                    type="button"
+                                    data-card-btn="true"
+                                    onClick={() => {
+                                      const allTo = isSentByMe
+                                        ? Array.from(new Set(otherTo))
+                                        : Array.from(new Set([selectedMsg.from_addr, ...otherTo]));
+                                      setComposeForm({
+                                        to: allTo.join(", "),
+                                        cc: otherCc.join(", "),
+                                        bcc: "",
+                                        subject: selectedMsg.subject.startsWith("Re:")
+                                          ? selectedMsg.subject
+                                          : `Re: ${selectedMsg.subject}`,
+                                        text_body: `${sigBlock}\n\n--- On ${replyTimestamp}, ${selectedMsg.from_addr} wrote ---\n${selectedBody?.text_body || selectedMsg.snippet}`,
+                                        in_reply_to: selectedMsg.id,
+                                      });
+                                      setShowCc(otherCc.length > 0);
+                                      setShowBcc(false);
+                                      setComposeFiles([]);
+                                      setComposeOpen(true);
+                                    }}
+                                    className="inline-flex !h-8 !min-h-0 items-center gap-1.5 !rounded-[5px] border border-slate-200 bg-white px-2.5 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                  >
+                                    <Reply className="h-3.5 w-3.5" />
+                                    Reply All
+                                  </button>
+                                )}
+                              </>
+                            );
+                          })()}
                         <button
                           type="button"
                           data-card-btn="true"
@@ -2168,11 +2274,11 @@ return (
                           </span>
                         )}
                       </div>
-                      {selectedMsg.received_at && (
-                        <span className="text-[11px] text-slate-400">
-                          {new Date(selectedMsg.received_at).toLocaleString()}
-                        </span>
-                      )}
+                        {selectedMsg.received_at && (
+                          <span className="text-[11px] text-slate-400">
+                            {formatLocalDateTime(selectedMsg.received_at)}
+                          </span>
+                        )}
                     </div>
                   </div>
 
@@ -2258,9 +2364,9 @@ return (
                                     )}
                                   </div>
                                 </div>
-                                <span className="shrink-0 text-[11px] text-slate-400">
-                                  {tm.received_at ? new Date(tm.received_at).toLocaleString() : ""}
-                                </span>
+                                  <span className="shrink-0 text-[11px] text-slate-400">
+                                    {tm.received_at ? formatLocalDateTime(tm.received_at) : ""}
+                                  </span>
                               </button>
 
                               {isOpen && (
@@ -2693,15 +2799,26 @@ return (
                   )}
                 </div>
 
-                <div className="flex items-center justify-between pt-2">
-                  <button
-                    type="button"
-                    data-card-btn="true"
-                    onClick={() => saveDraftNow(false)}
-                    className="!h-9 !min-h-0 !rounded-[5px] border border-slate-200 px-3 font-medium dark:border-slate-700"
-                  >
-                    Save Draft
-                  </button>
+                  <div className="flex items-center justify-between pt-2">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        data-card-btn="true"
+                        onClick={() => saveDraftNow(false)}
+                        className="!h-9 !min-h-0 !rounded-[5px] border border-slate-200 px-3 font-medium dark:border-slate-700"
+                      >
+                        Save Draft
+                      </button>
+                      <button
+                        type="button"
+                        data-card-btn="true"
+                        onClick={() => discardCompose()}
+                        className="inline-flex !h-9 !min-h-0 items-center gap-1.5 !rounded-[5px] border border-rose-200 px-3 font-medium text-rose-600 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Discard
+                      </button>
+                    </div>
                   <button
                     type="submit"
                     data-card-btn="true"
