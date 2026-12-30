@@ -2,12 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  Inbox,
-  Send,
-  FileText,
-  Archive,
-  ShieldAlert,
-  Trash2,
   Server,
   Globe,
   RefreshCw,
@@ -20,9 +14,9 @@ import {
 import { DomainManager } from "@/components/DomainManager";
 import { MailboxQuotaPanel } from "@/components/MailboxQuotaPanel";
 import { MailboxRoutingPanel } from "@/components/MailboxRoutingPanel";
+import { WebmailClient } from "@/components/WebmailClient";
 
 type WorkspaceMode = "admin" | "webmail" | "setup";
-type FolderKey = "inbox" | "sent" | "drafts" | "archive" | "spam" | "trash";
 
 interface HealthData {
   control_plane: string;
@@ -53,18 +47,8 @@ interface AuthUser {
   roles: string[];
 }
 
-const FOLDERS: { key: FolderKey; label: string; icon: typeof Inbox }[] = [
-  { key: "inbox", label: "Inbox", icon: Inbox },
-  { key: "sent", label: "Sent", icon: Send },
-  { key: "drafts", label: "Drafts", icon: FileText },
-  { key: "archive", label: "Archive", icon: Archive },
-  { key: "spam", label: "Spam", icon: ShieldAlert },
-  { key: "trash", label: "Trash", icon: Trash2 },
-];
-
 export default function HomePage() {
   const [mode, setMode] = useState<WorkspaceMode>("admin");
-  const [folder, setFolder] = useState<FolderKey>("inbox");
   const [health, setHealth] = useState<HealthData | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [overview, setOverview] = useState<OverviewData | null>(null);
@@ -294,36 +278,7 @@ export default function HomePage() {
       )}
 
       {/* Webmail View */}
-      {mode === "webmail" && (
-        <div className="grid flex-1 grid-cols-1 md:grid-cols-[220px_1fr]">
-          <aside className="border-r border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-            <ul className="space-y-1">
-              {FOLDERS.map(({ key, label, icon: Icon }) => (
-                <li key={key}>
-                  <button
-                    onClick={() => setFolder(key)}
-                    className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition ${
-                      folder === key
-                        ? "bg-indigo-50 font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
-                        : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </aside>
-          <main className="flex flex-col items-center justify-center bg-slate-50 p-8 text-center dark:bg-slate-950">
-            <Mail className="h-8 w-8 text-slate-400" />
-            <h2 className="mt-3 text-sm font-semibold capitalize">{folder}</h2>
-            <p className="mt-1 max-w-sm text-xs text-slate-500">
-              Webmail message APIs will connect here in P2/P3 once domains and mailboxes are provisioned.
-            </p>
-          </main>
-        </div>
-      )}
+      {mode === "webmail" && <WebmailClient />}
 
       {/* Setup Wizard View */}
       {mode === "setup" && (

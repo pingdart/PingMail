@@ -1,0 +1,642 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  Inbox,
+  Send,
+  FileText,
+  Archive,
+  ShieldAlert,
+  Trash2,
+  Plus,
+  Search,
+  Star,
+  Mail,
+  Users,
+  Settings,
+  LogOut,
+  X,
+  RotateCcw,
+} from "lucide-react";
+import { sanitizeEmailHtml } from "@/lib/html-sanitizer";
+
+interface FolderItem {
+  id: string;
+  name: string;
+  unread_count: number;
+  total_count: number;
+}
+
+interface MessageSummary {
+  id: string;
+  folder_id: string;
+  imap_uid: number;
+  from_addr: string;
+  subject: string;
+  snippet: string;
+  is_read: boolean;
+  is_starred: boolean;
+  received_at: string;
+}
+
+interface AttachmentItem {
+  id: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+}
+
+function folderIcon(name: string) {
+  switch (name) {
+    case "INBOX":
+      return Inbox;
+    case "Sent":
+      return Send;
+    case "Drafts":
+      return FileText;
+    case "Archive":
+      return Archive;
+    case "Spam":
+      return ShieldAlert;
+    case "Trash":
+      return Trash2;
+    default:
+      return Mail;
+  }
+}
+
+export function WebmailClient() {
+  const [mailboxEmail, setMailboxEmail] = useState<string | null>(null);
+  const [loginForm, setLoginForm] = useState({ email: "", password: "" });
+  const [loginError, setLoginError] = useState<string | null>(null);
+
+  const [folders, setFolders] = useState<FolderItem[]>([]);
+  const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<MessageSummary[]>([]);
+  const [selectedMsg, setSelectedMsg] = useState<MessageSummary | null>(null);
+  const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
+  const [allowRemoteImages, setAllowRemoteImages] = useState(false);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [subView, setSubView] = useState<"mail" | "contacts" | "settings">("mail");
+
+  const [composeOpen, setComposeOpen] = useState(false);
+  const [composeForm, setComposeForm] = useState({
+    to: "",
+    cc: "",
+    subject: "",
+    text_body: "",
+  });
+  const [draftState, setDraftState] = useState<{ id: string; version: number } | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  const [contacts, setContacts] = useState<{ id: string; name: string; email: string }[]>([]);
+  const [newContact, setNewContact] = useState({ name: "", email: "" });
+  const [signature, setSignature] = useState("");
+
+  const loadFolders = useCallback(async () => {
+    const res = await fetch("/api/v1/mail/folders").then((r) => r.json()).catch(() => null);
+    if (res?.success) {
+      setMailboxEmail(res.data.mailbox.email);
+      setFolders(res.data.folders);
+      if (!activeFolderId && res.data.folders.length > 0) {
+        setActiveFolderId(res.data.folders[0].id);
+      }
+    } else {
+      setMailboxEmail(null);
+    }
+  }, [activeFolderId]);
+
+  const loadMessages = useCallback(async () => {
+    if (!mailboxEmail) return;
+    const url = searchQuery.trim()
+      ? `/api/v1/mail/search?q=${encodeURIComponent(searchQuery.trim())}`
+      : activeFolderId
+      ? `/api/v1/mail/messages?folder_id=${encodeURIComponent(activeFolderId)}`
+      : null;
+    if (!url) return;
+
+    const res = await fetch(url).then((r) => r.json()).catch(() => null);
+    if (res?.success) {
+      setMessages(res.data.messages);
+    }
+  }, [mailboxEmail, activeFolderId, searchQuery]);
+
+  useEffect(() => {
+    loadFolders();
+  }, [loadFolders]);
+
+  useEffect(() => {
+    loadMessages();
+  }, [loadMessages]);
+
+  if (!mailboxEmail) {
+    return (
+      <main className="mx-auto mt-10 w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-2">
+          <Mail className="h-5 w-5 text-indigo-500" />
+          <h1 className="text-base font-semibold">Webmail Sign In</h1>
+        </div>
+        <p className="mt-1 text-xs text-slate-500">
+          Sign in with your mailbox email and password.
+        </p>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setLoginError(null);
+            const res = await fetch("/api/v1/mail/auth/login", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(loginForm),
+            });
+            const data = await res.json();
+            if (data.success) {
+              setLoginForm({ email: "", password: "" });
+              await loadFolders();
+            } else {
+              setLoginError(data.error?.message ?? "Login failed.");
+            }
+          }}
+          className="mt-4 space-y-3"
+        >
+          <input
+            type="email"
+            required
+            value={loginForm.email}
+            onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
+            placeholder="you@company.com"
+            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+          />
+          <input
+            type="password"
+            required
+            value={loginForm.password}
+            onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+            placeholder="Mailbox Password"
+            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+          />
+          {loginError && <p className="text-xs text-rose-500">{loginError}</p>}
+          <button
+            type="submit"
+            className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+          >
+            Open Webmail
+          </button>
+        </form>
+      </main>
+    );
+  }
+
+  const activeFolder = folders.find((f) => f.id === activeFolderId) ?? null;
+
+  return (
+    <div className="flex flex-1 flex-col">
+      {/* Sub-header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-2 text-xs">
+          <span className="font-semibold">{mailboxEmail}</span>
+          {statusMsg && <span className="text-indigo-600">{statusMsg}</span>}
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search mail..."
+              className="rounded-lg border border-slate-200 bg-slate-50 py-1 pl-8 pr-3 text-xs dark:border-slate-700 dark:bg-slate-800"
+            />
+          </div>
+          <button
+            onClick={() => {
+              setSubView("contacts");
+              fetch("/api/v1/mail/contacts")
+                .then((r) => r.json())
+                .then((d) => d.success && setContacts(d.data.contacts));
+            }}
+            className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs dark:border-slate-700"
+          >
+            <Users className="h-3.5 w-3.5" /> Contacts
+          </button>
+          <button
+            onClick={() => {
+              setSubView("settings");
+              fetch("/api/v1/mail/settings")
+                .then((r) => r.json())
+                .then((d) => d.success && setSignature(d.data.preferences.signature_html ?? ""));
+            }}
+            className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs dark:border-slate-700"
+          >
+            <Settings className="h-3.5 w-3.5" /> Settings
+          </button>
+          <button
+            onClick={async () => {
+              await fetch("/api/v1/mail/auth/logout", { method: "POST" });
+              setMailboxEmail(null);
+            }}
+            className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300"
+          >
+            <LogOut className="h-3.5 w-3.5" /> Sign Out
+          </button>
+        </div>
+      </div>
+
+      {subView === "contacts" && (
+        <main className="mx-auto w-full max-w-2xl space-y-4 p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Contacts</h2>
+            <button onClick={() => setSubView("mail")} className="text-xs text-indigo-600">
+              Back to Mail
+            </button>
+          </div>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const res = await fetch("/api/v1/mail/contacts", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(newContact),
+              });
+              if ((await res.json()).success) {
+                setNewContact({ name: "", email: "" });
+                const list = await fetch("/api/v1/mail/contacts").then((r) => r.json());
+                if (list.success) setContacts(list.data.contacts);
+              }
+            }}
+            className="flex gap-2"
+          >
+            <input
+              type="text"
+              required
+              value={newContact.name}
+              onChange={(e) => setNewContact({ ...newContact, name: e.target.value })}
+              placeholder="Name"
+              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+            />
+            <input
+              type="email"
+              required
+              value={newContact.email}
+              onChange={(e) => setNewContact({ ...newContact, email: e.target.value })}
+              placeholder="Email"
+              className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+            />
+            <button type="submit" className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs text-white">
+              Save
+            </button>
+          </form>
+          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+            {contacts.map((c) => (
+              <li key={c.id} className="flex items-center justify-between px-4 py-2.5 text-xs">
+                <span>
+                  <strong>{c.name}</strong> · {c.email}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </main>
+      )}
+
+      {subView === "settings" && (
+        <main className="mx-auto w-full max-w-2xl space-y-4 p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Webmail Preferences</h2>
+            <button onClick={() => setSubView("mail")} className="text-xs text-indigo-600">
+              Back to Mail
+            </button>
+          </div>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              await fetch("/api/v1/mail/settings", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ signature_html: signature }),
+              });
+              setStatusMsg("Preferences saved.");
+            }}
+            className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+          >
+            <label className="block text-xs font-medium">Email Signature</label>
+            <textarea
+              rows={4}
+              value={signature}
+              onChange={(e) => setSignature(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 p-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+            />
+            <button type="submit" className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs text-white">
+              Save Preferences
+            </button>
+          </form>
+        </main>
+      )}
+
+      {subView === "mail" && (
+        <div className="grid flex-1 grid-cols-1 md:grid-cols-[210px_320px_1fr]">
+          {/* Folder Sidebar */}
+          <aside className="border-r border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+            <button
+              onClick={() => {
+                setComposeOpen(true);
+                setDraftState(null);
+              }}
+              className="mb-4 flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-500"
+            >
+              <Plus className="h-4 w-4" /> Compose
+            </button>
+            <ul className="space-y-1">
+              {folders.map((f) => {
+                const Icon = folderIcon(f.name);
+                return (
+                  <li key={f.id}>
+                    <button
+                      onClick={() => {
+                        setSearchQuery("");
+                        setActiveFolderId(f.id);
+                        setSelectedMsg(null);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs ${
+                        activeFolderId === f.id
+                          ? "bg-indigo-50 font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
+                          : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <Icon className="h-3.5 w-3.5" />
+                        {f.name}
+                      </span>
+                      {f.unread_count > 0 && (
+                        <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] text-white">
+                          {f.unread_count}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </aside>
+
+          {/* Message List */}
+          <section className="border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+            <div className="border-b border-slate-200 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800">
+              {searchQuery ? "Search Results" : activeFolder?.name ?? "Messages"} ({messages.length})
+            </div>
+            {messages.length === 0 ? (
+              <p className="p-6 text-center text-xs text-slate-500">No messages.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                {messages.map((m) => (
+                  <li key={m.id}>
+                    <button
+                      onClick={async () => {
+                        setSelectedMsg(m);
+                        setAllowRemoteImages(false);
+                        const detail = await fetch(`/api/v1/mail/messages/${m.id}`).then((r) =>
+                          r.json()
+                        );
+                        if (detail.success) {
+                          setAttachments(detail.data.attachments ?? []);
+                        }
+                        if (!m.is_read) {
+                          await fetch(`/api/v1/mail/messages/${m.id}/read`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ is_read: true }),
+                          });
+                          await loadMessages();
+                        }
+                      }}
+                      className={`w-full px-4 py-3 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-900 ${
+                        selectedMsg?.id === m.id ? "bg-indigo-50/60 dark:bg-slate-900" : ""
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className={m.is_read ? "text-slate-600" : "font-semibold"}>
+                          {m.from_addr}
+                        </span>
+                        <Star
+                          className={`h-3.5 w-3.5 ${
+                            m.is_starred ? "fill-amber-400 text-amber-400" : "text-slate-300"
+                          }`}
+                        />
+                      </div>
+                      <div className="mt-1 truncate font-medium">{m.subject || "(No subject)"}</div>
+                      <div className="mt-0.5 truncate text-slate-500">{m.snippet}</div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* Reading Pane */}
+          <main className="bg-slate-50 p-6 dark:bg-slate-950">
+            {!selectedMsg ? (
+              <div className="flex h-full items-center justify-center text-xs text-slate-400">
+                Select a message to read
+              </div>
+            ) : (
+              <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+                  <div>
+                    <h2 className="text-base font-semibold">{selectedMsg.subject || "(No subject)"}</h2>
+                    <p className="mt-1 text-xs text-slate-500">From: {selectedMsg.from_addr}</p>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs">
+                    <button
+                      onClick={() => setAllowRemoteImages((v) => !v)}
+                      className="rounded border border-slate-200 px-2.5 py-1 dark:border-slate-700"
+                    >
+                      {allowRemoteImages ? "Hide Remote Images" : "Load Remote Images"}
+                    </button>
+                    {activeFolder?.name === "Trash" && (
+                      <button
+                        onClick={async () => {
+                          await fetch(`/api/v1/mail/messages/${selectedMsg.id}/move`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ restore: true }),
+                          });
+                          setSelectedMsg(null);
+                          await loadMessages();
+                        }}
+                        className="flex items-center gap-1 rounded border border-slate-200 px-2.5 py-1 dark:border-slate-700"
+                      >
+                        <RotateCcw className="h-3 w-3" /> Restore
+                      </button>
+                    )}
+                    <button
+                      onClick={async () => {
+                        await fetch(`/api/v1/mail/messages/${selectedMsg.id}`, {
+                          method: "DELETE",
+                        });
+                        setSelectedMsg(null);
+                        await loadMessages();
+                        await loadFolders();
+                      }}
+                      className="rounded border border-rose-200 px-2.5 py-1 text-rose-600 dark:border-rose-900"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+
+                {/* Sandboxed HTML preview */}
+                <iframe
+                  title="Email Content"
+                  sandbox=""
+                  srcDoc={sanitizeEmailHtml(`<p>${selectedMsg.snippet}</p>`, {
+                    allowRemoteImages,
+                  })}
+                  className="h-64 w-full rounded border border-slate-100 bg-white dark:border-slate-800"
+                />
+
+                {attachments.length > 0 && (
+                  <div className="space-y-1">
+                    <div className="text-xs font-semibold text-slate-500">Attachments</div>
+                    <div className="flex flex-wrap gap-2">
+                      {attachments.map((att) => (
+                        <a
+                          key={att.id}
+                          href={`/api/v1/mail/attachments/${att.id}`}
+                          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs hover:bg-slate-50 dark:border-slate-700"
+                        >
+                          {att.filename} ({att.size_bytes} B)
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </main>
+        </div>
+      )}
+
+      {/* Compose Modal */}
+      {composeOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <h2 className="text-sm font-semibold">Compose Message</h2>
+              <button onClick={() => setComposeOpen(false)}>
+                <X className="h-4 w-4 text-slate-400" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const res = await fetch("/api/v1/mail/send", {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    "Idempotency-Key": crypto.randomUUID(),
+                  },
+                  body: JSON.stringify({
+                    to: composeForm.to.split(",").map((s) => s.trim()).filter(Boolean),
+                    cc: composeForm.cc.split(",").map((s) => s.trim()).filter(Boolean),
+                    subject: composeForm.subject,
+                    text_body: composeForm.text_body,
+                  }),
+                });
+                const data = await res.json();
+                if (data.success) {
+                  setComposeOpen(false);
+                  setComposeForm({ to: "", cc: "", subject: "", text_body: "" });
+                  setStatusMsg(`Queued (trace ${data.data.trace_id})`);
+                  await loadFolders();
+                } else {
+                  setStatusMsg(data.error?.message ?? "Send failed.");
+                }
+              }}
+              className="mt-4 space-y-3 text-xs"
+            >
+              <input
+                type="text"
+                required
+                value={composeForm.to}
+                onChange={(e) => setComposeForm({ ...composeForm, to: e.target.value })}
+                placeholder="To (comma-separated)"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+              />
+              <input
+                type="text"
+                value={composeForm.cc}
+                onChange={(e) => setComposeForm({ ...composeForm, cc: e.target.value })}
+                placeholder="CC (optional)"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+              />
+              <input
+                type="text"
+                required
+                value={composeForm.subject}
+                onChange={(e) => setComposeForm({ ...composeForm, subject: e.target.value })}
+                placeholder="Subject"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+              />
+              <textarea
+                rows={6}
+                value={composeForm.text_body}
+                onChange={(e) => setComposeForm({ ...composeForm, text_body: e.target.value })}
+                placeholder="Write your message..."
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+              />
+              <div className="flex items-center justify-between pt-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!draftState) {
+                      const res = await fetch("/api/v1/mail/drafts", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          to_addrs: composeForm.to,
+                          cc_addrs: composeForm.cc,
+                          subject: composeForm.subject,
+                          text_body: composeForm.text_body,
+                        }),
+                      }).then((r) => r.json());
+                      if (res.success) {
+                        setDraftState(res.data.draft);
+                        setStatusMsg("Draft saved (v1).");
+                      }
+                    } else {
+                      const res = await fetch(`/api/v1/mail/drafts/${draftState.id}`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          expected_version: draftState.version,
+                          to_addrs: composeForm.to,
+                          cc_addrs: composeForm.cc,
+                          subject: composeForm.subject,
+                          text_body: composeForm.text_body,
+                        }),
+                      }).then((r) => r.json());
+                      if (res.success) {
+                        setDraftState({ id: draftState.id, version: res.data.version });
+                        setStatusMsg(`Draft saved (v${res.data.version}).`);
+                      } else {
+                        setStatusMsg(res.error?.message ?? "Draft conflict.");
+                      }
+                    }
+                  }}
+                  className="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700"
+                >
+                  Save Draft
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500"
+                >
+                  Send
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
