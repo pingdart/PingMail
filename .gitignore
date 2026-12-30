@@ -12,5 +12,6 @@ dist/
 
 # Local runtime data
 data/
+scripts/ph2/reports/
 *.log
 .DS_Store
