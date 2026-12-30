@@ -166,9 +166,24 @@ export async function GET(
     return false;
   });
 
+  const threadSlice = threadRows.slice(-50);
   const threadMessages = await Promise.all(
-    threadRows.slice(-50).map((row) => hydrateMessageContent(pool, row))
+    threadSlice.map((row) => hydrateMessageContent(pool, row))
   );
+
+  // Include attachments from any message in the thread if the selected message has none or to show all thread files
+  let allAttachments = attachments;
+  if (threadSlice.length > 1) {
+    const tIds = threadSlice.map((r) => String(r.id));
+    const placeholders = tIds.map(() => "?").join(", ");
+    const [tAtts] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT id, filename, content_type, size_bytes FROM message_attachments WHERE message_id IN (${placeholders}) AND mailbox_id = ?`,
+      [...tIds, auth.mailbox.id]
+    );
+    if (tAtts.length > 0) {
+      allAttachments = tAtts;
+    }
+  }
 
   return ok({
     message: {
@@ -178,7 +193,7 @@ export async function GET(
       to_addrs: hydrated.to_addrs,
       cc_addrs: hydrated.cc_addrs,
     },
-    attachments,
+    attachments: allAttachments,
     thread_messages: threadMessages,
   });
 }

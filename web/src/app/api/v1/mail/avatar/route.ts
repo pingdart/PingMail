@@ -37,7 +37,7 @@ function svgInitialsResponse(email: string): Response {
     status: 200,
     headers: {
       "Content-Type": "image/svg+xml; charset=utf-8",
-      "Cache-Control": "public, max-age=120",
+      "Cache-Control": "no-store, must-revalidate",
       "X-Content-Type-Options": "nosniff",
     },
   });

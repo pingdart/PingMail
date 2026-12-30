@@ -580,6 +580,28 @@ export function WebmailClient({
     setComposeOpen(true);
   }, []);
 
+  const downloadAttachment = useCallback(async (att: AttachmentItem) => {
+    try {
+      const res = await fetch(`/api/v1/mail/attachments/${att.id}`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        setStatusMsg(err?.error?.message ?? "Failed to download attachment.");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = att.filename || "attachment";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setStatusMsg("Failed to download attachment.");
+    }
+  }, []);
+
   const handleMailboxLogout = useCallback(async () => {
     await fetch("/api/v1/mail/auth/logout", { method: "POST" });
     setMailboxEmail(null);
@@ -946,6 +968,7 @@ export function WebmailClient({
               <button
                 type="button"
                 onClick={() => {
+                  setAvatarVersion((v) => v + 1);
                   loadFolders();
                   loadMessages();
                 }}
@@ -1898,14 +1921,15 @@ export function WebmailClient({
                                     : `${Math.max(1, Math.round(att.size_bytes / 1024))} KB`})
                                 </span>
                               </button>
-                              <a
-                                href={`/api/v1/mail/attachments/${att.id}`}
-                                download={att.filename}
+                              <button
+                                type="button"
+                                data-icon-btn="true"
+                                onClick={() => downloadAttachment(att)}
                                 title={`Download ${att.filename}`}
-                                className="inline-flex h-8 items-center border-l border-slate-200 px-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-700/60 dark:hover:text-white"
+                                className="!h-8 !w-8 !min-h-0 !rounded-none border-l border-slate-200 px-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-700/60 dark:hover:text-white"
                               >
                                 <Download className="h-3.5 w-3.5" />
-                              </a>
+                              </button>
                             </div>
                           ))}
                         </div>
@@ -1934,14 +1958,15 @@ export function WebmailClient({
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <a
-                      href={`/api/v1/mail/attachments/${previewAttachment.id}`}
-                      download={previewAttachment.filename}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-[5px] bg-[#06122E] px-3 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                    <button
+                      type="button"
+                      data-card-btn="true"
+                      onClick={() => downloadAttachment(previewAttachment)}
+                      className="inline-flex !h-8 !min-h-0 items-center gap-1.5 !rounded-[5px] bg-[#06122E] px-3 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
                     >
                       <Download className="h-3.5 w-3.5" />
                       Download
-                    </a>
+                    </button>
                     <button
                       type="button"
                       data-icon-btn="true"
@@ -1991,14 +2016,15 @@ export function WebmailClient({
                     <div className="flex flex-col items-center gap-3 py-12 text-center text-xs text-slate-500">
                       <Paperclip className="h-10 w-10 text-slate-400" />
                       <p>Preview is not available for {previewAttachment.content_type}.</p>
-                      <a
-                        href={`/api/v1/mail/attachments/${previewAttachment.id}`}
-                        download={previewAttachment.filename}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-[5px] bg-[#06122E] px-4 font-semibold text-[#67F5FF]"
+                      <button
+                        type="button"
+                        data-card-btn="true"
+                        onClick={() => downloadAttachment(previewAttachment)}
+                        className="inline-flex !h-9 !min-h-0 items-center gap-1.5 !rounded-[5px] bg-[#06122E] px-4 font-semibold text-[#67F5FF]"
                       >
                         <Download className="h-3.5 w-3.5" />
                         Download File
-                      </a>
+                      </button>
                     </div>
                   )}
                 </div>
