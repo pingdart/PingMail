@@ -722,7 +722,14 @@ export function WebmailClient({
                   <ul className="divide-y divide-slate-100 dark:divide-slate-800/80">
                     {messages.map((m) => {
                       const isSelected = selectedMsg?.id === m.id;
-                      const initial = (m.from_addr || "?").charAt(0).toUpperCase();
+                      const isOutgoing =
+                        activeFolder?.name === "Sent" ||
+                        (mailboxEmail &&
+                          m.from_addr.toLowerCase() === mailboxEmail.toLowerCase());
+                      const displayAddr = isOutgoing
+                        ? m.to_addrs || m.from_addr
+                        : m.from_addr;
+                      const initial = (displayAddr || "?").charAt(0).toUpperCase();
                       const formattedTime = m.received_at
                         ? new Date(m.received_at).toLocaleDateString(undefined, {
                             month: "short",
@@ -781,11 +788,7 @@ export function WebmailClient({
                                   {!m.is_read && (
                                     <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-cyan-500 align-middle" />
                                   )}
-                                  {activeFolder?.name === "Sent" ||
-                                  (mailboxEmail &&
-                                    m.from_addr.toLowerCase() === mailboxEmail.toLowerCase())
-                                    ? `To: ${m.to_addrs || "(unknown)"}`
-                                    : m.from_addr}
+                                  {displayAddr}
                                 </span>
                                 <div className="flex shrink-0 items-center gap-1.5">
                                   <span className="text-[11px] text-slate-400">{formattedTime}</span>
@@ -826,37 +829,12 @@ export function WebmailClient({
                   </div>
                 ) : (
                   <div className="space-y-4 rounded-[5px] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
-                      <div className="min-w-0 flex-1">
-                        <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                    <div className="space-y-2.5 border-b border-slate-100 pb-4 dark:border-slate-800">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h2 className="min-w-0 flex-1 text-base font-semibold text-slate-900 dark:text-white">
                           {selectedMsg.subject || "(No subject)"}
                         </h2>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-                          <span>
-                            From: <strong className="font-medium text-slate-700 dark:text-slate-300">{selectedMsg.from_addr}</strong>
-                          </span>
-                          {(selectedBody?.to_addrs || selectedMsg.to_addrs || mailboxEmail) && (
-                            <span>
-                              To:{" "}
-                              <strong className="font-medium text-slate-700 dark:text-slate-300">
-                                {selectedBody?.to_addrs || selectedMsg.to_addrs || mailboxEmail}
-                              </strong>
-                            </span>
-                          )}
-                          {(selectedBody?.cc_addrs || selectedMsg.cc_addrs) && (
-                            <span>
-                              Cc:{" "}
-                              <strong className="font-medium text-slate-700 dark:text-slate-300">
-                                {selectedBody?.cc_addrs || selectedMsg.cc_addrs}
-                              </strong>
-                            </span>
-                          )}
-                          {selectedMsg.received_at && (
-                            <span>· {new Date(selectedMsg.received_at).toLocaleString()}</span>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
                         <button
                           type="button"
                           data-card-btn="true"
@@ -962,6 +940,38 @@ export function WebmailClient({
                         >
                           Delete
                         </button>
+                      </div>
+                    </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                          <span>
+                            From:{" "}
+                            <strong className="font-medium text-slate-700 dark:text-slate-300">
+                              {selectedMsg.from_addr}
+                            </strong>
+                          </span>
+                          {(selectedBody?.to_addrs || selectedMsg.to_addrs || mailboxEmail) && (
+                            <span>
+                              To:{" "}
+                              <strong className="font-medium text-slate-700 dark:text-slate-300">
+                                {selectedBody?.to_addrs || selectedMsg.to_addrs || mailboxEmail}
+                              </strong>
+                            </span>
+                          )}
+                          {(selectedBody?.cc_addrs || selectedMsg.cc_addrs) && (
+                            <span>
+                              Cc:{" "}
+                              <strong className="font-medium text-slate-700 dark:text-slate-300">
+                                {selectedBody?.cc_addrs || selectedMsg.cc_addrs}
+                              </strong>
+                            </span>
+                          )}
+                        </div>
+                        {selectedMsg.received_at && (
+                          <span className="text-[11px] text-slate-400">
+                            {new Date(selectedMsg.received_at).toLocaleString()}
+                          </span>
+                        )}
                       </div>
                     </div>
 
