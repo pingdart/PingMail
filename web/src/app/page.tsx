@@ -256,70 +256,105 @@ export default function HomePage() {
     <div className="flex min-h-screen flex-col bg-[#f1f5f9] dark:bg-[#06131c]">
       {/* Top Bar (hidden on full-screen login) */}
       {!((mode === "admin" && !user) || (mode === "webmail" && !webmailAuthenticated)) && (
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-2xs dark:border-white/10 dark:bg-[#06131c]/95">
-        <div className="flex items-center gap-3">
-          <img
-            src="/icon.png"
-            alt="PingMail"
-            className="h-9 w-9 rounded-[8px] object-contain"
-          />
-          <span className="text-base font-bold tracking-tight text-[#06122E] dark:text-white">
-            PingMail
-          </span>
-          <span className="rounded-md bg-cyan-50 px-2 py-0.5 font-mono text-xs font-medium text-cyan-800 dark:bg-cyan-500/15 dark:text-[#67F5FF]">
-            v{health?.version ?? "0.1.0"}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <nav className="flex items-center gap-1.5">
-            {(
-              [
-                ["admin", "Admin", User],
-                ["webmail", "Webmail", Mail],
-                ["setup", "Setup", Settings],
-              ] as const
-            ).map(([key, label, Icon]) => (
-              <button
-                key={key}
-                onClick={() => setMode(key)}
-                className={`flex items-center gap-1.5 rounded-[5px] px-3.5 py-2 text-xs font-semibold transition ${mode === key
-                    ? "bg-[#06122E] text-[#67F5FF] shadow-sm dark:bg-[#67F5FF] dark:text-[#06122E]"
-                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-300"
-                  }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {label}
-              </button>
-            ))}
-          </nav>
-
-          <button
-            type="button"
-            data-icon-btn
-            onClick={toggleTheme}
-            title={darkMode ? "Switch to Light theme" : "Switch to Dark theme"}
-            className="flex h-[42px] w-[42px] items-center justify-center rounded-[50px] border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-300"
+        <header className="sticky top-0 z-30 flex h-16 items-stretch border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-white/10 dark:bg-[#06131c]/95">
+          {/* Brand Cap aligned with Sidebar */}
+          <div
+            className={`flex shrink-0 items-center justify-between gap-3 bg-[#06122E] px-5 text-white ${
+              mode === "setup" ? "md:w-72" : mode === "admin" ? "md:w-64" : ""
+            }`}
           >
-            {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/logo.png"
+                alt="PingMail"
+                className="h-8 w-8 object-contain"
+              />
+              <span className="text-base font-bold tracking-tight text-white">
+                PingMail
+              </span>
+            </div>
+            <span className="rounded-full border border-[#67F5FF]/40 bg-[#67F5FF]/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#67F5FF]">
+              v{health?.version ?? "0.1.0"}
+            </span>
+          </div>
 
-          {user && (
-            <button
-              onClick={async () => {
-                await fetch("/api/v1/auth/logout", { method: "POST" });
-                setUser(null);
-                setOverview(null);
-                setUpdates(null);
-              }}
-              className="flex items-center gap-1.5 rounded-[5px] border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Logout
-            </button>
-          )}
-        </div>
-      </header>
+          {/* Right Header Workspace Bar */}
+          <div className="flex flex-1 items-center justify-between gap-4 px-5 md:px-8">
+            <div className="hidden items-center gap-2.5 sm:flex">
+              <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    health?.database === "healthy" || health?.mysql === "healthy" || health?.sqlite === "healthy"
+                      ? "bg-emerald-500"
+                      : "bg-amber-500"
+                  }`}
+                />
+                <span>
+                  {mode === "admin"
+                    ? "Control Plane"
+                    : mode === "webmail"
+                    ? "Webmail Portal"
+                    : "Setup Wizard"}
+                </span>
+                <span className="text-slate-300 dark:text-white/20">·</span>
+                <span className="font-mono text-[11px] text-slate-500 dark:text-cyan-200/80">
+                  {health?.database_engine === "sqlite" ? "SQLite" : "MySQL 8"}
+                </span>
+              </span>
+            </div>
+
+            <div className="ml-auto flex items-center gap-2.5">
+              {/* Segmented Workspace Switcher */}
+              <nav className="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-[#0b1d29]">
+                {(
+                  [
+                    ["admin", "Admin", User],
+                    ["webmail", "Webmail", Mail],
+                    ["setup", "Setup", Settings],
+                  ] as const
+                ).map(([key, label, Icon]) => (
+                  <button
+                    key={key}
+                    onClick={() => setMode(key)}
+                    className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold transition ${
+                      mode === key
+                        ? "bg-[#06122E] text-[#67F5FF] shadow-xs dark:bg-[#67F5FF] dark:text-[#06122E]"
+                        : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {label}
+                  </button>
+                ))}
+              </nav>
+
+              <button
+                type="button"
+                data-icon-btn
+                onClick={toggleTheme}
+                title={darkMode ? "Switch to Light theme" : "Switch to Dark theme"}
+                className="flex h-[42px] w-[42px] items-center justify-center border border-slate-200 bg-white text-slate-600 shadow-2xs transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-300 dark:hover:bg-white/5"
+              >
+                {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+
+              {user && (
+                <button
+                  onClick={async () => {
+                    await fetch("/api/v1/auth/logout", { method: "POST" });
+                    setUser(null);
+                    setOverview(null);
+                    setUpdates(null);
+                  }}
+                  className="flex items-center gap-1.5 border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Logout
+                </button>
+              )}
+            </div>
+          </div>
+        </header>
       )}
 
       {/* Admin Login (Full Screen Split) */}
