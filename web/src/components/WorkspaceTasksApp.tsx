@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckSquare, Kanban, List, Plus, Trash2 } from "lucide-react";
+import { Calendar, CheckSquare, Kanban, List, Mail, Plus, Search, Trash2 } from "lucide-react";
 
 interface TaskList {
   id: string;
@@ -43,6 +43,11 @@ export function WorkspaceTasksApp() {
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<"kanban" | "list">("kanban");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [filterList, setFilterList] = useState<string>("all");
+  const [query, setQuery] = useState("");
+  const [newListName, setNewListName] = useState("");
+  const [subtaskDraft, setSubtaskDraft] = useState<Record<string, string>>({});
+  const [dragTaskId, setDragTaskId] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     list_id: "",
@@ -130,6 +135,27 @@ export function WorkspaceTasksApp() {
     { key: "completed", label: "Completed" },
   ];
 
+  const visibleTasks = tasks.filter((t) => {
+    if (filterList !== "all" && t.list_id !== filterList) return false;
+    if (query.trim() && !t.title.toLowerCase().includes(query.trim().toLowerCase())) {
+      return false;
+    }
+    return true;
+  });
+
+  const priorityClass = (p: TaskItem["priority"]) => {
+    switch (p) {
+      case "urgent":
+        return "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300";
+      case "high":
+        return "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300";
+      case "low":
+        return "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300";
+      default:
+        return "bg-cyan-50 text-[#0891b2] dark:bg-cyan-500/15 dark:text-[#67F5FF]";
+    }
+  };
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -169,6 +195,60 @@ export function WorkspaceTasksApp() {
         </div>
       )}
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={filterList}
+            onChange={(e) => setFilterList(e.target.value)}
+            className="border border-slate-200 bg-white px-3 text-xs font-semibold dark:border-white/10 dark:bg-[#0b1d29] dark:text-white"
+          >
+            <option value="all">All Lists ({tasks.length})</option>
+            {lists.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+          <div className="flex gap-1.5">
+            <input
+              placeholder="New task list..."
+              value={newListName}
+              onChange={(e) => setNewListName(e.target.value)}
+              className="w-40 border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#0b1d29] dark:text-white"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                if (!newListName.trim()) return;
+                const res = await fetch("/api/v1/workspace/tasks", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "create_list", name: newListName, is_shared: true }),
+                }).then((r) => r.json());
+                if (res?.success) {
+                  setNewListName("");
+                  setStatusMsg("Task list created.");
+                  await load();
+                }
+              }}
+              className="bg-[#0891b2] px-3 text-xs font-semibold text-white"
+            >
+              + List
+            </button>
+          </div>
+        </div>
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter tasks..."
+            className="w-full border border-slate-200 bg-white pl-9 pr-3 text-xs dark:border-white/10 dark:bg-[#0b1d29] dark:text-white"
+          />
+        </div>
+      </div>
+
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -186,7 +266,7 @@ export function WorkspaceTasksApp() {
             setStatusMsg(res?.error?.message ?? "Failed to create task.");
           }
         }}
-        className="grid gap-3 rounded-[10px] border border-slate-200 bg-white p-4 shadow-2xs sm:grid-cols-6 dark:border-white/10 dark:bg-[#0b1d29]"
+        className="grid gap-3 rounded-[10px] border border-slate-200 bg-white p-4 shadow-2xs sm:grid-cols-7 dark:border-white/10 dark:bg-[#0b1d29]"
       >
         <input
           required
@@ -216,6 +296,12 @@ export function WorkspaceTasksApp() {
           <option value="high">High</option>
           <option value="urgent">Urgent</option>
         </select>
+        <input
+          type="date"
+          value={form.due_date}
+          onChange={(e) => setForm({ ...form, due_date: e.target.value })}
+          className="border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+        />
         <select
           value={form.assignee_mailbox_id}
           onChange={(e) => setForm({ ...form, assignee_mailbox_id: e.target.value })}
@@ -239,10 +325,19 @@ export function WorkspaceTasksApp() {
       {view === "kanban" ? (
         <div className="grid gap-4 md:grid-cols-3">
           {columns.map((col) => {
-            const colTasks = tasks.filter((t) => t.status === col.key);
+            const colTasks = visibleTasks.filter((t) => t.status === col.key);
             return (
               <div
                 key={col.key}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={async () => {
+                  if (!dragTaskId) return;
+                  const t = tasks.find((item) => item.id === dragTaskId);
+                  setDragTaskId(null);
+                  if (t && t.status !== col.key) {
+                    await updateTaskStatus(t, col.key);
+                  }
+                }}
                 className="rounded-[10px] border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0b1d29]"
               >
                 <div className="mb-3 flex items-center justify-between">
@@ -254,10 +349,14 @@ export function WorkspaceTasksApp() {
                   </span>
                 </div>
                 <div className="space-y-3">
-                  {colTasks.map((t) => (
+                  {colTasks.map((t) => {
+                    const doneSubs = t.subtasks.filter((s) => s.is_done).length;
+                    return (
                     <div
                       key={t.id}
-                      className="rounded-[8px] border border-slate-200 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-[#06131c]"
+                      draggable
+                      onDragStart={() => setDragTaskId(t.id)}
+                      className="cursor-grab rounded-[8px] border border-slate-200 bg-slate-50/70 p-3.5 transition hover:border-[#0891b2]/50 dark:border-white/10 dark:bg-[#06131c]"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <span className="text-xs font-bold text-slate-900 dark:text-white">
@@ -277,16 +376,84 @@ export function WorkspaceTasksApp() {
                         </button>
                       </div>
                       <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
-                        <span className="rounded-full bg-cyan-50 px-2 py-0.5 font-semibold uppercase text-[#0891b2] dark:bg-cyan-500/15 dark:text-[#67F5FF]">
+                        <span className={`rounded-full px-2 py-0.5 font-bold uppercase ${priorityClass(t.priority)}`}>
                           {t.priority}
                         </span>
+                        {t.due_date && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-200/70 px-2 py-0.5 font-medium text-slate-700 dark:bg-white/10 dark:text-slate-200">
+                            <Calendar className="h-2.5 w-2.5" /> {t.due_date}
+                          </span>
+                        )}
                         {t.assignee_email && (
                           <span className="rounded-full bg-slate-200 px-2 py-0.5 font-medium text-slate-700 dark:bg-white/10 dark:text-slate-200">
                             {t.assignee_email}
                           </span>
                         )}
                       </div>
-                      <div className="mt-3 flex flex-wrap gap-1.5">
+
+                      {/* Subtasks */}
+                      <div className="mt-2.5 space-y-1 border-t border-slate-200/70 pt-2 dark:border-white/10">
+                        {t.subtasks.length > 0 && (
+                          <div className="text-[10px] font-semibold text-slate-500">
+                            Subtasks ({doneSubs}/{t.subtasks.length})
+                          </div>
+                        )}
+                        {t.subtasks.map((s) => (
+                          <label key={s.id} className="flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-700 dark:text-slate-300">
+                            <input
+                              type="checkbox"
+                              checked={s.is_done}
+                              onChange={async (e) => {
+                                await fetch("/api/v1/workspace/tasks", {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({
+                                    action: "toggle_subtask",
+                                    subtask_id: s.id,
+                                    is_done: e.target.checked,
+                                  }),
+                                });
+                                await load();
+                              }}
+                              className="h-3.5 w-3.5 accent-[#0891b2]"
+                            />
+                            <span className={s.is_done ? "line-through opacity-60" : ""}>{s.title}</span>
+                          </label>
+                        ))}
+                        <div className="flex gap-1 pt-1">
+                          <input
+                            placeholder="Add subtask..."
+                            value={subtaskDraft[t.id] ?? ""}
+                            onChange={(e) =>
+                              setSubtaskDraft({ ...subtaskDraft, [t.id]: e.target.value })
+                            }
+                            className="!h-7 flex-1 rounded border border-slate-200 bg-white px-2 text-[11px] dark:border-white/10 dark:bg-[#0b1d29] dark:text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const title = (subtaskDraft[t.id] ?? "").trim();
+                              if (!title) return;
+                              await fetch("/api/v1/workspace/tasks", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  action: "add_subtask",
+                                  task_id: t.id,
+                                  title,
+                                }),
+                              });
+                              setSubtaskDraft({ ...subtaskDraft, [t.id]: "" });
+                              await load();
+                            }}
+                            className="!h-7 bg-[#06122E] px-2 text-[10px] font-semibold text-[#67F5FF]"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
                         {columns
                           .filter((c) => c.key !== t.status)
                           .map((next) => (
@@ -301,7 +468,8 @@ export function WorkspaceTasksApp() {
                           ))}
                       </div>
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
               </div>
             );
@@ -310,7 +478,7 @@ export function WorkspaceTasksApp() {
       ) : (
         <div className="rounded-[10px] border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#0b1d29]">
           <div className="divide-y divide-slate-100 dark:divide-white/10">
-            {tasks.map((t) => (
+            {visibleTasks.map((t) => (
               <div key={t.id} className="flex items-center justify-between gap-3 py-3">
                 <div>
                   <span className="text-xs font-bold text-slate-900 dark:text-white">
