@@ -168,6 +168,29 @@ let cachedOverview: OverviewData | null = null;
 let cachedUpdates: UpdateData | null = null;
 let cachedSetupCompleted: boolean | null = null;
 
+function readSessionCache<T>(key: string): T | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionCache(key: string, value: unknown): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (value === null) {
+      window.sessionStorage.removeItem(key);
+    } else {
+      window.sessionStorage.setItem(key, JSON.stringify(value));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export function AppWorkspace({
   initialMode = "admin",
   initialAdminSection = "overview",
@@ -278,6 +301,7 @@ export function AppWorkspace({
       const meRes = await fetch("/api/v1/auth/me").then((r) => r.json()).catch(() => null);
       if (meRes?.success) {
         cachedUser = meRes.data.user;
+        writeSessionCache("pingdart_auth_user", meRes.data.user);
         setUser(meRes.data.user);
         setAuthChecked(true);
         const [ovRes, upRes] = await Promise.all([
@@ -286,6 +310,7 @@ export function AppWorkspace({
         ]);
         if (ovRes?.success) {
           cachedOverview = ovRes.data;
+          writeSessionCache("pingdart_overview", ovRes.data);
           setOverview(ovRes.data);
         }
         if (upRes?.success) {
@@ -296,6 +321,8 @@ export function AppWorkspace({
         cachedUser = null;
         cachedOverview = null;
         cachedUpdates = null;
+        writeSessionCache("pingdart_auth_user", null);
+        writeSessionCache("pingdart_overview", null);
         setUser(null);
         setOverview(null);
         setUpdates(null);
@@ -307,11 +334,36 @@ export function AppWorkspace({
   }, []);
 
   useEffect(() => {
+    // Hydrate from sessionStorage immediately on hard refresh to avoid blank spinner
+    if (!cachedUser) {
+      const storedUser = readSessionCache<AuthUser>("pingdart_auth_user");
+      if (storedUser) {
+        cachedUser = storedUser;
+        setUser(storedUser);
+        setAuthChecked(true);
+      }
+    }
+    if (!cachedHealth) {
+      const storedHealth = readSessionCache<HealthData>("pingdart_health");
+      if (storedHealth) {
+        cachedHealth = storedHealth;
+        setHealth(storedHealth);
+      }
+    }
+    if (!cachedOverview) {
+      const storedOverview = readSessionCache<OverviewData>("pingdart_overview");
+      if (storedOverview) {
+        cachedOverview = storedOverview;
+        setOverview(storedOverview);
+      }
+    }
+
     fetch("/api/v1/server/health")
       .then((r) => r.json())
       .then((res) => {
         if (res?.success) {
           cachedHealth = res.data;
+          writeSessionCache("pingdart_health", res.data);
           setHealth(res.data);
         }
       })
@@ -449,6 +501,8 @@ export function AppWorkspace({
                     cachedUser = null;
                     cachedOverview = null;
                     cachedUpdates = null;
+                    writeSessionCache("pingdart_auth_user", null);
+                    writeSessionCache("pingdart_overview", null);
                     setUser(null);
                     setOverview(null);
                     setUpdates(null);
