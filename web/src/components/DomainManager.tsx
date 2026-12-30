@@ -8,6 +8,7 @@ import {
   Copy,
   Globe,
   KeyRound,
+  Pencil,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -86,6 +87,11 @@ export function DomainManager() {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [editingDomain, setEditingDomain] = useState<{
+    id: string;
+    domain: string;
+    daily_send_limit: number;
+  } | null>(null);
 
   const [records, setRecords] = useState<DnsRecordItem[]>([]);
   const [dkimKeys, setDkimKeys] = useState<DkimKeyItem[]>([]);
@@ -259,10 +265,232 @@ export function DomainManager() {
                           <Star className="h-3 w-3 shrink-0 fill-amber-400 text-amber-400" />
                         )}
                       </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                       <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                         {d.daily_send_limit.toLocaleString()} emails/day
                       </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                     </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                     <StatusPill status={d.status} />
                   </button>
                 </li>
@@ -299,6 +527,80 @@ export function DomainManager() {
                       </span>
                     )}
                   </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                     DNS Verification:{" "}
                     <strong className="capitalize text-slate-700 dark:text-slate-200">
@@ -311,7 +613,94 @@ export function DomainManager() {
                   </p>
                 </div>
 
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditingDomain({
+                        id: selectedDomain.id,
+                        domain: selectedDomain.domain,
+                        daily_send_limit: selectedDomain.daily_send_limit,
+                      })
+                    }
+                    className="flex items-center gap-1.5 border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-200"
+                  >
+                    <Pencil className="h-3.5 w-3.5" /> Edit Domain
+                  </button>
                   {!selectedDomain.is_default && (
                     <button
                       type="button"
@@ -369,7 +758,155 @@ export function DomainManager() {
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
               </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
 
               {/* 3-Step Guided Setup Strip */}
               <div className="grid gap-2.5 sm:grid-cols-3">
@@ -408,13 +945,309 @@ export function DomainManager() {
                       <div className="text-xs font-semibold text-slate-800 dark:text-white">
                         {item.step}
                       </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                       <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
                         {item.hint}
                       </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                     </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                   </button>
                 ))}
               </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
 
               {/* Segmented Sub-tabs */}
               <div className="inline-flex flex-wrap gap-1 rounded-full border border-slate-200 bg-slate-100 p-1 dark:border-white/10 dark:bg-[#06131c]">
@@ -439,6 +1272,80 @@ export function DomainManager() {
                   </button>
                 ))}
               </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
 
               {/* Tab 1: DNS Records */}
               {activeTab === "dns" && (
@@ -476,6 +1383,80 @@ export function DomainManager() {
                     </button>
                   </div>
 
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+
                   <div className="overflow-x-auto rounded-[8px] border border-slate-200 dark:border-white/10">
                     <table className="w-full text-left text-xs">
                       <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
@@ -499,6 +1480,80 @@ export function DomainManager() {
                                   <div className="mt-1 text-[10px] text-slate-400">
                                     Priority {r.priority}
                                   </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                                 )}
                               </td>
                               <td className="px-3.5 py-3 align-top font-mono text-[11px] text-slate-800 dark:text-slate-200">
@@ -508,6 +1563,80 @@ export function DomainManager() {
                                 <div className="break-all font-mono text-[11px] text-slate-800 dark:text-slate-200">
                                   {r.expected_value}
                                 </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                                 {r.note && (
                                   <div className="mt-1 text-[11px] text-slate-400">{r.note}</div>
                                 )}
@@ -538,7 +1667,155 @@ export function DomainManager() {
                       </tbody>
                     </table>
                   </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                 </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
               )}
 
               {/* Tab 2: DKIM Keys */}
@@ -549,6 +1826,80 @@ export function DomainManager() {
                       <strong className="text-slate-800 dark:text-white">DKIM Email Signing:</strong>{" "}
                       RSA-2048 offers universal compatibility; Ed25519 is compact and modern. Private keys are AES-256-GCM encrypted at rest.
                     </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                     <div className="flex flex-wrap items-center gap-2">
                       <select
                         value={algorithm}
@@ -603,12 +1954,234 @@ export function DomainManager() {
                         Rotate Selector
                       </button>
                     </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
                   </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+                  </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
 
                   {dkimKeys.length === 0 ? (
                     <div className="rounded-[8px] border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500 dark:border-white/10">
                       No DKIM keys generated yet. Click <strong>Generate Key</strong> above.
                     </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                   ) : (
                     <ul className="space-y-2.5">
                       {dkimKeys.map((k) => (
@@ -628,6 +2201,80 @@ export function DomainManager() {
                                 {k.algorithm}
                               </span>
                             </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                             <div className="flex items-center gap-2">
                               <span
                                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${k.is_active
@@ -656,7 +2303,155 @@ export function DomainManager() {
                                 )}
                               </button>
                             </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                           </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                           <p className="mt-2 break-all rounded-[6px] bg-slate-50 p-2.5 font-mono text-[11px] text-slate-600 dark:bg-[#06131c] dark:text-slate-300">
                             {k.dns_txt_value}
                           </p>
@@ -665,6 +2460,80 @@ export function DomainManager() {
                     </ul>
                   )}
                 </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
               )}
 
               {/* Tab 3: Live Diagnostics */}
@@ -674,6 +2543,80 @@ export function DomainManager() {
                     <div className="text-xs text-slate-600 dark:text-slate-300">
                       Run a live DNS lookup for MX, SPF, DKIM, DMARC, A/AAAA, and PTR records.
                     </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                     <button
                       type="button"
                       disabled={checkingDns}
@@ -702,6 +2645,80 @@ export function DomainManager() {
                       {checkingDns ? "Checking DNS..." : "Run Live DNS Check"}
                     </button>
                   </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
 
                   {checks && (
                     <ul className="space-y-2">
@@ -733,7 +2750,155 @@ export function DomainManager() {
                                   {c.message}
                                 </p>
                               </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                             </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
                             <span
                               className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${c.status === "passed"
                                   ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
@@ -750,6 +2915,80 @@ export function DomainManager() {
                     </ul>
                   )}
                 </div>
+
+              {editingDomain && editingDomain.id === selectedDomain.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        domain: editingDomain.domain,
+                        daily_send_limit: Number(editingDomain.daily_send_limit),
+                      }),
+                    }).then((r) => r.json());
+                    if (res?.success) {
+                      setNotice(`Updated domain to ${res.data.domain.domain}.`);
+                      setEditingDomain(null);
+                      await loadDomains();
+                      await loadDomainDetails(selectedDomain.id);
+                    } else {
+                      setError(res?.error?.message ?? "Failed to update domain.");
+                    }
+                  }}
+                  className="grid gap-3 rounded-[8px] border border-[#0891b2]/40 bg-cyan-50/40 p-4 sm:grid-cols-4 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Domain Name
+                    </label>
+                    <input
+                      required
+                      value={editingDomain.domain}
+                      onChange={(e) =>
+                        setEditingDomain({ ...editingDomain, domain: e.target.value })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Daily Send Limit
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={editingDomain.daily_send_limit}
+                      onChange={(e) =>
+                        setEditingDomain({
+                          ...editingDomain,
+                          daily_send_limit: Number(e.target.value),
+                        })
+                      }
+                      className="w-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <button
+                      type="submit"
+                      className="flex-1 bg-[#06122E] px-3 py-2 text-xs font-semibold text-[#67F5FF]"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomain(null)}
+                      className="border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
               )}
             </div>
           )}

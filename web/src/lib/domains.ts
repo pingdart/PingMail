@@ -146,6 +146,7 @@ export async function updateDomain(
   id: string,
   actorId: string,
   patch: {
+    domain?: string;
     status?: "pending_dns" | "ready" | "suspended";
     is_default?: boolean;
     receiving_enabled?: boolean;
@@ -173,6 +174,20 @@ export async function updateDomain(
 
     const sets: string[] = [];
     const values: unknown[] = [];
+
+    if (patch.domain !== undefined) {
+      const normalized = normalizeDomain(patch.domain);
+      const [dup] = await conn.query<mysql.RowDataPacket[]>(
+        "SELECT id FROM domains WHERE domain = ? AND id != ? LIMIT 1",
+        [normalized, id]
+      );
+      if (dup.length > 0) {
+        await conn.rollback();
+        throw new Error(`Domain ${normalized} already exists.`);
+      }
+      sets.push("domain = ?", "dns_status = 'not_verified'", "status = 'pending_dns'");
+      values.push(normalized);
+    }
 
     if (patch.status !== undefined) {
       sets.push("status = ?");

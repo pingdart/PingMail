@@ -39,6 +39,9 @@ export async function PATCH(
   const { id } = await context.params;
   const patch: Parameters<typeof updateDomain>[2] = {};
 
+  if (typeof body.domain === "string" && body.domain.trim()) {
+    patch.domain = body.domain.trim();
+  }
   if (body.status === "pending_dns" || body.status === "ready" || body.status === "suspended") {
     patch.status = body.status;
   }
@@ -51,11 +54,19 @@ export async function PATCH(
     patch.daily_send_limit = body.daily_send_limit;
   }
 
-  const updated = await updateDomain(id, auth.user.id, patch);
-  if (!updated) {
-    return fail("NOT_FOUND", "Domain not found.", 404);
+  try {
+    const updated = await updateDomain(id, auth.user.id, patch);
+    if (!updated) {
+      return fail("NOT_FOUND", "Domain not found.", 404);
+    }
+    return ok({ domain: updated });
+  } catch (err) {
+    return fail(
+      "DOMAIN_UPDATE_ERROR",
+      err instanceof Error ? err.message : "Failed to update domain.",
+      400
+    );
   }
-  return ok({ domain: updated });
 }
 
 export async function DELETE(
