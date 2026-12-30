@@ -149,7 +149,7 @@ function playMailChime() {
       osc.stop(now + idx * 0.11 + 0.25);
     });
     setTimeout(() => {
-      ctx.close().catch(() => {});
+      ctx.close().catch(() => { });
     }, 600);
   } catch {
     // Ignore autoplay restrictions before user gesture
@@ -337,11 +337,10 @@ function EmailTagInput({
                   commitEmails(s.email);
                   setOpen(true);
                 }}
-                className={`flex w-full items-center justify-between gap-2 !rounded-none px-3 py-1.5 text-left text-xs transition ${
-                  idx === activeIndex
-                    ? "bg-cyan-50 text-slate-900 dark:bg-cyan-500/15 dark:text-white"
-                    : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
-                }`}
+                className={`flex w-full items-center justify-between gap-2 !rounded-none px-3 py-1.5 text-left text-xs transition ${idx === activeIndex
+                  ? "bg-cyan-50 text-slate-900 dark:bg-cyan-500/15 dark:text-white"
+                  : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                  }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
                   <SenderAvatar email={s.email} version={avatarVersion} size="sm" />
@@ -383,9 +382,8 @@ function SenderAvatar({
   const cleanEmail = (email || "?").trim();
   const initial = cleanEmail.charAt(0).toUpperCase();
   const dim = size === "md" ? "h-9 w-9 text-xs" : "h-8 w-8 text-[11px]";
-  const src = `/api/v1/mail/avatar?email=${encodeURIComponent(cleanEmail)}${
-    messageId ? `&message_id=${encodeURIComponent(messageId)}` : ""
-  }&v=${version}`;
+  const src = `/api/v1/mail/avatar?email=${encodeURIComponent(cleanEmail)}${messageId ? `&message_id=${encodeURIComponent(messageId)}` : ""
+    }&v=${version}`;
 
   useEffect(() => {
     setFailed(false);
@@ -577,63 +575,66 @@ export function WebmailClient({
 
   const loadFolders = useCallback(async (): Promise<boolean> => {
     let inboxChanged = false;
-    try {
-      const res = await fetch("/api/v1/mail/folders").then((r) => r.json()).catch(() => null);
-      if (res?.success) {
-        const email = String(res.data.mailbox.email);
-        setMailboxEmail(email);
-        try {
-          window.sessionStorage.setItem("pingdart_webmail_email", email);
-        } catch {
-          // ignore storage errors
-        }
-        onAuthChange?.(true);
-        const nextFolders: FolderItem[] = res.data.folders;
-        setFolders(nextFolders);
-        if (nextFolders.length > 0) {
-          setActiveFolderId((prev) => prev ?? nextFolders[0].id);
-        }
-        const inbox = nextFolders.find((f) => f.name === "INBOX");
-        if (inbox) {
-          const nextUnread = Number(inbox.unread_count ?? 0);
-          const nextTotal = Number(inbox.total_count ?? 0);
-          if (
-            (prevInboxUnreadRef.current !== null && nextUnread !== prevInboxUnreadRef.current) ||
-            (prevInboxTotalRef.current !== null && nextTotal !== prevInboxTotalRef.current)
-          ) {
-            inboxChanged = true;
+      try {
+        const res = await fetch("/api/v1/mail/folders").then((r) => r.json()).catch(() => null);
+        if (res?.success) {
+          const email = String(res.data.mailbox.email);
+          setMailboxEmail(email);
+          try {
+            window.sessionStorage.setItem("pingdart_webmail_email", email);
+          } catch {
+            // ignore storage errors
           }
-          if (prevInboxUnreadRef.current !== null && nextUnread > prevInboxUnreadRef.current) {
-            if (soundEnabledRef.current) {
-              playMailChime();
+          onAuthChange?.(true);
+          const nextFolders: FolderItem[] = res.data.folders;
+          setFolders(nextFolders);
+          if (nextFolders.length > 0) {
+            setActiveFolderId((prev) => prev ?? nextFolders[0].id);
+          }
+          const inbox = nextFolders.find((f) => f.name === "INBOX");
+          if (inbox) {
+            const nextUnread = Number(inbox.unread_count ?? 0);
+            const nextTotal = Number(inbox.total_count ?? 0);
+            if (
+              (prevInboxUnreadRef.current !== null && nextUnread !== prevInboxUnreadRef.current) ||
+              (prevInboxTotalRef.current !== null && nextTotal !== prevInboxTotalRef.current)
+            ) {
+              inboxChanged = true;
             }
-            if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-              try {
-                new Notification("New Email — PingMail", {
-                  body: `You have ${nextUnread} unread message(s) in INBOX.`,
-                });
-              } catch {
-                // ignore notification errors
+            if (prevInboxUnreadRef.current !== null && nextUnread > prevInboxUnreadRef.current) {
+              if (soundEnabledRef.current) {
+                playMailChime();
+              }
+              if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+                try {
+                  new Notification("New Email — PingMail", {
+                    body: `You have ${nextUnread} unread message(s) in INBOX.`,
+                  });
+                } catch {
+                  // ignore notification errors
+                }
               }
             }
+            prevInboxUnreadRef.current = nextUnread;
+            prevInboxTotalRef.current = nextTotal;
           }
-          prevInboxUnreadRef.current = nextUnread;
-          prevInboxTotalRef.current = nextTotal;
+          loadProfile();
+          loadDrafts();
+          loadRecipientSuggestions();
+        } else {
+          setMailboxEmail(null);
+          try {
+            window.sessionStorage.removeItem("pingdart_webmail_email");
+          } catch {
+            // ignore storage errors
+          }
+          onAuthChange?.(false);
         }
-      } else {
-        setMailboxEmail(null);
-        try {
-          window.sessionStorage.removeItem("pingdart_webmail_email");
-        } catch {
-          // ignore storage errors
-        }
-        onAuthChange?.(false);
+      } finally {
+        setAuthChecked(true);
       }
-    } finally {
-      setAuthChecked(true);
-    }
-    return inboxChanged;
-  }, [onAuthChange]);
+      return inboxChanged;
+    }, [onAuthChange]);
 
   const loadMessages = useCallback(async () => {
     if (!mailboxEmail) return;
@@ -667,10 +668,10 @@ export function WebmailClient({
     async (silent = false) => {
       const hasContent = Boolean(
         composeForm.to.trim() ||
-          composeForm.cc.trim() ||
-          composeForm.bcc.trim() ||
-          composeForm.subject.trim() ||
-          composeForm.text_body.trim()
+        composeForm.cc.trim() ||
+        composeForm.bcc.trim() ||
+        composeForm.subject.trim() ||
+        composeForm.text_body.trim()
       );
       if (!hasContent) return;
 
@@ -770,22 +771,22 @@ export function WebmailClient({
     onAuthChange?.(false);
   }, [onAuthChange]);
 
-  // Load profile, drafts, and recipient suggestions once per authenticated session
-  useEffect(() => {
-    if (!mailboxEmail) return;
-    loadProfile();
-    loadDrafts();
-    loadRecipientSuggestions();
-  }, [mailboxEmail, loadProfile, loadDrafts, loadRecipientSuggestions]);
+// Load profile, drafts, and recipient suggestions once per authenticated session
+useEffect(() => {
+  if (!mailboxEmail) return;
+  loadProfile();
+  loadDrafts();
+  loadRecipientSuggestions();
+}, [mailboxEmail, loadProfile, loadDrafts, loadRecipientSuggestions]);
 
-  useEffect(() => {
-    window.addEventListener("pingdart-webmail-logout", handleMailboxLogout);
-    return () => window.removeEventListener("pingdart-webmail-logout", handleMailboxLogout);
-  }, [handleMailboxLogout]);
+useEffect(() => {
+  window.addEventListener("pingdart-webmail-logout", handleMailboxLogout);
+  return () => window.removeEventListener("pingdart-webmail-logout", handleMailboxLogout);
+}, [handleMailboxLogout]);
 
-  useEffect(() => {
-    loadMessages();
-  }, [loadMessages]);
+useEffect(() => {
+  loadMessages();
+}, [loadMessages]);
 
   // Real-time incoming mail sync via SSE + lightweight 30s fallback folder check
   useEffect(() => {
@@ -823,876 +824,870 @@ export function WebmailClient({
     };
   }, [mailboxEmail, subView, loadFolders, loadMessages]);
 
-  if (!authChecked && !mailboxEmail) {
-    return (
-      <div className="flex min-h-screen flex-1 flex-col items-center justify-center bg-gradient-to-br from-[#030b1c] via-[#06122E] to-[#0a2352] text-white">
-        <div className="flex flex-col items-center gap-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-[10px] border border-white/15 bg-white/10 shadow-lg backdrop-blur-md">
-            <img src="/logo.png" alt="PingMail" className="h-9 w-9 object-contain" />
-          </div>
-          <div className="flex items-center gap-2.5 text-sm font-semibold text-cyan-200">
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-cyan-300 border-t-transparent" />
-            Loading Webmail...
-          </div>
+if (!authChecked && !mailboxEmail) {
+  return (
+    <div className="flex min-h-screen flex-1 flex-col items-center justify-center bg-gradient-to-br from-[#030b1c] via-[#06122E] to-[#0a2352] text-white">
+      <div className="flex flex-col items-center gap-4">
+        <div className="flex h-14 w-14 items-center justify-center rounded-[10px] border border-white/15 bg-white/10 shadow-lg backdrop-blur-md">
+          <img src="/logo.png" alt="PingMail" className="h-9 w-9 object-contain" />
+        </div>
+        <div className="flex items-center gap-2.5 text-sm font-semibold text-cyan-200">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-cyan-300 border-t-transparent" />
+          Loading Webmail...
         </div>
       </div>
-    );
-  }
+    </div>
+  );
+}
 
-  if (!mailboxEmail) {
-    return (
-      <div className="relative flex min-h-screen flex-1 items-center justify-center overflow-hidden bg-gradient-to-br from-[#030b1c] via-[#06122E] to-[#0a2352] px-6 py-10 text-white">
-        {/* Subtle Ambient Cyan Glows */}
-        <div className="pointer-events-none absolute -bottom-32 -left-24 h-96 w-96 rounded-full bg-[#67F5FF]/10 blur-3xl" />
-        <div className="pointer-events-none absolute -top-24 right-1/4 h-80 w-80 rounded-full bg-[#0891b2]/15 blur-3xl" />
+if (!mailboxEmail) {
+  return (
+    <div className="relative flex min-h-screen flex-1 items-center justify-center overflow-hidden bg-gradient-to-br from-[#030b1c] via-[#06122E] to-[#0a2352] px-6 py-10 text-white">
+      {/* Subtle Ambient Cyan Glows */}
+      <div className="pointer-events-none absolute -bottom-32 -left-24 h-96 w-96 rounded-full bg-[#67F5FF]/10 blur-3xl" />
+      <div className="pointer-events-none absolute -top-24 right-1/4 h-80 w-80 rounded-full bg-[#0891b2]/15 blur-3xl" />
 
-        <div className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-10 lg:grid-cols-12">
-          {/* Left Side: Branding & 3x2 Webmail Feature Grid */}
-          <div className="space-y-6 lg:col-span-7">
-            <div className="flex items-center gap-3.5">
-              <img
-                src="/logo.png"
-                alt="PingMail"
-                className="h-11 w-11 object-contain"
-              />
-              <div>
-                <div className="text-2xl font-bold tracking-tight text-white">
-                  PingMail
-                </div>
-                <div className="flex items-center gap-2 text-xs text-slate-300">
-                  <span>Webmail &amp; Mailbox Portal</span>
-                  <span className="rounded-full border border-[#67F5FF]/40 bg-[#67F5FF]/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#67F5FF]">
-                    v{version}
-                  </span>
-                </div>
+      <div className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-10 lg:grid-cols-12">
+        {/* Left Side: Branding & 3x2 Webmail Feature Grid */}
+        <div className="space-y-6 lg:col-span-7">
+          <div className="flex items-center gap-3.5">
+            <img
+              src="/logo.png"
+              alt="PingMail"
+              className="h-11 w-11 object-contain"
+            />
+            <div>
+              <div className="text-2xl font-bold tracking-tight text-white">
+                PingMail
+              </div>
+              <div className="flex items-center gap-2 text-xs text-slate-300">
+                <span>Webmail &amp; Mailbox Portal</span>
+                <span className="rounded-full border border-[#67F5FF]/40 bg-[#67F5FF]/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#67F5FF]">
+                  v{version}
+                </span>
               </div>
             </div>
+          </div>
 
-            <div className="space-y-3">
-              <h1 className="text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl">
-                Fast, Secure Webmail for Your Domain
-              </h1>
-              <p className="max-w-xl text-sm leading-relaxed text-slate-300">
-                Access your inbox, send authenticated emails via Rust SMTP, manage folders and contacts, and stay protected with HTML sanitization.
+          <div className="space-y-3">
+            <h1 className="text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl">
+              Fast, Secure Webmail for Your Domain
+            </h1>
+            <p className="max-w-xl text-sm leading-relaxed text-slate-300">
+              Access your inbox, send authenticated emails via Rust SMTP, manage folders and contacts, and stay protected with HTML sanitization.
+            </p>
+          </div>
+
+          <div className="grid gap-3.5 sm:grid-cols-3">
+            {[
+              { icon: Inbox, title: "IMAP UID Synchronization" },
+              { icon: Shield, title: "Sanitized HTML & Image Guard" },
+              { icon: Paperclip, title: "Compose, Reply & Attachments" },
+              { icon: FileText, title: "Autosave Drafts & Recovery" },
+              { icon: Search, title: "Full-Text Search & Folders" },
+              { icon: FolderKanban, title: "Contacts, Signatures & Settings" },
+            ].map(({ icon: CardIcon, title }) => (
+              <div
+                key={title}
+                className="rounded-[10px] border border-white/10 bg-white/[0.04] p-4 backdrop-blur-xs transition hover:border-[#67F5FF]/30 hover:bg-white/[0.07]"
+              >
+                <CardIcon className="h-5 w-5 text-[#67F5FF]" />
+                <div className="mt-3 text-xs font-medium leading-snug text-slate-100">
+                  {title}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Right Side: White Floating Login Card */}
+        <div className="flex justify-center lg:col-span-5 lg:justify-end">
+          <div className="w-full max-w-md rounded-[16px] bg-white p-8 text-slate-900 shadow-[0_0_55px_rgba(103,245,255,0.22)]">
+            <div className="flex flex-col items-center text-center">
+              <img
+                src="/icon.png"
+                alt="PingMail"
+                className="h-12 w-12 rounded-[12px] object-contain shadow-md"
+              />
+              <div className="mt-3 text-xl font-bold tracking-tight text-[#06122E]">
+                PingMail
+              </div>
+              <h2 className="mt-0.5 text-sm font-bold text-slate-800">
+                Webmail Sign In
+              </h2>
+              <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-500">
+                Sign in with your mailbox email and password to access your inbox.
               </p>
             </div>
 
-            <div className="grid gap-3.5 sm:grid-cols-3">
-              {[
-                { icon: Inbox, title: "IMAP UID Synchronization" },
-                { icon: Shield, title: "Sanitized HTML & Image Guard" },
-                { icon: Paperclip, title: "Compose, Reply & Attachments" },
-                { icon: FileText, title: "Autosave Drafts & Recovery" },
-                { icon: Search, title: "Full-Text Search & Folders" },
-                { icon: FolderKanban, title: "Contacts, Signatures & Settings" },
-              ].map(({ icon: CardIcon, title }) => (
-                <div
-                  key={title}
-                  className="rounded-[10px] border border-white/10 bg-white/[0.04] p-4 backdrop-blur-xs transition hover:border-[#67F5FF]/30 hover:bg-white/[0.07]"
-                >
-                  <CardIcon className="h-5 w-5 text-[#67F5FF]" />
-                  <div className="mt-3 text-xs font-medium leading-snug text-slate-100">
-                    {title}
-                  </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setLoginError(null);
+                const res = await fetch("/api/v1/mail/auth/login", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(loginForm),
+                });
+                const data = await res.json();
+                if (data.success) {
+                  setLoginForm({ email: "", password: "" });
+                  await loadFolders();
+                } else {
+                  setLoginError(data.error?.message ?? "Login failed.");
+                }
+              }}
+              className="mt-6 space-y-4"
+            >
+              <div>
+                <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <Mail className="h-3.5 w-3.5 text-slate-500" />
+                  Mailbox Email
+                </label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                  <input
+                    type="email"
+                    required
+                    value={loginForm.email}
+                    onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
+                    placeholder="you@company.com"
+                    className="w-full border border-slate-200 bg-slate-50/70 pl-10 pr-3.5 text-sm text-slate-900 outline-none focus:border-[#0891b2] focus:bg-white"
+                  />
                 </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Right Side: White Floating Login Card */}
-          <div className="flex justify-center lg:col-span-5 lg:justify-end">
-            <div className="w-full max-w-md rounded-[16px] bg-white p-8 text-slate-900 shadow-[0_0_55px_rgba(103,245,255,0.22)]">
-              <div className="flex flex-col items-center text-center">
-                <img
-                  src="/icon.png"
-                  alt="PingMail"
-                  className="h-12 w-12 rounded-[12px] object-contain shadow-md"
-                />
-                <div className="mt-3 text-xl font-bold tracking-tight text-[#06122E]">
-                  PingMail
-                </div>
-                <h2 className="mt-0.5 text-sm font-bold text-slate-800">
-                  Webmail Sign In
-                </h2>
-                <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-500">
-                  Sign in with your mailbox email and password to access your inbox.
-                </p>
               </div>
 
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  setLoginError(null);
-                  const res = await fetch("/api/v1/mail/auth/login", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(loginForm),
-                  });
-                  const data = await res.json();
-                  if (data.success) {
-                    setLoginForm({ email: "", password: "" });
-                    await loadFolders();
-                  } else {
-                    setLoginError(data.error?.message ?? "Login failed.");
-                  }
-                }}
-                className="mt-6 space-y-4"
-              >
-                <div>
-                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                    <Mail className="h-3.5 w-3.5 text-slate-500" />
-                    Mailbox Email
-                  </label>
-                  <div className="relative">
-                    <Mail className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
-                    <input
-                      type="email"
-                      required
-                      value={loginForm.email}
-                      onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
-                      placeholder="you@company.com"
-                      className="w-full border border-slate-200 bg-slate-50/70 pl-10 pr-3.5 text-sm text-slate-900 outline-none focus:border-[#0891b2] focus:bg-white"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                    <Lock className="h-3.5 w-3.5 text-slate-500" />
-                    Password
-                  </label>
-                  <div className="relative">
-                    <Lock className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      required
-                      value={loginForm.password}
-                      onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
-                      placeholder="••••••••••••"
-                      className="w-full border border-slate-200 bg-slate-50/70 pl-10 pr-10 text-sm text-slate-900 outline-none focus:border-[#0891b2] focus:bg-white"
-                    />
-                    <button
-                      type="button"
-                      data-icon-btn
-                      onClick={() => setShowPassword((v) => !v)}
-                      className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
-                    >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                {loginError && <p className="text-xs font-medium text-rose-600">{loginError}</p>}
-
-                <button
-                  type="submit"
-                  className="flex w-full items-center justify-center gap-2 bg-gradient-to-r from-[#0891b2] via-[#0a4d7c] to-[#06122E] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:opacity-95"
-                >
-                  Open Webmail <ArrowRight className="h-4 w-4" />
-                </button>
-
-                <div className="flex items-center justify-between pt-0.5 text-xs text-slate-600">
-                  <label className="inline-flex cursor-pointer items-center gap-2">
-                    <input
-                      type="checkbox"
-                      defaultChecked
-                      className="h-3.5 w-3.5 rounded accent-[#0891b2]"
-                    />
-                    <span>Remember me</span>
-                  </label>
+              <div>
+                <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <Lock className="h-3.5 w-3.5 text-slate-500" />
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    value={loginForm.password}
+                    onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                    placeholder="••••••••••••"
+                    className="w-full border border-slate-200 bg-slate-50/70 pl-10 pr-10 text-sm text-slate-900 outline-none focus:border-[#0891b2] focus:bg-white"
+                  />
                   <button
                     type="button"
-                    onClick={() =>
-                      setLoginError("Contact your domain administrator to reset your mailbox password.")
-                    }
-                    className="font-medium text-[#0891b2] hover:underline"
+                    data-icon-btn
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
                   >
-                    Forgot password?
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-              </form>
+              </div>
 
-              {onNavigateMode && (
-                <div className="mt-6">
-                  <div className="relative flex items-center justify-center">
-                    <div className="w-full border-t border-slate-200" />
-                    <span className="absolute bg-white px-3 text-[11px] font-medium text-slate-400">
-                      Quick Access
-                    </span>
-                  </div>
-                  <div className={`mt-4 grid gap-3 ${!setupCompleted ? "grid-cols-2" : "grid-cols-1"}`}>
+              {loginError && <p className="text-xs font-medium text-rose-600">{loginError}</p>}
+
+              <button
+                type="submit"
+                className="flex w-full items-center justify-center gap-2 bg-gradient-to-r from-[#0891b2] via-[#0a4d7c] to-[#06122E] px-4 py-2.5 text-sm font-semibold text-white shadow-md transition hover:opacity-95"
+              >
+                Open Webmail <ArrowRight className="h-4 w-4" />
+              </button>
+
+              <div className="flex items-center justify-between pt-0.5 text-xs text-slate-600">
+                <label className="inline-flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    defaultChecked
+                    className="h-3.5 w-3.5 rounded accent-[#0891b2]"
+                  />
+                  <span>Remember me</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLoginError("Contact your domain administrator to reset your mailbox password.")
+                  }
+                  className="font-medium text-[#0891b2] hover:underline"
+                >
+                  Forgot password?
+                </button>
+              </div>
+            </form>
+
+            {onNavigateMode && (
+              <div className="mt-6">
+                <div className="relative flex items-center justify-center">
+                  <div className="w-full border-t border-slate-200" />
+                  <span className="absolute bg-white px-3 text-[11px] font-medium text-slate-400">
+                    Quick Access
+                  </span>
+                </div>
+                <div className={`mt-4 grid gap-3 ${!setupCompleted ? "grid-cols-2" : "grid-cols-1"}`}>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateMode("admin")}
+                    className="flex items-center justify-center gap-2 border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+                  >
+                    <Shield className="h-3.5 w-3.5 text-slate-500" />
+                    Admin Sign In
+                  </button>
+                  {!setupCompleted && (
                     <button
                       type="button"
-                      onClick={() => onNavigateMode("admin")}
+                      onClick={() => onNavigateMode("setup")}
                       className="flex items-center justify-center gap-2 border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
                     >
-                      <Shield className="h-3.5 w-3.5 text-slate-500" />
-                      Admin Sign In
+                      <Settings className="h-3.5 w-3.5 text-slate-500" />
+                      System Setup
                     </button>
-                    {!setupCompleted && (
-                      <button
-                        type="button"
-                        onClick={() => onNavigateMode("setup")}
-                        className="flex items-center justify-center gap-2 border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
-                      >
-                        <Settings className="h-3.5 w-3.5 text-slate-500" />
-                        System Setup
-                      </button>
-                    )}
-                  </div>
+                  )}
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
-    );
-  }
+    </div>
+  );
+}
 
-  const activeFolder = folders.find((f) => f.id === activeFolderId) ?? null;
+const activeFolder = folders.find((f) => f.id === activeFolderId) ?? null;
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col bg-[#f1f5f9] dark:bg-[#06131c]">
-      {/* Single Unified Webmail Header (hidden when embedded in WorkspaceShell) */}
-      {!embeddedInWorkspace && (
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-stretch border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-white/10 dark:bg-[#06131c]/95">
-          {/* Midnight Navy Brand Cap aligned with Sidebar */}
-          <div className="flex shrink-0 items-center justify-between gap-3 bg-[#06122E] px-5 text-white md:w-64">
-            <div className="flex items-center gap-2.5">
-              <img src="/logo.png" alt="PingMail" className="h-8 w-8 object-contain" />
-              <span className="text-base font-bold tracking-tight text-white">PingMail</span>
-            </div>
-            <span className="rounded-full border border-[#67F5FF]/40 bg-[#67F5FF]/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#67F5FF]">
-              v{version}
-            </span>
+return (
+  <div className="flex min-h-0 flex-1 flex-col bg-[#f1f5f9] dark:bg-[#06131c]">
+    {/* Single Unified Webmail Header (hidden when embedded in WorkspaceShell) */}
+    {!embeddedInWorkspace && (
+      <header className="sticky top-0 z-30 flex h-16 shrink-0 items-stretch border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-white/10 dark:bg-[#06131c]/95">
+        {/* Midnight Navy Brand Cap aligned with Sidebar */}
+        <div className="flex shrink-0 items-center justify-between gap-3 bg-[#06122E] px-5 text-white md:w-64">
+          <div className="flex items-center gap-2.5">
+            <img src="/logo.png" alt="PingMail" className="h-8 w-8 object-contain" />
+            <span className="text-base font-bold tracking-tight text-white">PingMail</span>
+          </div>
+          <span className="rounded-full border border-[#67F5FF]/40 bg-[#67F5FF]/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#67F5FF]">
+            v{version}
+          </span>
+        </div>
+
+        {/* Search & User Actions */}
+        <div className="flex flex-1 items-center justify-between gap-4 px-5 md:px-6">
+          <div className="relative w-full max-w-md">
+            <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => {
+                navigateSubView("mail");
+                setSearchQuery(e.target.value);
+              }}
+              placeholder="Search subject, sender, or message..."
+              className="w-full border border-slate-200 bg-slate-50 pl-10 pr-3.5 text-xs text-slate-900 outline-none focus:border-[#0891b2] focus:bg-white dark:border-white/10 dark:bg-[#0b1d29] dark:text-white"
+            />
           </div>
 
-          {/* Search & User Actions */}
-          <div className="flex flex-1 items-center justify-between gap-4 px-5 md:px-6">
-            <div className="relative w-full max-w-md">
-              <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => {
-                  navigateSubView("mail");
-                  setSearchQuery(e.target.value);
-                }}
-                placeholder="Search subject, sender, or message..."
-                className="w-full border border-slate-200 bg-slate-50 pl-10 pr-3.5 text-xs text-slate-900 outline-none focus:border-[#0891b2] focus:bg-white dark:border-white/10 dark:bg-[#0b1d29] dark:text-white"
-              />
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              {statusMsg && (
-                <span className="hidden rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 sm:inline-flex dark:bg-emerald-500/15 dark:text-emerald-300">
-                  {statusMsg}
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => setAppsDrawerOpen(true)}
-                className="flex items-center gap-2 rounded-full bg-[#06122E] px-4 py-2 text-xs font-semibold text-[#67F5FF] shadow-xs transition hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E] dark:hover:bg-[#8cf7ff]"
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                <span>Apps</span>
-              </button>
+          <div className="flex items-center gap-2.5">
+            {statusMsg && (
+              <span className="hidden rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 sm:inline-flex dark:bg-emerald-500/15 dark:text-emerald-300">
+                {statusMsg}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setAppsDrawerOpen(true)}
+              className="flex items-center gap-2 rounded-full bg-[#06122E] px-4 py-2 text-xs font-semibold text-[#67F5FF] shadow-xs transition hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E] dark:hover:bg-[#8cf7ff]"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>Apps</span>
+            </button>
+            <button
+              type="button"
+              data-icon-btn
+              onClick={() => {
+                const next = !soundEnabled;
+                setSoundEnabled(next);
+                try {
+                  window.localStorage.setItem("pingmail_mail_sound", String(next));
+                } catch {
+                  // ignore storage errors
+                }
+                if (next) {
+                  playMailChime();
+                  if (
+                    typeof Notification !== "undefined" &&
+                    Notification.permission === "default"
+                  ) {
+                    Notification.requestPermission().catch(() => { });
+                  }
+                }
+              }}
+              title={
+                soundEnabled
+                  ? "Notification sound ON (click to mute)"
+                  : "Notification sound OFF (click to enable)"
+              }
+              className={`flex h-[42px] w-[42px] items-center justify-center border shadow-2xs transition ${soundEnabled
+                ? "border-cyan-200 bg-cyan-50 text-[#0891b2] hover:bg-cyan-100 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-[#67F5FF]"
+                : "border-slate-200 bg-white text-slate-400 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-500"
+                }`}
+            >
+              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAvatarVersion((v) => v + 1);
+                loadFolders();
+                loadMessages();
+                loadDrafts();
+                loadRecipientSuggestions();
+              }}
+              className="flex items-center gap-1.5 border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200 dark:hover:bg-white/5"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+            {onToggleTheme && (
               <button
                 type="button"
                 data-icon-btn
-                onClick={() => {
-                  const next = !soundEnabled;
-                  setSoundEnabled(next);
-                  try {
-                    window.localStorage.setItem("pingmail_mail_sound", String(next));
-                  } catch {
-                    // ignore storage errors
-                  }
-                  if (next) {
-                    playMailChime();
-                    if (
-                      typeof Notification !== "undefined" &&
-                      Notification.permission === "default"
-                    ) {
-                      Notification.requestPermission().catch(() => {});
-                    }
-                  }
-                }}
-                title={
-                  soundEnabled
-                    ? "Notification sound ON (click to mute)"
-                    : "Notification sound OFF (click to enable)"
-                }
-                className={`flex h-[42px] w-[42px] items-center justify-center border shadow-2xs transition ${
-                  soundEnabled
-                    ? "border-cyan-200 bg-cyan-50 text-[#0891b2] hover:bg-cyan-100 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-[#67F5FF]"
-                    : "border-slate-200 bg-white text-slate-400 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-500"
-                }`}
+                onClick={onToggleTheme}
+                title={darkMode ? "Switch to Light theme" : "Switch to Dark theme"}
+                className="flex h-[42px] w-[42px] items-center justify-center border border-slate-200 bg-white text-slate-600 shadow-2xs transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-300 dark:hover:bg-white/5"
               >
-                {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAvatarVersion((v) => v + 1);
-                  loadFolders();
-                  loadMessages();
-                  loadDrafts();
-                  loadRecipientSuggestions();
-                }}
-                className="flex items-center gap-1.5 border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200 dark:hover:bg-white/5"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Refresh</span>
-              </button>
-              {onToggleTheme && (
-                <button
-                  type="button"
-                  data-icon-btn
-                  onClick={onToggleTheme}
-                  title={darkMode ? "Switch to Light theme" : "Switch to Dark theme"}
-                  className="flex h-[42px] w-[42px] items-center justify-center border border-slate-200 bg-white text-slate-600 shadow-2xs transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-300 dark:hover:bg-white/5"
-                >
-                  {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={handleMailboxLogout}
-                className="flex items-center gap-1.5 border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Sign Out
-              </button>
-            </div>
+            )}
+            <button
+              type="button"
+              onClick={handleMailboxLogout}
+              className="flex items-center gap-1.5 border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign Out
+            </button>
           </div>
-        </header>
-      )}
+        </div>
+      </header>
+    )}
 
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row md:overflow-hidden">
-        {/* Midnight Navy Webmail Sidebar matching Admin Panel */}
-        <aside className="sidebar-scroll flex w-full shrink-0 flex-col justify-between bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-5 text-white md:h-full md:min-h-0 md:w-64 md:overflow-y-auto md:overscroll-contain">
-          <div>
+    <div className="flex min-h-0 flex-1 flex-col md:flex-row md:overflow-hidden">
+      {/* Midnight Navy Webmail Sidebar matching Admin Panel */}
+      <aside className="sidebar-scroll flex w-full shrink-0 flex-col justify-between bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-5 text-white md:h-full md:min-h-0 md:w-64 md:overflow-y-auto md:overscroll-contain">
+        <div>
+          <button
+            type="button"
+            data-card-btn="true"
+            onClick={() => navigateSubView("profile")}
+            title="Update Profile, Display Picture & Password"
+            className="w-full !rounded-[8px] border border-white/10 bg-white/5 p-3 text-left transition hover:border-[#67F5FF]/40 hover:bg-white/10"
+          >
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                {profile?.avatar_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={profile.avatar_url}
+                    alt={profile.display_name || mailboxEmail}
+                    className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/20"
+                  />
+                ) : (
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#67F5FF] text-xs font-bold text-[#06122E]">
+                    {(profile?.display_name || mailboxEmail).slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-bold text-white">
+                    {profile?.display_name || "Mailbox"}
+                  </div>
+                  <div className="truncate text-[11px] text-cyan-200/75">{mailboxEmail}</div>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-[4px] bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#67F5FF]">
+                Edit
+              </span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setComposeForm({ to: "", cc: "", bcc: "", subject: "", text_body: "", in_reply_to: "" });
+              setShowCc(false);
+              setShowBcc(false);
+              setComposeFiles([]);
+              setComposeOpen(true);
+              setDraftState(null);
+            }}
+            className="mt-4 flex w-full items-center justify-center gap-2 bg-[#67F5FF] px-4 py-2.5 text-xs font-bold text-[#06122E] shadow-sm transition hover:bg-[#8cf7ff]"
+          >
+            <Plus className="h-4 w-4" /> Compose Email
+          </button>
+
+          <div className="mt-5 px-2 text-[10px] font-semibold uppercase tracking-wider text-cyan-200/55">
+            Folders
+          </div>
+          <ul className="mt-1.5 space-y-1">
+            {folders.map((f) => {
+              const Icon = folderIcon(f.name);
+              const active = subView === "mail" && activeFolderId === f.id;
+              return (
+                <li key={f.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigateSubView("mail");
+                      setSearchQuery("");
+                      setActiveFolderId(f.id);
+                      setSelectedMsg(null);
+                      setSelectedDraft(null);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-xs font-semibold transition ${active
+                      ? "bg-white/12 text-[#67F5FF] shadow-sm"
+                      : "text-slate-200/80 hover:bg-white/5 hover:text-white"
+                      }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {f.name}
+                    </span>
+                    {(f.name === "Drafts" ? drafts.length : f.unread_count) > 0 && (
+                      <span className="rounded-full bg-[#67F5FF] px-2 py-0.5 text-[10px] font-bold text-[#06122E]">
+                        {f.name === "Drafts" ? drafts.length : f.unread_count}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="mt-5 px-2 text-[10px] font-semibold uppercase tracking-wider text-cyan-200/55">
+            Workspace
+          </div>
+          <div className="mt-1.5 space-y-1">
+            {(
+              [
+                { key: "contacts", label: "Contacts", Icon: Users },
+                { key: "calendar", label: "Calendar", Icon: Calendar },
+                { key: "tasks", label: "Tasks", Icon: CheckSquare },
+                { key: "drive", label: "Drive", Icon: FolderOpen },
+                { key: "notifications", label: "Alerts", Icon: Bell },
+              ] as const
+            ).map(({ key, label, Icon }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => navigateSubView(key)}
+                className={`flex w-full items-center gap-2.5 !rounded-[8px] px-3 py-2 text-xs font-semibold transition ${subView === key
+                  ? "bg-white/15 text-[#67F5FF] shadow-sm"
+                  : "bg-transparent text-slate-200/80 hover:bg-white/5 hover:text-white"
+                  }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" /> {label}
+              </button>
+            ))}
             <button
               type="button"
               data-card-btn="true"
               onClick={() => navigateSubView("profile")}
-              title="Update Profile, Display Picture & Password"
-              className="w-full !rounded-[8px] border border-white/10 bg-white/5 p-3 text-left transition hover:border-[#67F5FF]/40 hover:bg-white/10"
+              className={`flex w-full items-center gap-2.5 !rounded-[8px] px-3 py-2 text-xs font-semibold transition ${subView === "profile"
+                ? "bg-white/15 text-[#67F5FF] shadow-sm"
+                : "bg-transparent text-slate-200/80 hover:bg-white/5 hover:text-white"
+                }`}
             >
-              <div className="flex items-center justify-between gap-2.5">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  {profile?.avatar_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={profile.avatar_url}
-                      alt={profile.display_name || mailboxEmail}
-                      className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/20"
-                    />
-                  ) : (
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#67F5FF] text-xs font-bold text-[#06122E]">
-                      {(profile?.display_name || mailboxEmail).slice(0, 2).toUpperCase()}
-                    </div>
-                  )}
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-bold text-white">
-                      {profile?.display_name || "Mailbox"}
-                    </div>
-                    <div className="truncate text-[11px] text-cyan-200/75">{mailboxEmail}</div>
-                  </div>
-                </div>
-                <span className="shrink-0 rounded-[4px] bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#67F5FF]">
-                  Edit
-                </span>
-              </div>
+              <User className="h-4 w-4 shrink-0" /> Profile &amp; Password
             </button>
-
             <button
               type="button"
+              data-card-btn="true"
               onClick={() => {
-                setComposeForm({ to: "", cc: "", bcc: "", subject: "", text_body: "", in_reply_to: "" });
-                setShowCc(false);
-                setShowBcc(false);
+                navigateSubView("settings");
+                fetch("/api/v1/mail/settings")
+                  .then((r) => r.json())
+                  .then((d) => d.success && setSignature(d.data.preferences.signature_html ?? ""));
+              }}
+              className={`flex w-full items-center gap-2.5 !rounded-[8px] px-3 py-2 text-xs font-semibold transition ${subView === "settings"
+                ? "bg-white/15 text-[#67F5FF] shadow-sm"
+                : "bg-transparent text-slate-200/80 hover:bg-white/5 hover:text-white"
+                }`}
+            >
+              <Settings className="h-4 w-4 shrink-0" /> Preferences
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-6 border-t border-white/10 pt-3 text-[11px] text-cyan-200/60">
+          <div className="flex items-center justify-between px-1">
+            <span>Webmail Status</span>
+            <span className="font-semibold text-emerald-300">Connected</span>
+          </div>
+        </div>
+      </aside>
+
+      {/* Right Main Area */}
+      <div className="flex min-h-0 flex-1 flex-col bg-[#f1f5f9] dark:bg-[#06131c]">
+
+        {subView === "contacts" && (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <WorkspaceContactsApp
+              onComposeTo={(email) => {
+                setComposeForm({ to: email, cc: "", bcc: "", subject: "", text_body: "", in_reply_to: "" });
                 setComposeFiles([]);
                 setComposeOpen(true);
-                setDraftState(null);
               }}
-              className="mt-4 flex w-full items-center justify-center gap-2 bg-[#67F5FF] px-4 py-2.5 text-xs font-bold text-[#06122E] shadow-sm transition hover:bg-[#8cf7ff]"
-            >
-              <Plus className="h-4 w-4" /> Compose Email
-            </button>
-
-            <div className="mt-5 px-2 text-[10px] font-semibold uppercase tracking-wider text-cyan-200/55">
-              Folders
-            </div>
-            <ul className="mt-1.5 space-y-1">
-              {folders.map((f) => {
-                const Icon = folderIcon(f.name);
-                const active = subView === "mail" && activeFolderId === f.id;
-                return (
-                  <li key={f.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigateSubView("mail");
-                        setSearchQuery("");
-                        setActiveFolderId(f.id);
-                        setSelectedMsg(null);
-                        setSelectedDraft(null);
-                      }}
-                      className={`flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-xs font-semibold transition ${active
-                        ? "bg-white/12 text-[#67F5FF] shadow-sm"
-                        : "text-slate-200/80 hover:bg-white/5 hover:text-white"
-                        }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Icon className="h-4 w-4 shrink-0" />
-                        {f.name}
-                      </span>
-                      {(f.name === "Drafts" ? drafts.length : f.unread_count) > 0 && (
-                        <span className="rounded-full bg-[#67F5FF] px-2 py-0.5 text-[10px] font-bold text-[#06122E]">
-                          {f.name === "Drafts" ? drafts.length : f.unread_count}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-
-            <div className="mt-5 px-2 text-[10px] font-semibold uppercase tracking-wider text-cyan-200/55">
-              Workspace
-            </div>
-            <div className="mt-1.5 space-y-1">
-              {(
-                [
-                  { key: "contacts", label: "Contacts", Icon: Users },
-                  { key: "calendar", label: "Calendar", Icon: Calendar },
-                  { key: "tasks", label: "Tasks", Icon: CheckSquare },
-                  { key: "drive", label: "Drive", Icon: FolderOpen },
-                  { key: "notifications", label: "Alerts", Icon: Bell },
-                ] as const
-              ).map(({ key, label, Icon }) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => navigateSubView(key)}
-                  className={`flex w-full items-center gap-2.5 !rounded-[8px] px-3 py-2 text-xs font-semibold transition ${subView === key
-                      ? "bg-white/15 text-[#67F5FF] shadow-sm"
-                      : "bg-transparent text-slate-200/80 hover:bg-white/5 hover:text-white"
-                    }`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" /> {label}
-                </button>
-              ))}
-              <button
-                type="button"
-                data-card-btn="true"
-                onClick={() => navigateSubView("profile")}
-                className={`flex w-full items-center gap-2.5 !rounded-[8px] px-3 py-2 text-xs font-semibold transition ${subView === "profile"
-                    ? "bg-white/15 text-[#67F5FF] shadow-sm"
-                    : "bg-transparent text-slate-200/80 hover:bg-white/5 hover:text-white"
-                  }`}
-              >
-                <User className="h-4 w-4 shrink-0" /> Profile &amp; Password
-              </button>
-              <button
-                type="button"
-                data-card-btn="true"
-                onClick={() => {
-                  navigateSubView("settings");
-                  fetch("/api/v1/mail/settings")
-                    .then((r) => r.json())
-                    .then((d) => d.success && setSignature(d.data.preferences.signature_html ?? ""));
-                }}
-                className={`flex w-full items-center gap-2.5 !rounded-[8px] px-3 py-2 text-xs font-semibold transition ${subView === "settings"
-                    ? "bg-white/15 text-[#67F5FF] shadow-sm"
-                    : "bg-transparent text-slate-200/80 hover:bg-white/5 hover:text-white"
-                  }`}
-              >
-                <Settings className="h-4 w-4 shrink-0" /> Preferences
-              </button>
-            </div>
+            />
           </div>
+        )}
 
-          <div className="mt-6 border-t border-white/10 pt-3 text-[11px] text-cyan-200/60">
-            <div className="flex items-center justify-between px-1">
-              <span>Webmail Status</span>
-              <span className="font-semibold text-emerald-300">Connected</span>
-            </div>
+        {subView === "calendar" && (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <WorkspaceCalendarApp mailboxEmail={mailboxEmail} />
           </div>
-        </aside>
+        )}
 
-        {/* Right Main Area */}
-        <div className="flex min-h-0 flex-1 flex-col bg-[#f1f5f9] dark:bg-[#06131c]">
+        {subView === "tasks" && (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <WorkspaceTasksApp />
+          </div>
+        )}
 
-          {subView === "contacts" && (
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <WorkspaceContactsApp
-                onComposeTo={(email) => {
-                  setComposeForm({ to: email, cc: "", bcc: "", subject: "", text_body: "", in_reply_to: "" });
-                  setComposeFiles([]);
-                  setComposeOpen(true);
-                }}
-              />
-            </div>
-          )}
+        {subView === "drive" && (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <WorkspaceDriveApp />
+          </div>
+        )}
 
-          {subView === "calendar" && (
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <WorkspaceCalendarApp mailboxEmail={mailboxEmail} />
-            </div>
-          )}
+        {subView === "notifications" && (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <WorkspaceNotificationsApp />
+          </div>
+        )}
 
-          {subView === "tasks" && (
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <WorkspaceTasksApp />
-            </div>
-          )}
+        {(subView === "settings" || subView === "profile") && (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <WorkspaceSettingsApp
+              mailboxEmail={mailboxEmail}
+              initialTab={subView === "profile" ? "profile" : "backup"}
+              onBackToMail={() => navigateSubView("mail")}
+              onProfileUpdated={() => {
+                loadProfile();
+                setAvatarVersion((v) => v + 1);
+              }}
+            />
+          </div>
+        )}
 
-          {subView === "drive" && (
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <WorkspaceDriveApp />
-            </div>
-          )}
-
-          {subView === "notifications" && (
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <WorkspaceNotificationsApp />
-            </div>
-          )}
-
-          {(subView === "settings" || subView === "profile") && (
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <WorkspaceSettingsApp
-                mailboxEmail={mailboxEmail}
-                initialTab={subView === "profile" ? "profile" : "backup"}
-                onBackToMail={() => navigateSubView("mail")}
-                onProfileUpdated={() => {
-                  loadProfile();
-                  setAvatarVersion((v) => v + 1);
-                }}
-              />
-            </div>
-          )}
-
-          {subView === "mail" && (
-            <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[330px_1fr]">
-              {/* Message List */}
-              <section className="min-h-0 overflow-y-auto overscroll-contain border-r border-slate-200 bg-white dark:border-white/10 dark:bg-[#0b1d29]">
-                <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800">
-                  <span>{searchQuery ? "Search Results" : activeFolder?.name ?? "Messages"}</span>
-                  <span className="rounded-[5px] bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                    {activeFolder?.name === "Drafts" && !searchQuery ? drafts.length : messages.length}
-                  </span>
-                </div>
-                {activeFolder?.name === "Drafts" && !searchQuery ? (
-                  drafts.length === 0 ? (
-                    <p className="p-6 text-center text-xs text-slate-500">No saved drafts.</p>
-                  ) : (
-                    <ul className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                      {drafts.map((d) => {
-                        const isSelected = selectedDraft?.id === d.id;
-                        return (
-                          <li key={d.id}>
-                            <div
-                              className={`flex items-start justify-between gap-2 border-l-2 px-4 py-3 text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/70 ${
-                                isSelected
-                                  ? "border-l-[#06122E] bg-slate-50/90 dark:border-l-[#67F5FF] dark:bg-slate-900/90"
-                                  : "border-l-transparent"
-                              }`}
-                            >
-                              <button
-                                type="button"
-                                data-card-btn="true"
-                                onClick={() => {
-                                  setSelectedDraft(d);
-                                  setSelectedMsg(null);
-                                }}
-                                className="min-w-0 flex-1 !rounded-none text-left"
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="flex min-w-0 items-center gap-1.5">
-                                    <span className="shrink-0 rounded-[4px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-                                      Draft
-                                    </span>
-                                    <span className="truncate font-semibold text-slate-800 dark:text-slate-100">
-                                      {d.to_addrs || "(No recipients)"}
-                                    </span>
-                                  </div>
-                                  <span className="shrink-0 text-[11px] text-slate-400">
-                                    {d.updated_at
-                                      ? new Date(d.updated_at).toLocaleDateString(undefined, {
-                                          month: "short",
-                                          day: "numeric",
-                                        })
-                                      : ""}
-                                  </span>
-                                </div>
-                                <div className="mt-0.5 truncate font-semibold text-slate-900 dark:text-white">
-                                  {d.subject || "(No subject)"}
-                                </div>
-                                <div className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
-                                  {d.text_body || "(Empty draft)"}
-                                </div>
-                              </button>
-                              <button
-                                type="button"
-                                data-icon-btn="true"
-                                title="Delete draft"
-                                onClick={async () => {
-                                  await fetch(`/api/v1/mail/drafts/${d.id}`, { method: "DELETE" });
-                                  if (selectedDraft?.id === d.id) setSelectedDraft(null);
-                                  await loadDrafts();
-                                }}
-                                className="!h-7 !w-7 !min-h-0 shrink-0 !rounded-[5px] text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )
-                ) : messages.length === 0 ? (
-                  <p className="p-6 text-center text-xs text-slate-500">No messages in this folder.</p>
+        {subView === "mail" && (
+          <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[330px_1fr]">
+            {/* Message List */}
+            <section className="min-h-0 overflow-y-auto overscroll-contain border-r border-slate-200 bg-white dark:border-white/10 dark:bg-[#0b1d29]">
+              <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800">
+                <span>{searchQuery ? "Search Results" : activeFolder?.name ?? "Messages"}</span>
+                <span className="rounded-[5px] bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  {activeFolder?.name === "Drafts" && !searchQuery ? drafts.length : messages.length}
+                </span>
+              </div>
+              {activeFolder?.name === "Drafts" && !searchQuery ? (
+                drafts.length === 0 ? (
+                  <p className="p-6 text-center text-xs text-slate-500">No saved drafts.</p>
                 ) : (
                   <ul className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                    {messages.map((m) => {
-                      const isSelected = selectedMsg?.id === m.id;
-                      const isOutgoing =
-                        activeFolder?.name === "Sent" ||
-                        (mailboxEmail &&
-                          m.from_addr.toLowerCase() === mailboxEmail.toLowerCase());
-                      const toList = (m.to_addrs ?? "")
-                        .split(",")
-                        .map((s) => s.trim())
-                        .filter(Boolean);
-                      const ccList = (m.cc_addrs ?? "")
-                        .split(",")
-                        .map((s) => s.trim())
-                        .filter(Boolean);
-                      const allRecipients = [...toList, ...ccList];
-                      const displayAddr = isOutgoing
-                        ? toList[0] || ccList[0] || m.from_addr
-                        : m.from_addr;
-                      const meLower = (mailboxEmail ?? "").toLowerCase();
-                      const isMeCc =
-                        !isOutgoing &&
-                        Boolean(meLower) &&
-                        ccList.some((c) => c.toLowerCase() === meLower) &&
-                        !toList.some((t) => t.toLowerCase() === meLower);
-                      const extraRecipientsCount = isOutgoing
-                        ? Math.max(0, allRecipients.length - 1)
-                        : Math.max(0, allRecipients.length - 1);
-                      const formattedTime = m.received_at
-                        ? new Date(m.received_at).toLocaleDateString(undefined, {
-                            month: "short",
-                            day: "numeric",
-                          })
-                        : "";
+                    {drafts.map((d) => {
+                      const isSelected = selectedDraft?.id === d.id;
                       return (
-                        <li key={m.id}>
-                          <button
-                            type="button"
-                            data-card-btn="true"
-                            onClick={async () => {
-                              setSelectedMsg(m);
-                              setSelectedBody(null);
-                              setThreadMessages([]);
-                              setAllowRemoteImages(false);
-                              const detail = await fetch(`/api/v1/mail/messages/${m.id}`).then((r) =>
-                                r.json()
-                              );
-                              if (detail.success) {
-                                setAttachments(detail.data.attachments ?? []);
-                                setSelectedBody({
-                                  text_body: String(detail.data.message?.text_body ?? m.snippet ?? ""),
-                                  html_body: String(detail.data.message?.html_body ?? ""),
-                                  to_addrs: String(detail.data.message?.to_addrs ?? m.to_addrs ?? ""),
-                                  cc_addrs: String(detail.data.message?.cc_addrs ?? m.cc_addrs ?? ""),
-                                });
-                                const tMsgs: ThreadMessage[] = Array.isArray(detail.data.thread_messages)
-                                  ? detail.data.thread_messages
-                                  : [];
-                                setThreadMessages(tMsgs);
-                                const nextExpanded: Record<string, boolean> = {};
-                                tMsgs.forEach((tm, idx) => {
-                                  nextExpanded[tm.id] = tMsgs.length <= 4 || idx === tMsgs.length - 1 || tm.id === m.id;
-                                });
-                                setExpandedThreadIds(nextExpanded);
-                                setShowQuotedIds({});
-                              }
-                              if (!m.is_read) {
-                                await fetch(`/api/v1/mail/messages/${m.id}/read`, {
-                                  method: "POST",
-                                  headers: { "Content-Type": "application/json" },
-                                  body: JSON.stringify({ is_read: true }),
-                                });
-                                await loadMessages();
-                                await loadFolders();
-                              }
-                            }}
-                            className={`flex w-full items-start gap-3 !rounded-none border-l-2 px-4 py-3 text-left text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/70 ${
-                              isSelected
-                                ? "border-l-[#06122E] bg-slate-50/90 dark:border-l-[#67F5FF] dark:bg-slate-900/90"
-                                : "border-l-transparent"
-                            }`}
+                        <li key={d.id}>
+                          <div
+                            className={`flex items-start justify-between gap-2 border-l-2 px-4 py-3 text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/70 ${isSelected
+                              ? "border-l-[#06122E] bg-slate-50/90 dark:border-l-[#67F5FF] dark:bg-slate-900/90"
+                              : "border-l-transparent"
+                              }`}
                           >
-                            <div className="mt-0.5">
-                              <SenderAvatar
-                                email={displayAddr}
-                                messageId={m.id}
-                                version={isOutgoing ? avatarVersion : m.avatar_v || avatarVersion}
-                                size="sm"
-                              />
-                            </div>
-                            <div className="min-w-0 flex-1">
+                            <button
+                              type="button"
+                              data-card-btn="true"
+                              onClick={() => {
+                                setSelectedDraft(d);
+                                setSelectedMsg(null);
+                              }}
+                              className="min-w-0 flex-1 !rounded-none text-left"
+                            >
                               <div className="flex items-center justify-between gap-2">
-                                <span
-                                  className={`truncate ${
-                                    m.is_read
-                                      ? "font-medium text-slate-600 dark:text-slate-300"
-                                      : "font-bold text-slate-900 dark:text-white"
-                                  }`}
-                                >
-                                  {!m.is_read && (
-                                    <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-cyan-500 align-middle" />
-                                  )}
-                                  {displayAddr}
-                                </span>
-                                <div className="flex shrink-0 items-center gap-1.5">
-                                  {isMeCc && (
-                                    <span
-                                      title="You were CC'd on this email"
-                                      className="rounded-[4px] border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
-                                    >
-                                      CC
-                                    </span>
-                                  )}
-                                  {isOutgoing && ccList.length > 0 && (
-                                    <span className="rounded-[4px] border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300">
-                                      CC {ccList.length}
-                                    </span>
-                                  )}
-                                  {extraRecipientsCount > 0 && (
-                                    <span
-                                      title={allRecipients.join(", ")}
-                                      className="rounded-[4px] bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                                    >
-                                      +{extraRecipientsCount}
-                                    </span>
-                                  )}
-                                  {(m.attachment_count ?? 0) > 0 && (
-                                    <Paperclip className="h-3 w-3 text-slate-400" />
-                                  )}
-                                  <span className="text-[11px] text-slate-400">{formattedTime}</span>
-                                  <Star
-                                    className={`h-3.5 w-3.5 ${
-                                      m.is_starred ? "fill-amber-400 text-amber-400" : "text-slate-300"
-                                    }`}
-                                  />
+                                <div className="flex min-w-0 items-center gap-1.5">
+                                  <span className="shrink-0 rounded-[4px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                                    Draft
+                                  </span>
+                                  <span className="truncate font-semibold text-slate-800 dark:text-slate-100">
+                                    {d.to_addrs || "(No recipients)"}
+                                  </span>
                                 </div>
+                                <span className="shrink-0 text-[11px] text-slate-400">
+                                  {d.updated_at
+                                    ? new Date(d.updated_at).toLocaleDateString(undefined, {
+                                      month: "short",
+                                      day: "numeric",
+                                    })
+                                    : ""}
+                                </span>
                               </div>
-                              <div
-                                className={`mt-0.5 truncate ${
-                                  m.is_read
-                                    ? "font-medium text-slate-700 dark:text-slate-200"
-                                    : "font-semibold text-slate-950 dark:text-white"
-                                }`}
-                              >
-                                {m.subject || "(No subject)"}
+                              <div className="mt-0.5 truncate font-semibold text-slate-900 dark:text-white">
+                                {d.subject || "(No subject)"}
                               </div>
                               <div className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
-                                {m.snippet}
+                                {d.text_body || "(Empty draft)"}
                               </div>
-                            </div>
-                          </button>
+                            </button>
+                            <button
+                              type="button"
+                              data-icon-btn="true"
+                              title="Delete draft"
+                              onClick={async () => {
+                                await fetch(`/api/v1/mail/drafts/${d.id}`, { method: "DELETE" });
+                                if (selectedDraft?.id === d.id) setSelectedDraft(null);
+                                await loadDrafts();
+                              }}
+                              className="!h-7 !w-7 !min-h-0 shrink-0 !rounded-[5px] text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </li>
                       );
                     })}
                   </ul>
-                )}
-              </section>
-
-              {/* Reading Pane */}
-              <main className="min-h-0 overflow-y-auto bg-slate-50 p-5 dark:bg-slate-950">
-                {activeFolder?.name === "Drafts" && selectedDraft ? (
-                  <div className="space-y-4 rounded-[5px] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="rounded-[4px] border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-                            Draft v{selectedDraft.version}
-                          </span>
-                          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                            {selectedDraft.subject || "(No subject)"}
-                          </h2>
-                        </div>
-                        <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-                          <span>To: {selectedDraft.to_addrs || "(none)"}</span>
-                          {selectedDraft.cc_addrs && <span>Cc: {selectedDraft.cc_addrs}</span>}
-                          {selectedDraft.bcc_addrs && <span>Bcc: {selectedDraft.bcc_addrs}</span>}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 text-xs">
-                        <button
-                          type="button"
-                          data-card-btn="true"
-                          onClick={() => openDraftInCompose(selectedDraft)}
-                          className="inline-flex !h-8 !min-h-0 items-center gap-1.5 !rounded-[5px] bg-[#06122E] px-3 font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
-                        >
-                          <Send className="h-3.5 w-3.5" />
-                          Resume &amp; Send
-                        </button>
+                )
+              ) : messages.length === 0 ? (
+                <p className="p-6 text-center text-xs text-slate-500">No messages in this folder.</p>
+              ) : (
+                <ul className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {messages.map((m) => {
+                    const isSelected = selectedMsg?.id === m.id;
+                    const isOutgoing =
+                      activeFolder?.name === "Sent" ||
+                      (mailboxEmail &&
+                        m.from_addr.toLowerCase() === mailboxEmail.toLowerCase());
+                    const toList = (m.to_addrs ?? "")
+                      .split(",")
+                      .map((s) => s.trim())
+                      .filter(Boolean);
+                    const ccList = (m.cc_addrs ?? "")
+                      .split(",")
+                      .map((s) => s.trim())
+                      .filter(Boolean);
+                    const allRecipients = [...toList, ...ccList];
+                    const displayAddr = isOutgoing
+                      ? toList[0] || ccList[0] || m.from_addr
+                      : m.from_addr;
+                    const meLower = (mailboxEmail ?? "").toLowerCase();
+                    const isMeCc =
+                      !isOutgoing &&
+                      Boolean(meLower) &&
+                      ccList.some((c) => c.toLowerCase() === meLower) &&
+                      !toList.some((t) => t.toLowerCase() === meLower);
+                    const extraRecipientsCount = isOutgoing
+                      ? Math.max(0, allRecipients.length - 1)
+                      : Math.max(0, allRecipients.length - 1);
+                    const formattedTime = m.received_at
+                      ? new Date(m.received_at).toLocaleDateString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                      })
+                      : "";
+                    return (
+                      <li key={m.id}>
                         <button
                           type="button"
                           data-card-btn="true"
                           onClick={async () => {
-                            await fetch(`/api/v1/mail/drafts/${selectedDraft.id}`, {
-                              method: "DELETE",
-                            });
-                            setSelectedDraft(null);
-                            await loadDrafts();
+                            setSelectedMsg(m);
+                            setSelectedBody(null);
+                            setThreadMessages([]);
+                            setAllowRemoteImages(false);
+                            const detail = await fetch(`/api/v1/mail/messages/${m.id}`).then((r) =>
+                              r.json()
+                            );
+                            if (detail.success) {
+                              setAttachments(detail.data.attachments ?? []);
+                              setSelectedBody({
+                                text_body: String(detail.data.message?.text_body ?? m.snippet ?? ""),
+                                html_body: String(detail.data.message?.html_body ?? ""),
+                                to_addrs: String(detail.data.message?.to_addrs ?? m.to_addrs ?? ""),
+                                cc_addrs: String(detail.data.message?.cc_addrs ?? m.cc_addrs ?? ""),
+                              });
+                              const tMsgs: ThreadMessage[] = Array.isArray(detail.data.thread_messages)
+                                ? detail.data.thread_messages
+                                : [];
+                              setThreadMessages(tMsgs);
+                              const nextExpanded: Record<string, boolean> = {};
+                              tMsgs.forEach((tm, idx) => {
+                                nextExpanded[tm.id] = tMsgs.length <= 4 || idx === tMsgs.length - 1 || tm.id === m.id;
+                              });
+                              setExpandedThreadIds(nextExpanded);
+                              setShowQuotedIds({});
+                            }
+                            if (!m.is_read) {
+                              await fetch(`/api/v1/mail/messages/${m.id}/read`, {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ is_read: true }),
+                              });
+                              await loadMessages();
+                              await loadFolders();
+                            }
                           }}
-                          className="!h-8 !min-h-0 !rounded-[5px] border border-rose-200 px-3 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/40"
+                          className={`flex w-full items-start gap-3 !rounded-none border-l-2 px-4 py-3 text-left text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/70 ${isSelected
+                            ? "border-l-[#06122E] bg-slate-50/90 dark:border-l-[#67F5FF] dark:bg-slate-900/90"
+                            : "border-l-transparent"
+                            }`}
                         >
-                          Delete Draft
+                          <div className="mt-0.5">
+                            <SenderAvatar
+                              email={displayAddr}
+                              messageId={m.id}
+                              version={isOutgoing ? avatarVersion : m.avatar_v || avatarVersion}
+                              size="sm"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`truncate ${m.is_read
+                                  ? "font-medium text-slate-600 dark:text-slate-300"
+                                  : "font-bold text-slate-900 dark:text-white"
+                                  }`}
+                              >
+                                {!m.is_read && (
+                                  <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-cyan-500 align-middle" />
+                                )}
+                                {displayAddr}
+                              </span>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                {isMeCc && (
+                                  <span
+                                    title="You were CC'd on this email"
+                                    className="rounded-[4px] border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
+                                  >
+                                    CC
+                                  </span>
+                                )}
+                                {isOutgoing && ccList.length > 0 && (
+                                  <span className="rounded-[4px] border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300">
+                                    CC {ccList.length}
+                                  </span>
+                                )}
+                                {extraRecipientsCount > 0 && (
+                                  <span
+                                    title={allRecipients.join(", ")}
+                                    className="rounded-[4px] bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                  >
+                                    +{extraRecipientsCount}
+                                  </span>
+                                )}
+                                {(m.attachment_count ?? 0) > 0 && (
+                                  <Paperclip className="h-3 w-3 text-slate-400" />
+                                )}
+                                <span className="text-[11px] text-slate-400">{formattedTime}</span>
+                                <Star
+                                  className={`h-3.5 w-3.5 ${m.is_starred ? "fill-amber-400 text-amber-400" : "text-slate-300"
+                                    }`}
+                                />
+                              </div>
+                            </div>
+                            <div
+                              className={`mt-0.5 truncate ${m.is_read
+                                ? "font-medium text-slate-700 dark:text-slate-200"
+                                : "font-semibold text-slate-950 dark:text-white"
+                                }`}
+                            >
+                              {m.subject || "(No subject)"}
+                            </div>
+                            <div className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                              {m.snippet}
+                            </div>
+                          </div>
                         </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            {/* Reading Pane */}
+            <main className="min-h-0 overflow-y-auto bg-slate-50 p-5 dark:bg-slate-950">
+              {activeFolder?.name === "Drafts" && selectedDraft ? (
+                <div className="space-y-4 rounded-[5px] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-[4px] border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                          Draft v{selectedDraft.version}
+                        </span>
+                        <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                          {selectedDraft.subject || "(No subject)"}
+                        </h2>
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+                        <span>To: {selectedDraft.to_addrs || "(none)"}</span>
+                        {selectedDraft.cc_addrs && <span>Cc: {selectedDraft.cc_addrs}</span>}
+                        {selectedDraft.bcc_addrs && <span>Bcc: {selectedDraft.bcc_addrs}</span>}
                       </div>
                     </div>
-                    <div className="min-h-[160px] whitespace-pre-wrap rounded-[5px] border border-slate-100 bg-slate-50/50 p-4 text-xs leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-800/30 dark:text-slate-200">
-                      {selectedDraft.text_body || "(Empty draft message)"}
+                    <div className="flex items-center gap-2 text-xs">
+                      <button
+                        type="button"
+                        data-card-btn="true"
+                        onClick={() => openDraftInCompose(selectedDraft)}
+                        className="inline-flex !h-8 !min-h-0 items-center gap-1.5 !rounded-[5px] bg-[#06122E] px-3 font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        Resume &amp; Send
+                      </button>
+                      <button
+                        type="button"
+                        data-card-btn="true"
+                        onClick={async () => {
+                          await fetch(`/api/v1/mail/drafts/${selectedDraft.id}`, {
+                            method: "DELETE",
+                          });
+                          setSelectedDraft(null);
+                          await loadDrafts();
+                        }}
+                        className="!h-8 !min-h-0 !rounded-[5px] border border-rose-200 px-3 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/40"
+                      >
+                        Delete Draft
+                      </button>
                     </div>
                   </div>
-                ) : !selectedMsg ? (
-                  <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-slate-400">
-                    <Mail className="h-8 w-8 text-slate-300 dark:text-slate-700" />
-                    <span>Select a message to read</span>
+                  <div className="min-h-[160px] whitespace-pre-wrap rounded-[5px] border border-slate-100 bg-slate-50/50 p-4 text-xs leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-800/30 dark:text-slate-200">
+                    {selectedDraft.text_body || "(Empty draft message)"}
                   </div>
-                ) : (
-                  <div className="space-y-4 rounded-[5px] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                    <div className="space-y-2.5 border-b border-slate-100 pb-4 dark:border-slate-800">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                          <h2 className="truncate text-base font-semibold text-slate-900 dark:text-white">
-                            {selectedMsg.subject || "(No subject)"}
-                          </h2>
-                          {(() => {
-                            const me = mailboxEmail.toLowerCase();
-                            const toStr = (selectedBody?.to_addrs || selectedMsg.to_addrs || "").toLowerCase();
-                            const ccStr = (selectedBody?.cc_addrs || selectedMsg.cc_addrs || "").toLowerCase();
-                            const isCc = ccStr.split(",").some((s) => s.trim() === me) && !toStr.split(",").some((s) => s.trim() === me);
-                            if (!isCc) return null;
-                            return (
-                              <span className="rounded-[4px] border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300">
-                                CC&apos;d to you
-                              </span>
-                            );
-                          })()}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                </div>
+              ) : !selectedMsg ? (
+                <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-slate-400">
+                  <Mail className="h-8 w-8 text-slate-300 dark:text-slate-700" />
+                  <span>Select a message to read</span>
+                </div>
+              ) : (
+                <div className="space-y-4 rounded-[5px] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <div className="space-y-2.5 border-b border-slate-100 pb-4 dark:border-slate-800">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                        <h2 className="truncate text-base font-semibold text-slate-900 dark:text-white">
+                          {selectedMsg.subject || "(No subject)"}
+                        </h2>
+                        {(() => {
+                          const me = mailboxEmail.toLowerCase();
+                          const toStr = (selectedBody?.to_addrs || selectedMsg.to_addrs || "").toLowerCase();
+                          const ccStr = (selectedBody?.cc_addrs || selectedMsg.cc_addrs || "").toLowerCase();
+                          const isCc = ccStr.split(",").some((s) => s.trim() === me) && !toStr.split(",").some((s) => s.trim() === me);
+                          if (!isCc) return null;
+                          return (
+                            <span className="rounded-[4px] border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300">
+                              CC&apos;d to you
+                            </span>
+                          );
+                        })()}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
                         <button
                           type="button"
                           data-card-btn="true"
@@ -1838,730 +1833,726 @@ export function WebmailClient({
                         </button>
                       </div>
                     </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                          <SenderAvatar
-                            email={selectedMsg.from_addr}
-                            messageId={selectedMsg.id}
-                            version={selectedMsg.avatar_v || avatarVersion}
-                            size="md"
-                          />
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                        <SenderAvatar
+                          email={selectedMsg.from_addr}
+                          messageId={selectedMsg.id}
+                          version={selectedMsg.avatar_v || avatarVersion}
+                          size="md"
+                        />
+                        <span>
+                          From:{" "}
+                          <strong className="font-medium text-slate-700 dark:text-slate-300">
+                            {selectedMsg.from_addr}
+                          </strong>
+                        </span>
+                        {(selectedBody?.to_addrs || selectedMsg.to_addrs || mailboxEmail) && (
                           <span>
-                            From:{" "}
+                            To:{" "}
                             <strong className="font-medium text-slate-700 dark:text-slate-300">
-                              {selectedMsg.from_addr}
+                              {selectedBody?.to_addrs || selectedMsg.to_addrs || mailboxEmail}
                             </strong>
                           </span>
-                          {(selectedBody?.to_addrs || selectedMsg.to_addrs || mailboxEmail) && (
-                            <span>
-                              To:{" "}
-                              <strong className="font-medium text-slate-700 dark:text-slate-300">
-                                {selectedBody?.to_addrs || selectedMsg.to_addrs || mailboxEmail}
-                              </strong>
-                            </span>
-                          )}
-                          {(selectedBody?.cc_addrs || selectedMsg.cc_addrs) && (
-                            <span className="inline-flex flex-wrap items-center gap-1 rounded-[4px] border border-amber-200 bg-amber-50/70 px-2 py-0.5 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-                              <span className="font-bold">Cc:</span>
-                              {(selectedBody?.cc_addrs || selectedMsg.cc_addrs || "")
-                                .split(",")
-                                .map((s) => s.trim())
-                                .filter(Boolean)
-                                .map((addr, idx, arr) => (
-                                  <strong
-                                    key={`${addr}-${idx}`}
-                                    className={
-                                      addr.toLowerCase() === mailboxEmail.toLowerCase()
-                                        ? "font-bold underline decoration-amber-400"
-                                        : "font-medium"
-                                    }
-                                  >
-                                    {addr}
-                                    {idx < arr.length - 1 ? "," : ""}
-                                  </strong>
-                                ))}
-                            </span>
-                          )}
-                        </div>
-                        {selectedMsg.received_at && (
-                          <span className="text-[11px] text-slate-400">
-                            {new Date(selectedMsg.received_at).toLocaleString()}
+                        )}
+                        {(selectedBody?.cc_addrs || selectedMsg.cc_addrs) && (
+                          <span className="inline-flex flex-wrap items-center gap-1 rounded-[4px] border border-amber-200 bg-amber-50/70 px-2 py-0.5 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                            <span className="font-bold">Cc:</span>
+                            {(selectedBody?.cc_addrs || selectedMsg.cc_addrs || "")
+                              .split(",")
+                              .map((s) => s.trim())
+                              .filter(Boolean)
+                              .map((addr, idx, arr) => (
+                                <strong
+                                  key={`${addr}-${idx}`}
+                                  className={
+                                    addr.toLowerCase() === mailboxEmail.toLowerCase()
+                                      ? "font-bold underline decoration-amber-400"
+                                      : "font-medium"
+                                  }
+                                >
+                                  {addr}
+                                  {idx < arr.length - 1 ? "," : ""}
+                                </strong>
+                              ))}
                           </span>
                         )}
                       </div>
+                      {selectedMsg.received_at && (
+                        <span className="text-[11px] text-slate-400">
+                          {new Date(selectedMsg.received_at).toLocaleString()}
+                        </span>
+                      )}
                     </div>
+                  </div>
 
-                    {/* Conversation Thread Tree or Single Message Preview */}
-                    {threadMessages.length > 1 ? (
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                          <span>Conversation Thread ({threadMessages.length} messages)</span>
-                          <button
-                            type="button"
-                            data-card-btn="true"
-                            onClick={() => {
-                              const allOpen = threadMessages.every((tm) => expandedThreadIds[tm.id]);
-                              const next: Record<string, boolean> = {};
-                              threadMessages.forEach((tm, idx) => {
-                                next[tm.id] = allOpen ? idx === threadMessages.length - 1 : true;
-                              });
-                              setExpandedThreadIds(next);
-                            }}
-                            className="!h-6 !min-h-0 !rounded-[4px] border border-slate-200 px-2 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
-                          >
-                            {threadMessages.every((tm) => expandedThreadIds[tm.id])
-                              ? "Collapse Older"
-                              : "Expand All"}
-                          </button>
-                        </div>
-
-                        <div className="relative ml-3 space-y-3 border-l-2 border-cyan-500/35 pl-5">
-                          {threadMessages.map((tm, idx) => {
-                            const isOpen = expandedThreadIds[tm.id] ?? idx === threadMessages.length - 1;
-                            const isCurrent = tm.id === selectedMsg.id;
-                            const parts = splitQuotedReply(tm.text_body || tm.snippet || "");
-                            const showQuoted = Boolean(showQuotedIds[tm.id]);
-                            return (
-                              <div
-                                key={tm.id}
-                                className={`relative rounded-[5px] border transition ${
-                                  isCurrent
-                                    ? "border-cyan-300 bg-white shadow-xs dark:border-cyan-500/40 dark:bg-slate-900"
-                                    : "border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/60"
-                                }`}
-                              >
-                                {/* Tree Node Dot */}
-                                <span
-                                  className={`absolute -left-[27px] top-4 h-2.5 w-2.5 rounded-full ring-4 ring-white dark:ring-slate-900 ${
-                                    isCurrent ? "bg-cyan-500" : "bg-slate-300 dark:bg-slate-600"
-                                  }`}
-                                />
-                                <button
-                                  type="button"
-                                  data-card-btn="true"
-                                  onClick={() =>
-                                    setExpandedThreadIds((prev) => ({
-                                      ...prev,
-                                      [tm.id]: !isOpen,
-                                    }))
-                                  }
-                                  className="flex w-full items-center justify-between gap-3 !rounded-[5px] px-4 py-2.5 text-left"
-                                >
-                                  <div className="flex min-w-0 items-center gap-2.5">
-                                    <SenderAvatar
-                                      email={tm.from_addr}
-                                      messageId={tm.id}
-                                      version={avatarVersion}
-                                      size="sm"
-                                    />
-                                    <div className="min-w-0">
-                                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                                        <span className="truncate font-semibold text-slate-900 dark:text-white">
-                                          {tm.from_addr}
-                                        </span>
-                                        <span className="rounded-[4px] bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                          {tm.folder_name || "Mail"}
-                                        </span>
-                                        {tm.to_addrs && (
-                                          <span className="truncate text-[11px] text-slate-500">
-                                            → {tm.to_addrs}
-                                          </span>
-                                        )}
-                                      </div>
-                                      {!isOpen && (
-                                        <p className="mt-0.5 truncate text-[11px] text-slate-500">
-                                          {parts.mainText || tm.snippet}
-                                        </p>
-                                      )}
-                                    </div>
-                                  </div>
-                                  <span className="shrink-0 text-[11px] text-slate-400">
-                                    {tm.received_at ? new Date(tm.received_at).toLocaleString() : ""}
-                                  </span>
-                                </button>
-
-                                {isOpen && (
-                                  <div className="border-t border-slate-100 px-4 py-3 text-xs leading-relaxed text-slate-800 dark:border-slate-800 dark:text-slate-200">
-                                    {tm.html_body ? (
-                                      <iframe
-                                        title={`Thread message ${idx + 1}`}
-                                        sandbox=""
-                                        srcDoc={sanitizeEmailHtml(tm.html_body, { allowRemoteImages })}
-                                        className="h-56 w-full rounded-[5px] border border-slate-100 bg-white dark:border-slate-800"
-                                      />
-                                    ) : (
-                                      <div className="whitespace-pre-wrap">
-                                        {parts.mainText || tm.snippet}
-                                      </div>
-                                    )}
-                                    {parts.quotedText && (
-                                      <div className="mt-2.5">
-                                        <button
-                                          type="button"
-                                          data-card-btn="true"
-                                          onClick={() =>
-                                            setShowQuotedIds((prev) => ({
-                                              ...prev,
-                                              [tm.id]: !showQuoted,
-                                            }))
-                                          }
-                                          className="!h-6 !min-h-0 !rounded-[4px] border border-slate-200 bg-slate-50 px-2 text-[11px] font-medium text-slate-500 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
-                                        >
-                                          {showQuoted ? "Hide quoted text" : "••• Show quoted text"}
-                                        </button>
-                                        {showQuoted && (
-                                          <div className="mt-2 border-l-2 border-slate-200 pl-3 text-[11px] text-slate-500 whitespace-pre-wrap dark:border-slate-700 dark:text-slate-400">
-                                            {parts.quotedHeader && (
-                                              <div className="mb-1 font-medium text-slate-600 dark:text-slate-300">
-                                                {parts.quotedHeader}
-                                              </div>
-                                            )}
-                                            {parts.quotedText}
-                                          </div>
-                                        )}
-                                      </div>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
+                  {/* Conversation Thread Tree or Single Message Preview */}
+                  {threadMessages.length > 1 ? (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        <span>Conversation Thread ({threadMessages.length} messages)</span>
+                        <button
+                          type="button"
+                          data-card-btn="true"
+                          onClick={() => {
+                            const allOpen = threadMessages.every((tm) => expandedThreadIds[tm.id]);
+                            const next: Record<string, boolean> = {};
+                            threadMessages.forEach((tm, idx) => {
+                              next[tm.id] = allOpen ? idx === threadMessages.length - 1 : true;
+                            });
+                            setExpandedThreadIds(next);
+                          }}
+                          className="!h-6 !min-h-0 !rounded-[4px] border border-slate-200 px-2 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                        >
+                          {threadMessages.every((tm) => expandedThreadIds[tm.id])
+                            ? "Collapse Older"
+                            : "Expand All"}
+                        </button>
                       </div>
-                    ) : selectedBody?.html_body ? (
-                      <iframe
-                        title="Email Content"
-                        sandbox=""
-                        srcDoc={sanitizeEmailHtml(selectedBody.html_body, {
-                          allowRemoteImages,
-                        })}
-                        className="h-72 w-full rounded-[5px] border border-slate-100 bg-white dark:border-slate-800"
-                      />
-                    ) : (
-                      (() => {
-                        const parts = splitQuotedReply(
-                          selectedBody?.text_body || selectedMsg.snippet || ""
-                        );
-                        return (
-                          <div className="space-y-3 rounded-[5px] border border-slate-100 bg-white p-4 text-xs leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
-                            <div className="whitespace-pre-wrap">{parts.mainText}</div>
-                            {parts.quotedText && (
-                              <div className="relative ml-2 border-l-2 border-cyan-500/35 pl-4 pt-1">
-                                <span className="absolute -left-[5px] top-2 h-2 w-2 rounded-full bg-slate-300 dark:bg-slate-600" />
-                                {parts.quotedHeader && (
-                                  <div className="mb-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                    {parts.quotedHeader}
-                                  </div>
-                                )}
-                                <div className="rounded-[5px] border border-slate-100 bg-slate-50/70 p-3 text-[11px] text-slate-600 whitespace-pre-wrap dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300">
-                                  {parts.quotedText}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()
-                    )}
 
-                    {attachments.length > 0 && (
-                      <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                          <Paperclip className="h-3.5 w-3.5" />
-                          Attachments ({attachments.length})
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {attachments.map((att) => (
+                      <div className="relative ml-3 space-y-3 border-l-2 border-cyan-500/35 pl-5">
+                        {threadMessages.map((tm, idx) => {
+                          const isOpen = expandedThreadIds[tm.id] ?? idx === threadMessages.length - 1;
+                          const isCurrent = tm.id === selectedMsg.id;
+                          const parts = splitQuotedReply(tm.text_body || tm.snippet || "");
+                          const showQuoted = Boolean(showQuotedIds[tm.id]);
+                          return (
                             <div
-                              key={att.id}
-                              className="inline-flex items-center overflow-hidden rounded-[5px] border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
+                              key={tm.id}
+                              className={`relative rounded-[5px] border transition ${isCurrent
+                                ? "border-cyan-300 bg-white shadow-xs dark:border-cyan-500/40 dark:bg-slate-900"
+                                : "border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/60"
+                                }`}
                             >
+                              {/* Tree Node Dot */}
+                              <span
+                                className={`absolute -left-[27px] top-4 h-2.5 w-2.5 rounded-full ring-4 ring-white dark:ring-slate-900 ${isCurrent ? "bg-cyan-500" : "bg-slate-300 dark:bg-slate-600"
+                                  }`}
+                              />
                               <button
                                 type="button"
                                 data-card-btn="true"
-                                onClick={() => setPreviewAttachment(att)}
-                                className="inline-flex !h-8 !min-h-0 items-center gap-2 !rounded-none px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700/60"
+                                onClick={() =>
+                                  setExpandedThreadIds((prev) => ({
+                                    ...prev,
+                                    [tm.id]: !isOpen,
+                                  }))
+                                }
+                                className="flex w-full items-center justify-between gap-3 !rounded-[5px] px-4 py-2.5 text-left"
                               >
-                                <Eye className="h-3.5 w-3.5 text-cyan-600 dark:text-[#67F5FF]" />
-                                <span>{att.filename}</span>
-                                <span className="text-[11px] text-slate-400">
-                                  ({att.size_bytes >= 1024 * 1024
-                                    ? `${(att.size_bytes / (1024 * 1024)).toFixed(1)} MB`
-                                    : `${Math.max(1, Math.round(att.size_bytes / 1024))} KB`})
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                  <SenderAvatar
+                                    email={tm.from_addr}
+                                    messageId={tm.id}
+                                    version={avatarVersion}
+                                    size="sm"
+                                  />
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                                      <span className="truncate font-semibold text-slate-900 dark:text-white">
+                                        {tm.from_addr}
+                                      </span>
+                                      <span className="rounded-[4px] bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                        {tm.folder_name || "Mail"}
+                                      </span>
+                                      {tm.to_addrs && (
+                                        <span className="truncate text-[11px] text-slate-500">
+                                          → {tm.to_addrs}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {!isOpen && (
+                                      <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                                        {parts.mainText || tm.snippet}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                                <span className="shrink-0 text-[11px] text-slate-400">
+                                  {tm.received_at ? new Date(tm.received_at).toLocaleString() : ""}
                                 </span>
                               </button>
-                              <button
-                                type="button"
-                                data-icon-btn="true"
-                                onClick={() => downloadAttachment(att)}
-                                title={`Download ${att.filename}`}
-                                className="!h-8 !w-8 !min-h-0 !rounded-none border-l border-slate-200 px-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-700/60 dark:hover:text-white"
-                              >
-                                <Download className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </main>
-            </div>
-          )}
 
-          {/* Attachment Preview Modal */}
-          {previewAttachment && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[1px]">
-              <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-[5px] border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
-                  <div className="min-w-0">
-                    <h3 className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                      {previewAttachment.filename}
-                    </h3>
-                    <p className="text-[11px] text-slate-500">
-                      {previewAttachment.content_type} ·{" "}
-                      {previewAttachment.size_bytes >= 1024 * 1024
-                        ? `${(previewAttachment.size_bytes / (1024 * 1024)).toFixed(1)} MB`
-                        : `${Math.max(1, Math.round(previewAttachment.size_bytes / 1024))} KB`}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                              {isOpen && (
+                                <div className="border-t border-slate-100 px-4 py-3 text-xs leading-relaxed text-slate-800 dark:border-slate-800 dark:text-slate-200">
+                                  {tm.html_body ? (
+                                    <iframe
+                                      title={`Thread message ${idx + 1}`}
+                                      sandbox=""
+                                      srcDoc={sanitizeEmailHtml(tm.html_body, { allowRemoteImages })}
+                                      className="h-56 w-full rounded-[5px] border border-slate-100 bg-white dark:border-slate-800"
+                                    />
+                                  ) : (
+                                    <div className="whitespace-pre-wrap">
+                                      {parts.mainText || tm.snippet}
+                                    </div>
+                                  )}
+                                  {parts.quotedText && (
+                                    <div className="mt-2.5">
+                                      <button
+                                        type="button"
+                                        data-card-btn="true"
+                                        onClick={() =>
+                                          setShowQuotedIds((prev) => ({
+                                            ...prev,
+                                            [tm.id]: !showQuoted,
+                                          }))
+                                        }
+                                        className="!h-6 !min-h-0 !rounded-[4px] border border-slate-200 bg-slate-50 px-2 text-[11px] font-medium text-slate-500 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
+                                      >
+                                        {showQuoted ? "Hide quoted text" : "••• Show quoted text"}
+                                      </button>
+                                      {showQuoted && (
+                                        <div className="mt-2 border-l-2 border-slate-200 pl-3 text-[11px] text-slate-500 whitespace-pre-wrap dark:border-slate-700 dark:text-slate-400">
+                                          {parts.quotedHeader && (
+                                            <div className="mb-1 font-medium text-slate-600 dark:text-slate-300">
+                                              {parts.quotedHeader}
+                                            </div>
+                                          )}
+                                          {parts.quotedText}
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : selectedBody?.html_body ? (
+                    <iframe
+                      title="Email Content"
+                      sandbox=""
+                      srcDoc={sanitizeEmailHtml(selectedBody.html_body, {
+                        allowRemoteImages,
+                      })}
+                      className="h-72 w-full rounded-[5px] border border-slate-100 bg-white dark:border-slate-800"
+                    />
+                  ) : (
+                    (() => {
+                      const parts = splitQuotedReply(
+                        selectedBody?.text_body || selectedMsg.snippet || ""
+                      );
+                      return (
+                        <div className="space-y-3 rounded-[5px] border border-slate-100 bg-white p-4 text-xs leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
+                          <div className="whitespace-pre-wrap">{parts.mainText}</div>
+                          {parts.quotedText && (
+                            <div className="relative ml-2 border-l-2 border-cyan-500/35 pl-4 pt-1">
+                              <span className="absolute -left-[5px] top-2 h-2 w-2 rounded-full bg-slate-300 dark:bg-slate-600" />
+                              {parts.quotedHeader && (
+                                <div className="mb-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                  {parts.quotedHeader}
+                                </div>
+                              )}
+                              <div className="rounded-[5px] border border-slate-100 bg-slate-50/70 p-3 text-[11px] text-slate-600 whitespace-pre-wrap dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300">
+                                {parts.quotedText}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()
+                  )}
+
+                  {attachments.length > 0 && (
+                    <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        <Paperclip className="h-3.5 w-3.5" />
+                        Attachments ({attachments.length})
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {attachments.map((att) => (
+                          <div
+                            key={att.id}
+                            className="inline-flex items-center overflow-hidden rounded-[5px] border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
+                          >
+                            <button
+                              type="button"
+                              data-card-btn="true"
+                              onClick={() => setPreviewAttachment(att)}
+                              className="inline-flex !h-8 !min-h-0 items-center gap-2 !rounded-none px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700/60"
+                            >
+                              <Eye className="h-3.5 w-3.5 text-cyan-600 dark:text-[#67F5FF]" />
+                              <span>{att.filename}</span>
+                              <span className="text-[11px] text-slate-400">
+                                ({att.size_bytes >= 1024 * 1024
+                                  ? `${(att.size_bytes / (1024 * 1024)).toFixed(1)} MB`
+                                  : `${Math.max(1, Math.round(att.size_bytes / 1024))} KB`})
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              data-icon-btn="true"
+                              onClick={() => downloadAttachment(att)}
+                              title={`Download ${att.filename}`}
+                              className="!h-8 !w-8 !min-h-0 !rounded-none border-l border-slate-200 px-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-700/60 dark:hover:text-white"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </main>
+          </div>
+        )}
+
+        {/* Attachment Preview Modal */}
+        {previewAttachment && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[1px]">
+            <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-[5px] border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                    {previewAttachment.filename}
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    {previewAttachment.content_type} ·{" "}
+                    {previewAttachment.size_bytes >= 1024 * 1024
+                      ? `${(previewAttachment.size_bytes / (1024 * 1024)).toFixed(1)} MB`
+                      : `${Math.max(1, Math.round(previewAttachment.size_bytes / 1024))} KB`}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    data-card-btn="true"
+                    onClick={() => downloadAttachment(previewAttachment)}
+                    className="inline-flex !h-8 !min-h-0 items-center gap-1.5 !rounded-[5px] bg-[#06122E] px-3 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Download
+                  </button>
+                  <button
+                    type="button"
+                    data-icon-btn="true"
+                    onClick={() => setPreviewAttachment(null)}
+                    className="!h-8 !w-8 !min-h-0 !rounded-[5px] border border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                  >
+                    <X className="h-4 w-4 text-slate-500" />
+                  </button>
+                </div>
+              </div>
+              <div className="flex flex-1 items-center justify-center overflow-auto bg-slate-100 p-4 dark:bg-slate-950">
+                {previewAttachment.content_type.startsWith("image/") &&
+                  previewAttachment.content_type !== "image/svg+xml" ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`/api/v1/mail/attachments/${previewAttachment.id}?inline=1`}
+                    alt={previewAttachment.filename}
+                    className="max-h-[75vh] max-w-full rounded-[5px] object-contain shadow"
+                  />
+                ) : previewAttachment.content_type === "application/pdf" ? (
+                  <iframe
+                    title={previewAttachment.filename}
+                    src={`/api/v1/mail/attachments/${previewAttachment.id}?inline=1`}
+                    className="h-[75vh] w-full rounded-[5px] border border-slate-200 bg-white dark:border-slate-800"
+                  />
+                ) : previewAttachment.content_type.startsWith("video/") ? (
+                  <video
+                    controls
+                    src={`/api/v1/mail/attachments/${previewAttachment.id}?inline=1`}
+                    className="max-h-[75vh] max-w-full rounded-[5px] bg-black"
+                  />
+                ) : previewAttachment.content_type.startsWith("audio/") ? (
+                  <audio
+                    controls
+                    src={`/api/v1/mail/attachments/${previewAttachment.id}?inline=1`}
+                    className="w-full max-w-md"
+                  />
+                ) : previewAttachment.content_type === "text/plain" ||
+                  previewAttachment.content_type === "text/csv" ||
+                  previewAttachment.content_type === "application/json" ? (
+                  <iframe
+                    title={previewAttachment.filename}
+                    src={`/api/v1/mail/attachments/${previewAttachment.id}?inline=1`}
+                    className="h-[70vh] w-full rounded-[5px] border border-slate-200 bg-white dark:border-slate-800"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center gap-3 py-12 text-center text-xs text-slate-500">
+                    <Paperclip className="h-10 w-10 text-slate-400" />
+                    <p>Preview is not available for {previewAttachment.content_type}.</p>
                     <button
                       type="button"
                       data-card-btn="true"
                       onClick={() => downloadAttachment(previewAttachment)}
-                      className="inline-flex !h-8 !min-h-0 items-center gap-1.5 !rounded-[5px] bg-[#06122E] px-3 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                      className="inline-flex !h-9 !min-h-0 items-center gap-1.5 !rounded-[5px] bg-[#06122E] px-4 font-semibold text-[#67F5FF]"
                     >
                       <Download className="h-3.5 w-3.5" />
-                      Download
-                    </button>
-                    <button
-                      type="button"
-                      data-icon-btn="true"
-                      onClick={() => setPreviewAttachment(null)}
-                      className="!h-8 !w-8 !min-h-0 !rounded-[5px] border border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
-                    >
-                      <X className="h-4 w-4 text-slate-500" />
+                      Download File
                     </button>
                   </div>
-                </div>
-                <div className="flex flex-1 items-center justify-center overflow-auto bg-slate-100 p-4 dark:bg-slate-950">
-                  {previewAttachment.content_type.startsWith("image/") &&
-                  previewAttachment.content_type !== "image/svg+xml" ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={`/api/v1/mail/attachments/${previewAttachment.id}?inline=1`}
-                      alt={previewAttachment.filename}
-                      className="max-h-[75vh] max-w-full rounded-[5px] object-contain shadow"
-                    />
-                  ) : previewAttachment.content_type === "application/pdf" ? (
-                    <iframe
-                      title={previewAttachment.filename}
-                      src={`/api/v1/mail/attachments/${previewAttachment.id}?inline=1`}
-                      className="h-[75vh] w-full rounded-[5px] border border-slate-200 bg-white dark:border-slate-800"
-                    />
-                  ) : previewAttachment.content_type.startsWith("video/") ? (
-                    <video
-                      controls
-                      src={`/api/v1/mail/attachments/${previewAttachment.id}?inline=1`}
-                      className="max-h-[75vh] max-w-full rounded-[5px] bg-black"
-                    />
-                  ) : previewAttachment.content_type.startsWith("audio/") ? (
-                    <audio
-                      controls
-                      src={`/api/v1/mail/attachments/${previewAttachment.id}?inline=1`}
-                      className="w-full max-w-md"
-                    />
-                  ) : previewAttachment.content_type === "text/plain" ||
-                    previewAttachment.content_type === "text/csv" ||
-                    previewAttachment.content_type === "application/json" ? (
-                    <iframe
-                      title={previewAttachment.filename}
-                      src={`/api/v1/mail/attachments/${previewAttachment.id}?inline=1`}
-                      className="h-[70vh] w-full rounded-[5px] border border-slate-200 bg-white dark:border-slate-800"
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center gap-3 py-12 text-center text-xs text-slate-500">
-                      <Paperclip className="h-10 w-10 text-slate-400" />
-                      <p>Preview is not available for {previewAttachment.content_type}.</p>
-                      <button
-                        type="button"
-                        data-card-btn="true"
-                        onClick={() => downloadAttachment(previewAttachment)}
-                        className="inline-flex !h-9 !min-h-0 items-center gap-1.5 !rounded-[5px] bg-[#06122E] px-4 font-semibold text-[#67F5FF]"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        Download File
-                      </button>
-                    </div>
-                  )}
-                </div>
+                )}
               </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {/* Compose Modal */}
-          {composeOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-              <div className="w-full max-w-xl rounded-[5px] border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
-                  <div>
-                    <h2 className="text-sm font-semibold">Compose Message</h2>
-                    <p className="text-[11px] text-slate-500">
-                      Local mailboxes deliver immediately to INBOX; external domains queue via SMTP.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    data-icon-btn="true"
-                    onClick={async () => {
-                      await saveDraftNow(false);
-                      setComposeOpen(false);
-                    }}
-                    title="Save draft & close"
-                    className="!h-7 !w-7 !min-h-0 !rounded-[5px] hover:bg-slate-100 dark:hover:bg-slate-800"
-                  >
-                    <X className="h-4 w-4 text-slate-400" />
-                  </button>
-                </div>
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    setSending(true);
-                    try {
-                      const fd = new FormData();
-                      fd.append("to", composeForm.to);
-                      fd.append("cc", composeForm.cc);
-                      fd.append("bcc", composeForm.bcc);
-                      fd.append("subject", composeForm.subject);
-                      fd.append("text_body", composeForm.text_body);
-                      if (composeForm.in_reply_to) {
-                        fd.append("in_reply_to", composeForm.in_reply_to);
-                      }
-                      for (const f of composeFiles) {
-                        fd.append("files", f);
-                      }
-                      const idempotencyKey =
-                        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-                          ? crypto.randomUUID()
-                          : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
-                      const res = await fetch("/api/v1/mail/send", {
-                        method: "POST",
-                        headers: {
-                          "Idempotency-Key": idempotencyKey,
-                        },
-                        body: fd,
-                      });
-                      const data = await res.json();
-                      if (data.success) {
-                        if (draftState?.id) {
-                          await fetch(`/api/v1/mail/drafts/${draftState.id}`, {
-                            method: "DELETE",
-                          }).catch(() => {});
-                          setDraftState(null);
-                          setSelectedDraft(null);
-                          await loadDrafts();
-                        }
-                        setComposeOpen(false);
-                        setComposeForm({ to: "", cc: "", bcc: "", subject: "", text_body: "", in_reply_to: "" });
-                        setShowCc(false);
-                        setShowBcc(false);
-                        setComposeFiles([]);
-                        const { local_delivered, queued_external, trace_id, attachments_count } = data.data;
-                        const parts: string[] = [];
-                        if (local_delivered > 0) parts.push(`Delivered to ${local_delivered} local INBOX`);
-                        if (queued_external > 0) parts.push(`Queued ${queued_external} outbound`);
-                        if (attachments_count > 0) parts.push(`${attachments_count} attachment(s)`);
-                        setStatusMsg(`${parts.join(" · ") || "Sent"} (trace ${trace_id})`);
-                        await loadFolders();
-                        await loadMessages();
-                      } else {
-                        setStatusMsg(data.error?.message ?? "Send failed.");
-                      }
-                    } finally {
-                      setSending(false);
-                    }
-                  }}
-                  className="mt-4 space-y-3 text-xs"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <div className="min-w-0 flex-1">
-                        <EmailTagInput
-                          label="To"
-                          required
-                          value={composeForm.to}
-                          onChange={(next) => setComposeForm({ ...composeForm, to: next })}
-                          placeholder="Type email and press Enter (e.g. user@pingdart.local)"
-                          suggestions={recipientSuggestions}
-                          avatarVersion={avatarVersion}
-                        />
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <button
-                          type="button"
-                          data-card-btn="true"
-                          onClick={() => setShowCc((v) => !v)}
-                          className={`!h-8 !min-h-0 !rounded-[5px] border px-2.5 text-[11px] font-semibold transition ${
-                            showCc
-                              ? "border-cyan-300 bg-cyan-50 text-[#0891b2] dark:border-cyan-500/40 dark:bg-cyan-500/15 dark:text-[#67F5FF]"
-                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                          }`}
-                        >
-                          {showCc ? "CC" : "+ CC"}
-                        </button>
-                        <button
-                          type="button"
-                          data-card-btn="true"
-                          onClick={() => setShowBcc((v) => !v)}
-                          className={`!h-8 !min-h-0 !rounded-[5px] border px-2.5 text-[11px] font-semibold transition ${
-                            showBcc
-                              ? "border-cyan-300 bg-cyan-50 text-[#0891b2] dark:border-cyan-500/40 dark:bg-cyan-500/15 dark:text-[#67F5FF]"
-                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                          }`}
-                        >
-                          {showBcc ? "BCC" : "+ BCC"}
-                        </button>
-                      </div>
-                    </div>
-                    {showCc && (
-                      <EmailTagInput
-                        label="CC"
-                        value={composeForm.cc}
-                        onChange={(next) => setComposeForm({ ...composeForm, cc: next })}
-                        placeholder="Optional CC (press Enter for multiple)"
-                        suggestions={recipientSuggestions}
-                        avatarVersion={avatarVersion}
-                      />
-                    )}
-                    {showBcc && (
-                      <EmailTagInput
-                        label="BCC"
-                        value={composeForm.bcc}
-                        onChange={(next) => setComposeForm({ ...composeForm, bcc: next })}
-                        placeholder="Optional BCC (press Enter for multiple)"
-                        suggestions={recipientSuggestions}
-                        avatarVersion={avatarVersion}
-                      />
-                    )}
-                  </div>
-                  <input
-                    type="text"
-                    required
-                    value={composeForm.subject}
-                    onChange={(e) => setComposeForm({ ...composeForm, subject: e.target.value })}
-                    placeholder="Subject"
-                    className="w-full rounded-[5px] border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
-                  />
-                  <textarea
-                    rows={7}
-                    value={composeForm.text_body}
-                    onChange={(e) => setComposeForm({ ...composeForm, text_body: e.target.value })}
-                    placeholder="Write your message..."
-                    className="w-full rounded-[5px] border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
-                  />
-
-                  {/* File Attachments Picker */}
-                  <div className="space-y-2 rounded-[5px] border border-dashed border-slate-200 bg-slate-50/70 p-2.5 dark:border-slate-700 dark:bg-slate-800/40">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                        <Paperclip className="h-3.5 w-3.5" />
-                        <span>Attach Files</span>
-                        <input
-                          type="file"
-                          multiple
-                          className="hidden"
-                          onChange={(e) => {
-                            const selected = Array.from(e.target.files ?? []);
-                            if (selected.length > 0) {
-                              setComposeFiles((prev) => [...prev, ...selected]);
-                            }
-                            e.target.value = "";
-                          }}
-                        />
-                      </label>
-                      <span className="text-[11px] text-slate-400">
-                        Max 25 MB total · {composeFiles.length} file(s) attached
-                      </span>
-                    </div>
-                    {composeFiles.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {composeFiles.map((file, idx) => (
-                          <span
-                            key={`${file.name}-${idx}`}
-                            className="inline-flex items-center gap-1.5 rounded-[5px] border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                          >
-                            <Paperclip className="h-3 w-3 text-slate-400" />
-                            <span className="max-w-[160px] truncate">{file.name}</span>
-                            <span className="text-slate-400">
-                              ({Math.max(1, Math.round(file.size / 1024))} KB)
-                            </span>
-                            <button
-                              type="button"
-                              data-icon-btn="true"
-                              onClick={() =>
-                                setComposeFiles((prev) => prev.filter((_, i) => i !== idx))
-                              }
-                              className="!h-4 !w-4 !min-h-0 !rounded-[3px] text-slate-400 hover:text-rose-500"
-                            >
-                              <X className="h-3 w-3" />
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center justify-between pt-2">
-                    <button
-                      type="button"
-                      data-card-btn="true"
-                      onClick={() => saveDraftNow(false)}
-                      className="!h-9 !min-h-0 !rounded-[5px] border border-slate-200 px-3 font-medium dark:border-slate-700"
-                    >
-                      Save Draft
-                    </button>
-                    <button
-                      type="submit"
-                      data-card-btn="true"
-                      disabled={sending}
-                      className="inline-flex !h-9 !min-h-0 items-center gap-1.5 !rounded-[5px] bg-[#06122E] px-5 font-semibold text-[#67F5FF] hover:bg-[#0c214e] disabled:opacity-60 dark:bg-[#67F5FF] dark:text-[#06122E]"
-                    >
-                      {sending ? (
-                        <>
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          Sending...
-                        </>
-                      ) : (
-                        <>
-                          <Send className="h-3.5 w-3.5" />
-                          Send Message
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Right-Side Workspace Apps Slide-Over Drawer */}
-      {appsDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div
-            onClick={() => setAppsDrawerOpen(false)}
-            className="fixed inset-0 bg-slate-950/45 backdrop-blur-[2px] transition-opacity"
-          />
-          <aside className="relative z-10 flex h-full w-80 max-w-[90vw] flex-col justify-between border-l border-slate-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-[#06131c]">
-            <div className="space-y-5 overflow-y-auto pr-1">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-white/10">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#06122E] text-[#67F5FF]">
-                    <LayoutGrid className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                      PingMail Apps
-                    </h3>
-                    <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                      {mailboxEmail}
-                    </p>
-                  </div>
+        {/* Compose Modal */}
+        {composeOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+            <div className="w-full max-w-xl rounded-[5px] border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+                <div>
+                  <h2 className="text-sm font-semibold">Compose Message</h2>
+                  <p className="text-[11px] text-slate-500">
+                    Local mailboxes deliver immediately to INBOX; external domains queue via SMTP.
+                  </p>
                 </div>
                 <button
                   type="button"
-                  data-icon-btn
-                  onClick={() => setAppsDrawerOpen(false)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10"
+                  data-icon-btn="true"
+                  onClick={async () => {
+                    await saveDraftNow(false);
+                    setComposeOpen(false);
+                  }}
+                  title="Save draft & close"
+                  className="!h-7 !w-7 !min-h-0 !rounded-[5px] hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-4 w-4 text-slate-400" />
                 </button>
               </div>
-
-              <div>
-                <div className="mb-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Productivity Suite
-                </div>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {(
-                    [
-                      { key: "mail", label: "Mail", desc: "Inbox & SMTP", Icon: Mail },
-                      { key: "contacts", label: "Contacts", desc: "Directory & CSV", Icon: Users },
-                      { key: "calendar", label: "Calendar", desc: "Events & ICS", Icon: Calendar },
-                      { key: "tasks", label: "Tasks", desc: "Kanban & Lists", Icon: CheckSquare },
-                      { key: "drive", label: "Drive", desc: "Files & Shares", Icon: FolderOpen },
-                      { key: "notifications", label: "Alerts", desc: "Notifications", Icon: Bell },
-                    ] as const
-                  ).map(({ key, label, desc, Icon }) => (
-                    <button
-                      key={key}
-                      type="button"
-                      data-card-btn
-                      onClick={() => {
-                        navigateSubView(key);
-                        setAppsDrawerOpen(false);
-                      }}
-                      className={`group flex flex-col gap-2 !rounded-[5px] border p-3 text-left transition ${subView === key
-                          ? "border-[#0891b2] bg-cyan-50/50 dark:border-[#67F5FF] dark:bg-cyan-500/10"
-                          : "border-slate-200 bg-slate-50/70 hover:border-[#0891b2] hover:bg-white dark:border-white/10 dark:bg-[#0b1d29] dark:hover:border-[#67F5FF]"
-                        }`}
-                    >
-                      <div className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#06122E] text-[#67F5FF] transition group-hover:scale-105">
-                        <Icon className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-slate-900 dark:text-white">
-                          {label}
-                        </div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                          {desc}
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <div className="mb-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Coming Soon
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      { label: "Team Chat", Icon: MessageSquare },
-                      { label: "Invoices", Icon: FileText },
-                      { label: "AI Assistant", Icon: Sparkles },
-                    ] as const
-                  ).map(({ label, Icon }) => (
-                    <div
-                      key={label}
-                      className="flex items-center gap-2 rounded-[8px] border border-dashed border-slate-200 px-3 py-2 opacity-55 dark:border-white/10"
-                    >
-                      <Icon className="h-3.5 w-3.5 text-slate-400" />
-                      <span className="text-[11px] font-semibold text-slate-500">
-                        {label}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="border-t border-slate-100 pt-4 dark:border-white/10">
-              <a
-                href="/workspace"
-                onClick={() => setAppsDrawerOpen(false)}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#06122E] px-4 py-2.5 text-xs font-semibold text-[#67F5FF] transition hover:bg-[#0c214e]"
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setSending(true);
+                  try {
+                    const fd = new FormData();
+                    fd.append("to", composeForm.to);
+                    fd.append("cc", composeForm.cc);
+                    fd.append("bcc", composeForm.bcc);
+                    fd.append("subject", composeForm.subject);
+                    fd.append("text_body", composeForm.text_body);
+                    if (composeForm.in_reply_to) {
+                      fd.append("in_reply_to", composeForm.in_reply_to);
+                    }
+                    for (const f of composeFiles) {
+                      fd.append("files", f);
+                    }
+                    const idempotencyKey =
+                      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+                        ? crypto.randomUUID()
+                        : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+                    const res = await fetch("/api/v1/mail/send", {
+                      method: "POST",
+                      headers: {
+                        "Idempotency-Key": idempotencyKey,
+                      },
+                      body: fd,
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                      if (draftState?.id) {
+                        await fetch(`/api/v1/mail/drafts/${draftState.id}`, {
+                          method: "DELETE",
+                        }).catch(() => { });
+                        setDraftState(null);
+                        setSelectedDraft(null);
+                        await loadDrafts();
+                      }
+                      setComposeOpen(false);
+                      setComposeForm({ to: "", cc: "", bcc: "", subject: "", text_body: "", in_reply_to: "" });
+                      setShowCc(false);
+                      setShowBcc(false);
+                      setComposeFiles([]);
+                      const { local_delivered, queued_external, trace_id, attachments_count } = data.data;
+                      const parts: string[] = [];
+                      if (local_delivered > 0) parts.push(`Delivered to ${local_delivered} local INBOX`);
+                      if (queued_external > 0) parts.push(`Queued ${queued_external} outbound`);
+                      if (attachments_count > 0) parts.push(`${attachments_count} attachment(s)`);
+                      setStatusMsg(`${parts.join(" · ") || "Sent"} (trace ${trace_id})`);
+                      await loadFolders();
+                      await loadMessages();
+                    } else {
+                      setStatusMsg(data.error?.message ?? "Send failed.");
+                    }
+                  } finally {
+                    setSending(false);
+                  }
+                }}
+                className="mt-4 space-y-3 text-xs"
               >
-                Open Workspace Hub <ArrowRight className="h-3.5 w-3.5" />
-              </a>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <EmailTagInput
+                        label="To"
+                        required
+                        value={composeForm.to}
+                        onChange={(next) => setComposeForm({ ...composeForm, to: next })}
+                        placeholder="Type email and press Enter (e.g. user@pingdart.local)"
+                        suggestions={recipientSuggestions}
+                        avatarVersion={avatarVersion}
+                      />
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        data-card-btn="true"
+                        onClick={() => setShowCc((v) => !v)}
+                        className={`!h-8 !min-h-0 !rounded-[5px] border px-2.5 text-[11px] font-semibold transition ${showCc
+                          ? "border-cyan-300 bg-cyan-50 text-[#0891b2] dark:border-cyan-500/40 dark:bg-cyan-500/15 dark:text-[#67F5FF]"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                          }`}
+                      >
+                        {showCc ? "CC" : "+ CC"}
+                      </button>
+                      <button
+                        type="button"
+                        data-card-btn="true"
+                        onClick={() => setShowBcc((v) => !v)}
+                        className={`!h-8 !min-h-0 !rounded-[5px] border px-2.5 text-[11px] font-semibold transition ${showBcc
+                          ? "border-cyan-300 bg-cyan-50 text-[#0891b2] dark:border-cyan-500/40 dark:bg-cyan-500/15 dark:text-[#67F5FF]"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                          }`}
+                      >
+                        {showBcc ? "BCC" : "+ BCC"}
+                      </button>
+                    </div>
+                  </div>
+                  {showCc && (
+                    <EmailTagInput
+                      label="CC"
+                      value={composeForm.cc}
+                      onChange={(next) => setComposeForm({ ...composeForm, cc: next })}
+                      placeholder="Optional CC (press Enter for multiple)"
+                      suggestions={recipientSuggestions}
+                      avatarVersion={avatarVersion}
+                    />
+                  )}
+                  {showBcc && (
+                    <EmailTagInput
+                      label="BCC"
+                      value={composeForm.bcc}
+                      onChange={(next) => setComposeForm({ ...composeForm, bcc: next })}
+                      placeholder="Optional BCC (press Enter for multiple)"
+                      suggestions={recipientSuggestions}
+                      avatarVersion={avatarVersion}
+                    />
+                  )}
+                </div>
+                <input
+                  type="text"
+                  required
+                  value={composeForm.subject}
+                  onChange={(e) => setComposeForm({ ...composeForm, subject: e.target.value })}
+                  placeholder="Subject"
+                  className="w-full rounded-[5px] border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                />
+                <textarea
+                  rows={7}
+                  value={composeForm.text_body}
+                  onChange={(e) => setComposeForm({ ...composeForm, text_body: e.target.value })}
+                  placeholder="Write your message..."
+                  className="w-full rounded-[5px] border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                />
+
+                {/* File Attachments Picker */}
+                <div className="space-y-2 rounded-[5px] border border-dashed border-slate-200 bg-slate-50/70 p-2.5 dark:border-slate-700 dark:bg-slate-800/40">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      <Paperclip className="h-3.5 w-3.5" />
+                      <span>Attach Files</span>
+                      <input
+                        type="file"
+                        multiple
+                        className="hidden"
+                        onChange={(e) => {
+                          const selected = Array.from(e.target.files ?? []);
+                          if (selected.length > 0) {
+                            setComposeFiles((prev) => [...prev, ...selected]);
+                          }
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                    <span className="text-[11px] text-slate-400">
+                      Max 25 MB total · {composeFiles.length} file(s) attached
+                    </span>
+                  </div>
+                  {composeFiles.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {composeFiles.map((file, idx) => (
+                        <span
+                          key={`${file.name}-${idx}`}
+                          className="inline-flex items-center gap-1.5 rounded-[5px] border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                        >
+                          <Paperclip className="h-3 w-3 text-slate-400" />
+                          <span className="max-w-[160px] truncate">{file.name}</span>
+                          <span className="text-slate-400">
+                            ({Math.max(1, Math.round(file.size / 1024))} KB)
+                          </span>
+                          <button
+                            type="button"
+                            data-icon-btn="true"
+                            onClick={() =>
+                              setComposeFiles((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="!h-4 !w-4 !min-h-0 !rounded-[3px] text-slate-400 hover:text-rose-500"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between pt-2">
+                  <button
+                    type="button"
+                    data-card-btn="true"
+                    onClick={() => saveDraftNow(false)}
+                    className="!h-9 !min-h-0 !rounded-[5px] border border-slate-200 px-3 font-medium dark:border-slate-700"
+                  >
+                    Save Draft
+                  </button>
+                  <button
+                    type="submit"
+                    data-card-btn="true"
+                    disabled={sending}
+                    className="inline-flex !h-9 !min-h-0 items-center gap-1.5 !rounded-[5px] bg-[#06122E] px-5 font-semibold text-[#67F5FF] hover:bg-[#0c214e] disabled:opacity-60 dark:bg-[#67F5FF] dark:text-[#06122E]"
+                  >
+                    {sending ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Sending...
+                      </>
+                    ) : (
+                      <>
+                        <Send className="h-3.5 w-3.5" />
+                        Send Message
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
             </div>
-          </aside>
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </div>
-  );
+
+    {/* Right-Side Workspace Apps Slide-Over Drawer */}
+    {appsDrawerOpen && (
+      <div className="fixed inset-0 z-50 flex justify-end">
+        <div
+          onClick={() => setAppsDrawerOpen(false)}
+          className="fixed inset-0 bg-slate-950/45 backdrop-blur-[2px] transition-opacity"
+        />
+        <aside className="relative z-10 flex h-full w-80 max-w-[90vw] flex-col justify-between border-l border-slate-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-[#06131c]">
+          <div className="space-y-5 overflow-y-auto pr-1">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-white/10">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#06122E] text-[#67F5FF]">
+                  <LayoutGrid className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    PingMail Apps
+                  </h3>
+                  <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                    {mailboxEmail}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                data-icon-btn
+                onClick={() => setAppsDrawerOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div>
+              <div className="mb-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Productivity Suite
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(
+                  [
+                    { key: "mail", label: "Mail", desc: "Inbox & SMTP", Icon: Mail },
+                    { key: "contacts", label: "Contacts", desc: "Directory & CSV", Icon: Users },
+                    { key: "calendar", label: "Calendar", desc: "Events & ICS", Icon: Calendar },
+                    { key: "tasks", label: "Tasks", desc: "Kanban & Lists", Icon: CheckSquare },
+                    { key: "drive", label: "Drive", desc: "Files & Shares", Icon: FolderOpen },
+                    { key: "notifications", label: "Alerts", desc: "Notifications", Icon: Bell },
+                  ] as const
+                ).map(({ key, label, desc, Icon }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    data-card-btn
+                    onClick={() => {
+                      navigateSubView(key);
+                      setAppsDrawerOpen(false);
+                    }}
+                    className={`group flex flex-col gap-2 !rounded-[5px] border p-3 text-left transition ${subView === key
+                      ? "border-[#0891b2] bg-cyan-50/50 dark:border-[#67F5FF] dark:bg-cyan-500/10"
+                      : "border-slate-200 bg-slate-50/70 hover:border-[#0891b2] hover:bg-white dark:border-white/10 dark:bg-[#0b1d29] dark:hover:border-[#67F5FF]"
+                      }`}
+                  >
+                    <div className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#06122E] text-[#67F5FF] transition group-hover:scale-105">
+                      <Icon className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-slate-900 dark:text-white">
+                        {label}
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                        {desc}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Coming Soon
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    { label: "Team Chat", Icon: MessageSquare },
+                    { label: "Invoices", Icon: FileText },
+                    { label: "AI Assistant", Icon: Sparkles },
+                  ] as const
+                ).map(({ label, Icon }) => (
+                  <div
+                    key={label}
+                    className="flex items-center gap-2 rounded-[8px] border border-dashed border-slate-200 px-3 py-2 opacity-55 dark:border-white/10"
+                  >
+                    <Icon className="h-3.5 w-3.5 text-slate-400" />
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="border-t border-slate-100 pt-4 dark:border-white/10">
+            <a
+              href="/workspace"
+              onClick={() => setAppsDrawerOpen(false)}
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#06122E] px-4 py-2.5 text-xs font-semibold text-[#67F5FF] transition hover:bg-[#0c214e]"
+            >
+              Open Workspace Hub <ArrowRight className="h-3.5 w-3.5" />
+            </a>
+          </div>
+        </aside>
+      </div>
+    )}
+  </div>
+);
 }
