@@ -465,7 +465,7 @@ export function WorkspaceContactsApp({
 
       {tab === "import" && (
         <div className="space-y-4 rounded-[10px] border border-slate-200 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-[#0b1d29]">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <select
               value={importFormat}
               onChange={(e) => setImportFormat(e.target.value as "csv" | "vcard")}
@@ -474,6 +474,43 @@ export function WorkspaceContactsApp({
               <option value="csv">CSV (Name,Email,Phone,Company)</option>
               <option value="vcard">vCard (.vcf)</option>
             </select>
+            <label className="flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-200">
+              <Upload className="h-3.5 w-3.5" />
+              Choose File (.csv / .vcf)
+              <input
+                type="file"
+                accept=".csv,.vcf,text/csv,text/vcard"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  if (file.name.toLowerCase().endsWith(".vcf")) {
+                    setImportFormat("vcard");
+                  } else {
+                    setImportFormat("csv");
+                  }
+                  setImportText(await file.text());
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                if (importFormat === "vcard") {
+                  setImportText(
+                    `BEGIN:VCARD\nVERSION:3.0\nFN:Aarav Sharma\nEMAIL:aarav@pingdart.com\nTEL:+91-9876543210\nORG:PingDart\nTITLE:Product Lead\nEND:VCARD\nBEGIN:VCARD\nVERSION:3.0\nFN:Priya Nair\nEMAIL:priya@tech2day.io\nTEL:+91-9811223344\nORG:Tech2Day\nTITLE:Engineering Manager\nEND:VCARD`
+                  );
+                } else {
+                  setImportText(
+                    `Name,Email,Phone,Company,Job Title,Notes\nAarav Sharma,aarav@pingdart.com,+91-9876543210,PingDart,Product Lead,Key product contact\nPriya Nair,priya@tech2day.io,+91-9811223344,Tech2Day,Engineering Manager,Backend & infrastructure\nVikram Patel,vikram@acmecloud.com,+1-555-0148,Acme Cloud,Solutions Architect,Enterprise partner`
+                  );
+                }
+              }}
+              className="border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-200"
+            >
+              Load Demo Sample
+            </button>
             <button
               type="button"
               onClick={async () => {
