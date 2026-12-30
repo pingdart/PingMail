@@ -75,12 +75,26 @@ export default function HomePage() {
     mail_engine: string;
     version: string;
   } | null>(null);
+  const [setupCompleted, setSetupCompleted] = useState<boolean | null>(null);
+  const [setupForm, setSetupForm] = useState({
+    mail_hostname: "mail.company.com",
+    admin_email: "admin@company.com",
+    admin_display_name: "Administrator",
+    admin_password: "",
+  });
+  const [setupMsg, setSetupMsg] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/v1/server/health")
       .then((r) => r.json())
       .then((res) => {
         if (res?.success) setHealth(res.data);
+      })
+      .catch(() => {});
+    fetch("/api/v1/setup")
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.success) setSetupCompleted(Boolean(res.data.setup_completed));
       })
       .catch(() => {});
   }, []);
@@ -266,13 +280,92 @@ export default function HomePage() {
       )}
 
       {mode === "setup" && (
-        <main className="mx-auto w-full max-w-3xl flex-1 p-6">
+        <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 p-6">
           <div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-            <h1 className="text-lg font-semibold">Setup Wizard — P0 Bootstrap</h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Guided Docker installation, environment validation, and forward-only MySQL 8 initialization.
-            </p>
-            <ol className="mt-6 space-y-3 text-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <h1 className="text-lg font-semibold">Setup Wizard — P0 Bootstrap</h1>
+                <p className="mt-1 text-sm text-slate-500">
+                  Forward-only MySQL 8 migrations, Argon2id admin creation, and irreversible setup lock.
+                </p>
+              </div>
+              {setupCompleted && (
+                <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                  Setup Locked
+                </span>
+              )}
+            </div>
+
+            {!setupCompleted ? (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setSetupMsg(null);
+                  const res = await fetch("/api/v1/setup", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(setupForm),
+                  });
+                  const data = await res.json();
+                  if (data.success) {
+                    setSetupCompleted(true);
+                    setSetupMsg("Installation completed and locked.");
+                  } else {
+                    setSetupMsg(data.error?.message ?? "Setup failed.");
+                  }
+                }}
+                className="mt-5 grid gap-3 sm:grid-cols-2"
+              >
+                <input
+                  type="text"
+                  required
+                  value={setupForm.mail_hostname}
+                  onChange={(e) => setSetupForm({ ...setupForm, mail_hostname: e.target.value })}
+                  placeholder="Mail Hostname (mail.company.com)"
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800"
+                />
+                <input
+                  type="email"
+                  required
+                  value={setupForm.admin_email}
+                  onChange={(e) => setSetupForm({ ...setupForm, admin_email: e.target.value })}
+                  placeholder="Admin Email"
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800"
+                />
+                <input
+                  type="text"
+                  required
+                  value={setupForm.admin_display_name}
+                  onChange={(e) => setSetupForm({ ...setupForm, admin_display_name: e.target.value })}
+                  placeholder="Display Name"
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800"
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={12}
+                  value={setupForm.admin_password}
+                  onChange={(e) => setSetupForm({ ...setupForm, admin_password: e.target.value })}
+                  placeholder="Admin Password (min 12 chars)"
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800"
+                />
+                <div className="flex items-center justify-between sm:col-span-2">
+                  <span className="text-xs text-slate-500">{setupMsg ?? ""}</span>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-500"
+                  >
+                    Initialize & Lock Setup
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
+                Setup is complete and locked. Use the Admin login to manage domains and mailboxes.
+              </p>
+            )}
+
+            <ol className="mt-6 space-y-2 text-sm">
               {[
                 "Environment & Outbound Port 25 Validation",
                 "Server & Mail Hostname Configuration",
@@ -283,7 +376,7 @@ export default function HomePage() {
               ].map((step, i) => (
                 <li
                   key={step}
-                  className="flex items-center gap-3 rounded-lg border border-slate-100 px-4 py-3 dark:border-slate-800"
+                  className="flex items-center gap-3 rounded-lg border border-slate-100 px-4 py-2.5 dark:border-slate-800"
                 >
                   <CheckCircle2 className="h-4 w-4 text-indigo-500" />
                   <span className="font-medium">
