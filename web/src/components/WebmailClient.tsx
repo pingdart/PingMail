@@ -1101,7 +1101,7 @@ export function WebmailClient({
 
       <div className="flex min-h-0 flex-1 flex-col md:flex-row md:overflow-hidden">
         {/* Midnight Navy Webmail Sidebar matching Admin Panel */}
-        <aside className="flex w-full shrink-0 flex-col justify-between bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-5 text-white md:h-full md:min-h-0 md:w-64 md:overflow-y-auto md:overscroll-contain">
+        <aside className="sidebar-scroll flex w-full shrink-0 flex-col justify-between bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-5 text-white md:h-full md:min-h-0 md:w-64 md:overflow-y-auto md:overscroll-contain">
           <div>
             <button
               type="button"
