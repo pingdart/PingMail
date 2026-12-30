@@ -1,14 +1,33 @@
 "use client";
 
-import { Activity, Globe, HardDrive, Mail, Settings, Shield } from "lucide-react";
+import {
+  Activity,
+  Award,
+  FileText,
+  Globe,
+  HardDrive,
+  Key,
+  Lock,
+  Mail,
+  Send,
+  Server,
+  Settings,
+  Users,
+} from "lucide-react";
 
 export type AdminSection =
   | "overview"
   | "domains"
   | "mailboxes"
+  | "queue"
+  | "server"
+  | "security"
   | "quotas"
-  | "license"
-  | "system";
+  | "system"
+  | "logs"
+  | "api"
+  | "admins"
+  | "license";
 
 interface AdminSidebarProps {
   user: {
@@ -21,17 +40,45 @@ interface AdminSidebarProps {
   mailEngineStatus?: string;
 }
 
-const NAV_ITEMS: readonly {
-  key: AdminSection;
-  label: string;
-  icon: typeof Activity;
+const NAV_GROUPS: readonly {
+  title: string;
+  items: readonly { key: AdminSection; label: string; icon: typeof Activity }[];
 }[] = [
-  { key: "overview", label: "Overview", icon: Activity },
-  { key: "domains", label: "Domains & DNS", icon: Globe },
-  { key: "mailboxes", label: "Mailboxes", icon: Mail },
-  { key: "quotas", label: "Storage & Quotas", icon: HardDrive },
-  { key: "license", label: "Licensing", icon: Shield },
-  { key: "system", label: "System & Backups", icon: Settings },
+  {
+    title: "Overview",
+    items: [{ key: "overview", label: "Dashboard", icon: Activity }],
+  },
+  {
+    title: "Mail Management",
+    items: [
+      { key: "domains", label: "Domains & DNS", icon: Globe },
+      { key: "mailboxes", label: "Mailboxes & Routing", icon: Mail },
+      { key: "queue", label: "Mail Queue & Tracking", icon: Send },
+    ],
+  },
+  {
+    title: "Server & Security",
+    items: [
+      { key: "server", label: "SMTP / IMAP / SSL", icon: Server },
+      { key: "security", label: "Firewall, Spam & AV", icon: Lock },
+    ],
+  },
+  {
+    title: "Storage & Recovery",
+    items: [
+      { key: "quotas", label: "Storage & Quotas", icon: HardDrive },
+      { key: "system", label: "Backups & Settings", icon: Settings },
+    ],
+  },
+  {
+    title: "Operations & Admin",
+    items: [
+      { key: "logs", label: "Logs & Audit Trail", icon: FileText },
+      { key: "api", label: "API Keys & Webhooks", icon: Key },
+      { key: "admins", label: "Admins & Roles", icon: Users },
+      { key: "license", label: "Licensing & Plans", icon: Award },
+    ],
+  },
 ];
 
 export function AdminSidebar({
@@ -60,26 +107,32 @@ export function AdminSidebar({
           </div>
         </div>
 
-        <div className="mt-5 px-2 text-[10px] font-semibold uppercase tracking-wider text-cyan-200/60">
-          Control Plane
-        </div>
-        <nav className="mt-2 space-y-1">
-          {NAV_ITEMS.map(({ key, label, icon: NavIcon }) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => onSelectSection(key)}
-              className={`flex w-full items-center gap-3 rounded-[8px] px-3 py-2.5 text-left text-xs font-semibold transition ${
-                activeSection === key
-                  ? "bg-white/12 text-[#67F5FF] shadow-sm"
-                  : "text-slate-200/80 hover:bg-white/5 hover:text-white"
-              }`}
-            >
-              <NavIcon className="h-4 w-4 shrink-0" />
-              <span className="truncate">{label}</span>
-            </button>
+        <div className="mt-5 space-y-4">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title}>
+              <div className="px-2 text-[10px] font-semibold uppercase tracking-wider text-cyan-200/55">
+                {group.title}
+              </div>
+              <nav className="mt-1.5 space-y-1">
+                {group.items.map(({ key, label, icon: NavIcon }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => onSelectSection(key)}
+                    className={`flex w-full items-center gap-3 rounded-[8px] px-3 py-2 text-left text-xs font-semibold transition ${
+                      activeSection === key
+                        ? "bg-white/12 text-[#67F5FF] shadow-sm"
+                        : "text-slate-200/80 hover:bg-white/5 hover:text-white"
+                    }`}
+                  >
+                    <NavIcon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{label}</span>
+                  </button>
+                ))}
+              </nav>
+            </div>
           ))}
-        </nav>
+        </div>
       </div>
 
       <div className="mt-6 space-y-2 border-t border-white/10 pt-4 text-[11px] text-cyan-200/80">

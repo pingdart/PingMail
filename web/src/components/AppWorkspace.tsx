@@ -26,10 +26,16 @@ import {
   Activity,
 } from "lucide-react";
 import { AdminSidebar, type AdminSection } from "@/components/AdminSidebar";
+import { AdminsPanel } from "@/components/AdminsPanel";
+import { ApiKeysPanel } from "@/components/ApiKeysPanel";
 import { DomainManager } from "@/components/DomainManager";
 import { LicensePanel } from "@/components/LicensePanel";
+import { LogsPanel } from "@/components/LogsPanel";
 import { MailboxQuotaPanel } from "@/components/MailboxQuotaPanel";
 import { MailboxRoutingPanel } from "@/components/MailboxRoutingPanel";
+import { MailQueuePanel } from "@/components/MailQueuePanel";
+import { SecurityPanel } from "@/components/SecurityPanel";
+import { ServerConfigPanel } from "@/components/ServerConfigPanel";
 import { SystemOpsPanel } from "@/components/SystemOpsPanel";
 import { WebmailClient } from "@/components/WebmailClient";
 
@@ -151,9 +157,15 @@ const ADMIN_ROUTES: Record<AdminSection, string> = {
   overview: "/admin",
   domains: "/admin/domains",
   mailboxes: "/admin/mailboxes",
+  queue: "/admin/queue",
+  server: "/admin/server",
+  security: "/admin/security",
   quotas: "/admin/quotas",
-  license: "/admin/license",
   system: "/admin/system",
+  logs: "/admin/logs",
+  api: "/admin/api",
+  admins: "/admin/admins",
+  license: "/admin/license",
 };
 
 const MODE_ROUTES: Record<WorkspaceMode, string> = {
@@ -1079,9 +1091,15 @@ export function AppWorkspace({
 
               {adminSection === "domains" && <DomainManager />}
               {adminSection === "mailboxes" && <MailboxRoutingPanel />}
+              {adminSection === "queue" && <MailQueuePanel />}
+              {adminSection === "server" && <ServerConfigPanel />}
+              {adminSection === "security" && <SecurityPanel />}
               {adminSection === "quotas" && <MailboxQuotaPanel />}
-              {adminSection === "license" && <LicensePanel />}
               {adminSection === "system" && <SystemOpsPanel />}
+              {adminSection === "logs" && <LogsPanel />}
+              {adminSection === "api" && <ApiKeysPanel />}
+              {adminSection === "admins" && <AdminsPanel />}
+              {adminSection === "license" && <LicensePanel />}
             </div>
           </main>
         </div>
