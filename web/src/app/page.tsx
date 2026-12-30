@@ -47,9 +47,33 @@ interface HealthData {
 
 interface OverviewData {
   domains_total: number;
+  domains_verified?: number;
+  dkim_active_keys?: number;
   mailboxes_total: number;
   mailboxes_active: number;
+  aliases_total?: number;
+  forwarding_active?: number;
+  storage_used_bytes?: number;
+  storage_quota_bytes?: number;
+  messages_total?: number;
   queue: { pending?: number; delivering?: number; dlq?: number } | null;
+  queue_db?: {
+    pending: number;
+    delivering: number;
+    delivered: number;
+    failed: number;
+    dlq: number;
+  };
+  auth_24h?: { successes: number; failures: number };
+  backups?: { total: number; last_backup_at: string | null };
+  license_edition?: string;
+  recent_audit?: { id: string; action: string; target_type: string; created_at: string }[];
+  runtime?: {
+    uptime_seconds: number;
+    rss_mb: number;
+    system_mem_pct: number;
+    load_1m: number;
+  };
   migrations: { version: string; status: string; applied_at: string }[];
 }
 
@@ -722,34 +746,195 @@ export default function HomePage() {
                     </div>
                   </section>
 
-                  <section className="grid gap-4 sm:grid-cols-3">
-                    <div className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
-                      <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        Domains &amp; Mailboxes
+                  {/* 6-Card Platform & Infrastructure Metrics */}
+                  <section>
+                    <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Platform &amp; Infrastructure Metrics
+                    </h2>
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {/* 1. Domains & DKIM */}
+                      <div className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+                        <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+                          <span>Domains &amp; DKIM</span>
+                          <Globe className="h-4 w-4 text-[#0891b2] dark:text-[#67F5FF]" />
+                        </div>
+                        <div className="mt-2 text-xl font-bold text-[#06122E] dark:text-white">
+                          {overview ? `${overview.domains_total} domains` : "—"}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          {overview
+                            ? `${overview.domains_verified ?? 0} DNS verified · ${overview.dkim_active_keys ?? 0} active DKIM keys`
+                            : "Loading..."}
+                        </div>
                       </div>
-                      <div className="mt-2 text-lg font-bold text-[#06122E] dark:text-[#67F5FF]">
-                        {overview
-                          ? `${overview.domains_total} domains · ${overview.mailboxes_active}/${overview.mailboxes_total} active`
-                          : "Loading..."}
+
+                      {/* 2. Mailboxes & Routing */}
+                      <div className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+                        <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+                          <span>Mailboxes &amp; Routing</span>
+                          <Mail className="h-4 w-4 text-[#0891b2] dark:text-[#67F5FF]" />
+                        </div>
+                        <div className="mt-2 text-xl font-bold text-[#06122E] dark:text-white">
+                          {overview
+                            ? `${overview.mailboxes_active}/${overview.mailboxes_total} active`
+                            : "—"}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          {overview
+                            ? `${overview.aliases_total ?? 0} aliases · ${overview.forwarding_active ?? 0} active forwards`
+                            : "Loading..."}
+                        </div>
+                      </div>
+
+                      {/* 3. Storage & Messages */}
+                      <div className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+                        <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+                          <span>Storage &amp; Messages</span>
+                          <HardDrive className="h-4 w-4 text-[#0891b2] dark:text-[#67F5FF]" />
+                        </div>
+                        <div className="mt-2 text-xl font-bold text-[#06122E] dark:text-white">
+                          {overview
+                            ? `${((overview.storage_used_bytes ?? 0) / (1024 * 1024)).toFixed(1)} MB`
+                            : "—"}
+                        </div>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+                          <div
+                            className="h-full rounded-full bg-[#0891b2]"
+                            style={{
+                              width: `${
+                                overview?.storage_quota_bytes
+                                  ? Math.min(
+                                      100,
+                                      Math.round(
+                                        ((overview.storage_used_bytes ?? 0) /
+                                          overview.storage_quota_bytes) *
+                                          100
+                                      )
+                                    )
+                                  : 0
+                              }%`,
+                            }}
+                          />
+                        </div>
+                        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          {overview
+                            ? `${overview.messages_total ?? 0} messages · ${((overview.storage_quota_bytes ?? 0) / (1024 * 1024 * 1024)).toFixed(1)} GB quota`
+                            : "Loading..."}
+                        </div>
+                      </div>
+
+                      {/* 4. Mail Queue & Delivery */}
+                      <div className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+                        <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+                          <span>Mail Queue &amp; Delivery</span>
+                          <RefreshCw className="h-4 w-4 text-[#0891b2] dark:text-[#67F5FF]" />
+                        </div>
+                        <div className="mt-2 text-xl font-bold text-[#06122E] dark:text-white">
+                          {overview?.queue
+                            ? `${overview.queue.pending ?? 0} pending`
+                            : overview?.queue_db
+                            ? `${overview.queue_db.pending + overview.queue_db.delivering} queued`
+                            : "—"}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          {overview?.queue_db
+                            ? `Delivered ${overview.queue_db.delivered} · Failed ${overview.queue_db.failed} · DLQ ${overview.queue_db.dlq}`
+                            : "Loading..."}
+                        </div>
+                      </div>
+
+                      {/* 5. Security & Licensing (24h) */}
+                      <div className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+                        <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+                          <span>Security (24h) &amp; License</span>
+                          <Shield className="h-4 w-4 text-[#0891b2] dark:text-[#67F5FF]" />
+                        </div>
+                        <div className="mt-2 text-xl font-bold capitalize text-[#06122E] dark:text-white">
+                          {overview ? `${overview.license_edition ?? "free"} edition` : "—"}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          {overview?.auth_24h
+                            ? `${overview.auth_24h.successes} sign-ins · ${overview.auth_24h.failures} failed attempts`
+                            : "Loading..."}
+                        </div>
+                      </div>
+
+                      {/* 6. Server Runtime */}
+                      <div className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+                        <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+                          <span>Server Runtime</span>
+                          <Activity className="h-4 w-4 text-[#0891b2] dark:text-[#67F5FF]" />
+                        </div>
+                        <div className="mt-2 text-xl font-bold text-[#06122E] dark:text-white">
+                          {overview?.runtime
+                            ? `Load ${overview.runtime.load_1m} · RAM ${overview.runtime.system_mem_pct}%`
+                            : "—"}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          {overview?.runtime
+                            ? `Process ${overview.runtime.rss_mb} MB · Uptime ${Math.floor(overview.runtime.uptime_seconds / 60)}m`
+                            : "Loading..."}
+                        </div>
                       </div>
                     </div>
+                  </section>
+
+                  {/* Recent Audit Events & Backup/Schema Status */}
+                  <section className="grid gap-4 lg:grid-cols-2">
                     <div className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
-                      <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        Mail Queue (:8080)
+                      <div className="mb-3 flex items-center justify-between">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          Recent Audit Events
+                        </h3>
+                        <span className="text-[11px] text-slate-400">Last 5</span>
                       </div>
-                      <div className="mt-2 text-lg font-bold text-slate-900 dark:text-white">
-                        {overview?.queue
-                          ? `Pending ${overview.queue.pending ?? 0} · DLQ ${overview.queue.dlq ?? 0}`
-                          : "Engine unreachable"}
-                      </div>
+                      {overview?.recent_audit && overview.recent_audit.length > 0 ? (
+                        <ul className="divide-y divide-slate-100 text-xs dark:divide-white/5">
+                          {overview.recent_audit.map((ev) => (
+                            <li key={ev.id} className="flex items-center justify-between py-2">
+                              <span className="font-mono font-medium text-slate-800 dark:text-slate-200">
+                                {ev.action}
+                              </span>
+                              <span className="text-[11px] text-slate-400">
+                                {ev.created_at}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-xs text-slate-400">No audit events recorded yet.</p>
+                      )}
                     </div>
+
                     <div className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
-                      <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        Schema &amp; Updates
-                      </div>
-                      <div className="mt-2 font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-300">
-                        {updates?.current_migration ?? "0008_licenses_and_backups"} ·{" "}
-                        {updates?.active_update ? updates.active_update.state : "Idle"}
+                      <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Schema, Updates &amp; Backups
+                      </h3>
+                      <div className="space-y-2.5 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500 dark:text-slate-400">Active Migration</span>
+                          <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+                            {updates?.current_migration ?? "0008_licenses_and_backups"}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500 dark:text-slate-400">Update State</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            {updates?.active_update ? updates.active_update.state : "Idle"}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500 dark:text-slate-400">Backup Jobs</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            {overview?.backups?.total ?? 0} total
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-500 dark:text-slate-400">Last Backup</span>
+                          <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                            {overview?.backups?.last_backup_at ?? "Never"}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </section>
