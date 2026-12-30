@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Inbox,
   Send,
@@ -453,10 +454,60 @@ export function WebmailClient({
   const [previewAttachment, setPreviewAttachment] = useState<AttachmentItem | null>(null);
   const [allowRemoteImages, setAllowRemoteImages] = useState(false);
 
+  const router = useRouter();
+  const pathname = usePathname();
   const [searchQuery, setSearchQuery] = useState("");
-  const [subView, setSubView] = useState<
-    "mail" | "contacts" | "calendar" | "tasks" | "drive" | "notifications" | "profile" | "settings"
-  >("mail");
+  type WebmailSubView =
+    | "mail"
+    | "contacts"
+    | "calendar"
+    | "tasks"
+    | "drive"
+    | "notifications"
+    | "profile"
+    | "settings";
+  const pathFromSubView: Record<WebmailSubView, string> = {
+    mail: "/webmail",
+    contacts: "/webmail/contacts",
+    calendar: "/webmail/calendar",
+    tasks: "/webmail/tasks",
+    drive: "/webmail/drive",
+    notifications: "/webmail/alerts",
+    profile: "/webmail/profile",
+    settings: "/webmail/preferences",
+  };
+  const subViewFromPath = useCallback((p: string | null): WebmailSubView => {
+    if (!p) return "mail";
+    if (p.startsWith("/webmail/contacts")) return "contacts";
+    if (p.startsWith("/webmail/calendar")) return "calendar";
+    if (p.startsWith("/webmail/tasks")) return "tasks";
+    if (p.startsWith("/webmail/drive")) return "drive";
+    if (p.startsWith("/webmail/alerts")) return "notifications";
+    if (p.startsWith("/webmail/profile")) return "profile";
+    if (p.startsWith("/webmail/preferences")) return "settings";
+    return "mail";
+  }, []);
+  const [subView, setSubView] = useState<WebmailSubView>(() => subViewFromPath(pathname));
+
+  useEffect(() => {
+    if (!embeddedInWorkspace && pathname?.startsWith("/webmail")) {
+      setSubView(subViewFromPath(pathname));
+    }
+  }, [pathname, embeddedInWorkspace, subViewFromPath]);
+
+  const navigateSubView = useCallback(
+    (next: WebmailSubView) => {
+      setSubView(next);
+      if (!embeddedInWorkspace) {
+        const target = pathFromSubView[next];
+        if (pathname !== target) {
+          router.push(target);
+        }
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [embeddedInWorkspace, pathname, router]
+  );
 
   const [composeOpen, setComposeOpen] = useState(false);
   const [showCc, setShowCc] = useState(false);
@@ -1007,7 +1058,7 @@ export function WebmailClient({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => {
-                  setSubView("mail");
+                  navigateSubView("mail");
                   setSearchQuery(e.target.value);
                 }}
                 placeholder="Search subject, sender, or message..."
@@ -1106,7 +1157,7 @@ export function WebmailClient({
             <button
               type="button"
               data-card-btn="true"
-              onClick={() => setSubView("profile")}
+              onClick={() => navigateSubView("profile")}
               title="Update Profile, Display Picture & Password"
               className="w-full !rounded-[8px] border border-white/10 bg-white/5 p-3 text-left transition hover:border-[#67F5FF]/40 hover:bg-white/10"
             >
@@ -1164,7 +1215,7 @@ export function WebmailClient({
                     <button
                       type="button"
                       onClick={() => {
-                        setSubView("mail");
+                        navigateSubView("mail");
                         setSearchQuery("");
                         setActiveFolderId(f.id);
                         setSelectedMsg(null);
@@ -1206,7 +1257,7 @@ export function WebmailClient({
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setSubView(key)}
+                  onClick={() => navigateSubView(key)}
                   className={`flex w-full items-center gap-2.5 !rounded-[8px] px-3 py-2 text-xs font-semibold transition ${subView === key
                       ? "bg-white/15 text-[#67F5FF] shadow-sm"
                       : "bg-transparent text-slate-200/80 hover:bg-white/5 hover:text-white"
@@ -1218,7 +1269,7 @@ export function WebmailClient({
               <button
                 type="button"
                 data-card-btn="true"
-                onClick={() => setSubView("profile")}
+                onClick={() => navigateSubView("profile")}
                 className={`flex w-full items-center gap-2.5 !rounded-[8px] px-3 py-2 text-xs font-semibold transition ${subView === "profile"
                     ? "bg-white/15 text-[#67F5FF] shadow-sm"
                     : "bg-transparent text-slate-200/80 hover:bg-white/5 hover:text-white"
@@ -1230,7 +1281,7 @@ export function WebmailClient({
                 type="button"
                 data-card-btn="true"
                 onClick={() => {
-                  setSubView("settings");
+                  navigateSubView("settings");
                   fetch("/api/v1/mail/settings")
                     .then((r) => r.json())
                     .then((d) => d.success && setSignature(d.data.preferences.signature_html ?? ""));
@@ -1297,7 +1348,7 @@ export function WebmailClient({
               <WorkspaceSettingsApp
                 mailboxEmail={mailboxEmail}
                 initialTab={subView === "profile" ? "profile" : "backup"}
-                onBackToMail={() => setSubView("mail")}
+                onBackToMail={() => navigateSubView("mail")}
                 onProfileUpdated={() => {
                   loadProfile();
                   setAvatarVersion((v) => v + 1);
@@ -2430,7 +2481,7 @@ export function WebmailClient({
                       type="button"
                       data-card-btn
                       onClick={() => {
-                        setSubView(key);
+                        navigateSubView(key);
                         setAppsDrawerOpen(false);
                       }}
                       className={`group flex flex-col gap-2 !rounded-[5px] border p-3 text-left transition ${subView === key
