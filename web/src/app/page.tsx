@@ -135,6 +135,25 @@ export default function HomePage() {
   });
   const [setupMsg, setSetupMsg] = useState<string | null>(null);
 
+  const servicesReady =
+    health?.control_plane === "healthy" &&
+    health?.mysql === "healthy" &&
+    health?.redis === "healthy" &&
+    health?.mail_engine === "healthy";
+  const step2Valid = setupForm.mail_hostname.trim().includes(".");
+  const step3Valid =
+    setupForm.admin_email.includes("@") &&
+    setupForm.admin_display_name.trim().length > 0 &&
+    setupForm.admin_password.length >= 12;
+
+  const canAdvanceFrom = (step: number): boolean => {
+    if (step === 0) return servicesReady;
+    if (step === 1) return step2Valid;
+    if (step === 2) return step3Valid;
+    if (step === 3) return true;
+    return false;
+  };
+
   useEffect(() => {
     const saved = localStorage.getItem("pingdart_theme");
     if (saved === "dark") {
@@ -419,28 +438,35 @@ export default function HomePage() {
             </div>
 
             <ol className="mt-6 space-y-1.5">
-              {SETUP_STEPS.map((s, idx) => (
-                <li key={s.short}>
-                  <button
-                    type="button"
-                    onClick={() => setActiveStep(idx)}
-                    className={`flex w-full items-center gap-3 rounded-[5px] px-3 py-2.5 text-left text-xs font-medium transition ${activeStep === idx
-                        ? "bg-white/10 text-[#67F5FF] shadow-sm"
-                        : "text-slate-200/80 hover:bg-white/5 hover:text-white"
+              {SETUP_STEPS.map((s, idx) => {
+                const canJump =
+                  idx <= activeStep || (idx === activeStep + 1 && canAdvanceFrom(activeStep));
+                return (
+                  <li key={s.short}>
+                    <button
+                      type="button"
+                      disabled={!canJump}
+                      onClick={() => setActiveStep(idx)}
+                      className={`flex w-full items-center gap-3 rounded-[5px] px-3 py-2.5 text-left text-xs font-medium transition disabled:opacity-45 ${
+                        activeStep === idx
+                          ? "bg-white/10 text-[#67F5FF] shadow-sm"
+                          : "text-slate-200/80 hover:bg-white/5 hover:text-white"
                       }`}
-                  >
-                    <span
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${activeStep === idx
-                          ? "bg-[#67F5FF] text-[#06122E]"
-                          : "bg-white/15 text-slate-200"
-                        }`}
                     >
-                      {idx + 1}
-                    </span>
-                    <span className="truncate">{s.short}</span>
-                  </button>
-                </li>
-              ))}
+                      <span
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                          activeStep === idx
+                            ? "bg-[#67F5FF] text-[#06122E]"
+                            : "bg-white/15 text-slate-200"
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <span className="truncate">{s.short}</span>
+                    </button>
+                  </li>
+                );
+              })}
             </ol>
           </aside>
 
@@ -711,6 +737,93 @@ export default function HomePage() {
                       </p>
                     )}
 
+                    {activeStep === 0 && !servicesReady && (
+                      <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                        All core services (Control Plane, MySQL 8, Redis Bus, and Rust Engine :8080) must be healthy before continuing to the next step.
+                      </p>
+                    )}
+
+                    {/* Navigation Footer */}
+                        <div className="sm:col-span-2">
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            Admin Password (minimum 12 characters, hashed with Argon2id)
+                          </label>
+                          <div className="flex items-center gap-2.5">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cyan-50 text-[#06122E] dark:bg-cyan-500/15 dark:text-[#67F5FF]">
+                              <Lock className="h-4 w-4" />
+                            </span>
+                            <div className="relative w-full">
+                              <input
+                                type={showPassword ? "text" : "password"}
+                                required
+                                minLength={12}
+                                value={setupForm.admin_password}
+                                onChange={(e) =>
+                                  setSetupForm({ ...setupForm, admin_password: e.target.value })
+                                }
+                                placeholder="••••••••••••"
+                                className="w-full border border-slate-200 bg-white pl-3.5 pr-10 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                              />
+                              <button
+                                type="button"
+                                data-icon-btn
+                                onClick={() => setShowPassword((v) => !v)}
+                                className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                              >
+                                {showPassword ? (
+                                  <EyeOff className="h-4 w-4" />
+                                ) : (
+                                  <Eye className="h-4 w-4" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Step 4: Forward-Only MySQL 8 Schema Initialization */}
+                    {activeStep === 3 && (
+                      <div className="space-y-2.5 rounded-[8px] border border-slate-200 bg-slate-50/70 p-4 text-xs dark:border-white/10 dark:bg-[#06131c]/60">
+                        <div className="font-semibold text-slate-800 dark:text-white">
+                          Forward-Only Migration Policy (`0001` – `0008`)
+                        </div>
+                        <ul className="list-disc space-y-1 pl-4 text-slate-600 dark:text-slate-300">
+                          <li>Acquires crash-safe MySQL advisory lock (`GET_LOCK`) before running.</li>
+                          <li>Verifies SHA-256 checksums and halts on interrupted `pending`/`failed` runs.</li>
+                          <li>Zero destructive `DROP TABLE` or automatic `DOWN` migrations.</li>
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* Step 5: Review & Initialize */}
+                    {activeStep === 4 && (
+                      <div className="space-y-3 rounded-[8px] border border-slate-200 bg-slate-50/70 p-4 text-xs dark:border-white/10 dark:bg-[#06131c]/60">
+                        <div className="font-semibold text-slate-800 dark:text-white">
+                          Ready to Initialize & Lock Setup
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <div>Mail Hostname: <strong>{setupForm.mail_hostname}</strong></div>
+                          <div>Time Zone: <strong>{setupForm.timezone}</strong></div>
+                          <div>Admin Email: <strong>{setupForm.admin_email}</strong></div>
+                          <div>Password Set: <strong>{setupForm.admin_password.length >= 12 ? "Yes (12+ chars)" : "Missing / < 12 chars"}</strong></div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Step 6: DNS Setup & Admin Login */}
+                    {activeStep === 5 && (
+                      <div className="space-y-2 rounded-[8px] border border-slate-200 bg-slate-50/70 p-4 text-xs text-slate-600 dark:border-white/10 dark:bg-[#06131c]/60 dark:text-slate-300">
+                        Complete Step 5 (&quot;Initialize &amp; Lock Setup&quot;) first, then sign in to the Admin dashboard to add your domain, generate DKIM keys, and verify DNS records.
+                      </div>
+                    )}
+
+                    {setupMsg && (
+                      <p className="text-xs font-medium text-[#06122E] dark:text-[#67F5FF]">
+                        {setupMsg}
+                      </p>
+                    )}
+
                     {/* Navigation Footer */}
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                       <button
@@ -721,6 +834,51 @@ export default function HomePage() {
                       >
                         Back
                       </button>
+
+                      {activeStep < 4 ? (
+                        <button
+                          type="button"
+                          disabled={!canAdvanceFrom(activeStep)}
+                          onClick={() => setActiveStep((s) => Math.min(5, s + 1))}
+                          className="inline-flex items-center gap-2 bg-[#06122E] px-5 py-2 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] disabled:opacity-40 dark:bg-[#67F5FF] dark:text-[#06122E]"
+                        >
+                          Next: {SETUP_STEPS[activeStep + 1].short}
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      ) : activeStep === 4 ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setSetupMsg(null);
+                            const res = await fetch("/api/v1/setup", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify(setupForm),
+                            });
+                            const data = await res.json();
+                            if (data.success) {
+                              setSetupCompleted(true);
+                              setActiveStep(5);
+                              setSetupMsg("Installation completed and locked.");
+                            } else {
+                              setSetupMsg(data.error?.message ?? "Setup failed.");
+                            }
+                          }}
+                          className="inline-flex items-center gap-2 bg-[#06122E] px-5 py-2.5 text-xs font-semibold text-[#67F5FF] shadow-md transition hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                        >
+                          <Rocket className="h-3.5 w-3.5" />
+                          Initialize & Lock Setup
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setMode("admin")}
+                          className="inline-flex items-center gap-2 bg-[#06122E] px-5 py-2 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] disabled:opacity-40 dark:bg-[#67F5FF] dark:text-[#06122E]"
+                        >
+                          Go to Admin <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      )}
 
                       {activeStep < 4 ? (
                         <button
