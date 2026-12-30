@@ -12,8 +12,10 @@ import {
   Lock,
 } from "lucide-react";
 import { DomainManager } from "@/components/DomainManager";
+import { LicensePanel } from "@/components/LicensePanel";
 import { MailboxQuotaPanel } from "@/components/MailboxQuotaPanel";
 import { MailboxRoutingPanel } from "@/components/MailboxRoutingPanel";
+import { SystemOpsPanel } from "@/components/SystemOpsPanel";
 import { WebmailClient } from "@/components/WebmailClient";
 
 type WorkspaceMode = "admin" | "webmail" | "setup";
@@ -272,6 +274,8 @@ export default function HomePage() {
               <DomainManager />
               <MailboxRoutingPanel />
               <MailboxQuotaPanel />
+              <LicensePanel />
+              <SystemOpsPanel />
             </section>
           )}
         </main>
