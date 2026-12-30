@@ -162,6 +162,12 @@ const MODE_ROUTES: Record<WorkspaceMode, string> = {
   setup: "/setup",
 };
 
+let cachedUser: AuthUser | null = null;
+let cachedHealth: HealthData | null = null;
+let cachedOverview: OverviewData | null = null;
+let cachedUpdates: UpdateData | null = null;
+let cachedSetupCompleted: boolean | null = null;
+
 export function AppWorkspace({
   initialMode = "admin",
   initialAdminSection = "overview",
@@ -198,11 +204,12 @@ export function AppWorkspace({
     [router]
   );
 
-  const [health, setHealth] = useState<HealthData | null>(null);
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [overview, setOverview] = useState<OverviewData | null>(null);
-  const [updates, setUpdates] = useState<UpdateData | null>(null);
-  const [setupCompleted, setSetupCompleted] = useState<boolean | null>(null);
+  const [health, setHealth] = useState<HealthData | null>(cachedHealth);
+  const [user, setUser] = useState<AuthUser | null>(cachedUser);
+  const [authChecked, setAuthChecked] = useState<boolean>(Boolean(cachedUser));
+  const [overview, setOverview] = useState<OverviewData | null>(cachedOverview);
+  const [updates, setUpdates] = useState<UpdateData | null>(cachedUpdates);
+  const [setupCompleted, setSetupCompleted] = useState<boolean | null>(cachedSetupCompleted);
 
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -267,19 +274,35 @@ export function AppWorkspace({
   };
 
   const loadProtectedData = useCallback(async () => {
-    const meRes = await fetch("/api/v1/auth/me").then((r) => r.json()).catch(() => null);
-    if (meRes?.success) {
-      setUser(meRes.data.user);
-      const [ovRes, upRes] = await Promise.all([
-        fetch("/api/v1/admin/overview").then((r) => r.json()).catch(() => null),
-        fetch("/api/v1/system/updates").then((r) => r.json()).catch(() => null),
-      ]);
-      if (ovRes?.success) setOverview(ovRes.data);
-      if (upRes?.success) setUpdates(upRes.data);
-    } else {
-      setUser(null);
-      setOverview(null);
-      setUpdates(null);
+    try {
+      const meRes = await fetch("/api/v1/auth/me").then((r) => r.json()).catch(() => null);
+      if (meRes?.success) {
+        cachedUser = meRes.data.user;
+        setUser(meRes.data.user);
+        setAuthChecked(true);
+        const [ovRes, upRes] = await Promise.all([
+          fetch("/api/v1/admin/overview").then((r) => r.json()).catch(() => null),
+          fetch("/api/v1/system/updates").then((r) => r.json()).catch(() => null),
+        ]);
+        if (ovRes?.success) {
+          cachedOverview = ovRes.data;
+          setOverview(ovRes.data);
+        }
+        if (upRes?.success) {
+          cachedUpdates = upRes.data;
+          setUpdates(upRes.data);
+        }
+      } else {
+        cachedUser = null;
+        cachedOverview = null;
+        cachedUpdates = null;
+        setUser(null);
+        setOverview(null);
+        setUpdates(null);
+        setAuthChecked(true);
+      }
+    } catch {
+      setAuthChecked(true);
     }
   }, []);
 
@@ -287,7 +310,10 @@ export function AppWorkspace({
     fetch("/api/v1/server/health")
       .then((r) => r.json())
       .then((res) => {
-        if (res?.success) setHealth(res.data);
+        if (res?.success) {
+          cachedHealth = res.data;
+          setHealth(res.data);
+        }
       })
       .catch(() => { });
 
@@ -295,8 +321,10 @@ export function AppWorkspace({
       .then((r) => r.json())
       .then((res) => {
         if (res?.success) {
-          setSetupCompleted(Boolean(res.data.setup_completed));
-          if (!res.data.setup_completed && initialMode !== "setup") {
+          const completed = Boolean(res.data.setup_completed);
+          cachedSetupCompleted = completed;
+          setSetupCompleted(completed);
+          if (!completed && initialMode !== "setup") {
             navigateMode("setup");
           }
         }
@@ -334,7 +362,7 @@ export function AppWorkspace({
       }`}
     >
       {/* Top Bar (hidden on full-screen login) */}
-      {!((mode === "admin" && !user) || (mode === "webmail" && !webmailAuthenticated)) && (
+      {!((mode === "admin" && !user && authChecked) || (mode === "webmail" && !webmailAuthenticated)) && (
         <header className="sticky top-0 z-30 flex h-16 items-stretch border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-white/10 dark:bg-[#06131c]/95">
           {/* Brand Cap aligned with Sidebar */}
           <div
@@ -418,6 +446,9 @@ export function AppWorkspace({
                 <button
                   onClick={async () => {
                     await fetch("/api/v1/auth/logout", { method: "POST" });
+                    cachedUser = null;
+                    cachedOverview = null;
+                    cachedUpdates = null;
                     setUser(null);
                     setOverview(null);
                     setUpdates(null);
@@ -433,8 +464,18 @@ export function AppWorkspace({
         </header>
       )}
 
+      {/* Admin Loading State (before initial auth check completes) */}
+      {mode === "admin" && !user && !authChecked && (
+        <div className="flex flex-1 items-center justify-center p-8">
+          <div className="flex items-center gap-2.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <RefreshCw className="h-4 w-4 animate-spin text-[#0891b2]" />
+            <span>Verifying session...</span>
+          </div>
+        </div>
+      )}
+
       {/* Admin Login (Full Screen Split) */}
-      {mode === "admin" && !user && (
+      {mode === "admin" && !user && authChecked && (
         <div className="relative flex min-h-screen flex-1 items-center justify-center overflow-hidden bg-gradient-to-br from-[#030b1c] via-[#06122E] to-[#0a2352] px-6 py-10 text-white">
           {/* Subtle Ambient Cyan Glows */}
           <div className="pointer-events-none absolute -bottom-32 -left-24 h-96 w-96 rounded-full bg-[#67F5FF]/10 blur-3xl" />
