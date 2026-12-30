@@ -619,9 +619,9 @@ export default function HomePage() {
 
       {/* Admin Dashboard (Authenticated Sidebar Layout) */}
       {mode === "admin" && user && (
-        <div className="flex flex-1 flex-col md:flex-row">
+        <div className="flex flex-1 flex-col md:h-[calc(100vh-4rem)] md:flex-row md:overflow-hidden">
           {/* Midnight Navy Admin Sidebar */}
-          <aside className="flex w-full shrink-0 flex-col justify-between bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-5 text-white md:w-64">
+          <aside className="flex w-full shrink-0 flex-col justify-between bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-5 text-white md:h-full md:w-64 md:overflow-y-auto">
             <div>
               <div className="rounded-[8px] border border-white/10 bg-white/5 p-3">
                 <div className="flex items-center gap-2.5">
@@ -689,7 +689,7 @@ export default function HomePage() {
           </aside>
 
           {/* Main Admin Workspace */}
-          <main className="flex-1 p-6 md:p-8">
+          <main className="flex-1 p-6 md:h-full md:overflow-y-auto md:p-8">
             <div className="mx-auto max-w-6xl space-y-6">
               {adminSection === "overview" && (
                 <>
@@ -991,9 +991,9 @@ export default function HomePage() {
 
       {/* Setup Wizard View */}
       {mode === "setup" && (
-        <div className="flex flex-1 flex-col md:flex-row">
+        <div className="flex flex-1 flex-col md:h-[calc(100vh-4rem)] md:flex-row md:overflow-hidden">
           {/* Deep Midnight Navy Left Sidebar matching Logo */}
-          <aside className="w-full shrink-0 bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-6 text-white md:w-72">
+          <aside className="w-full shrink-0 bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-6 text-white md:h-full md:w-72 md:overflow-y-auto">
             <div className="flex items-center gap-2.5">
               <img src="/logo.png" alt="PingMail" className="h-7 w-7 object-contain" />
               <div>
@@ -1034,7 +1034,7 @@ export default function HomePage() {
           </aside>
 
           {/* Main Setup Card */}
-          <main className="flex-1 p-5 md:p-8">
+          <main className="flex-1 p-5 md:h-full md:overflow-y-auto md:p-8">
             <div className="mx-auto max-w-4xl overflow-hidden rounded-[8px] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b1d29]">
               {/* Soft Aqua-Navy Header Banner */}
               <div className="flex items-center justify-between gap-4 border-b border-cyan-100 bg-gradient-to-r from-[#ecfeff] via-[#f0fdfa] to-[#e0f2fe] px-7 py-6 dark:border-white/10 dark:from-[#06122E] dark:via-[#091c47] dark:to-[#0e2a66]">
