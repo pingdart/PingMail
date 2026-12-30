@@ -21,16 +21,26 @@ interface SecurityEvent {
 export function SecurityPanel() {
   const [rules, setRules] = useState<IpRule[]>([]);
   const [events, setEvents] = useState<SecurityEvent[]>([]);
+  const [daemons, setDaemons] = useState<{
+    rspamd: { host: string; port: number; listening: boolean };
+    clamav: { host: string; port: number; listening: boolean };
+  } | null>(null);
   const [ip, setIp] = useState("");
   const [mode, setMode] = useState<"block" | "allow">("block");
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/v1/security/rules").then((r) => r.json()).catch(() => null);
+    const [res, protoRes] = await Promise.all([
+      fetch("/api/v1/security/rules").then((r) => r.json()).catch(() => null),
+      fetch("/api/v1/server/protocols").then((r) => r.json()).catch(() => null),
+    ]);
     if (res?.success) {
       setRules(res.data.rules);
       setEvents(res.data.events);
+    }
+    if (protoRes?.success && protoRes.data.security_daemons) {
+      setDaemons(protoRes.data.security_daemons);
     }
   }, []);
 
@@ -52,10 +62,30 @@ export function SecurityPanel() {
       {/* Protection Modules Status */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { name: "SSRF & Relay Guard", status: "Active", detail: "RFC 1918 & open-relay blocked" },
-          { name: "Brute-Force Rate Limit", status: "Active", detail: "Argon2id + per-IP throttling" },
-          { name: "Rspamd Spam Filter", status: "Docker Profile", detail: "Optional security profile" },
-          { name: "ClamAV Antivirus", status: "Docker Profile", detail: "Optional attachment scan" },
+          {
+            name: "SSRF & Relay Guard",
+            status: "Active",
+            ok: true,
+            detail: "RFC 1918 & open-relay blocked",
+          },
+          {
+            name: "Brute-Force Rate Limit",
+            status: "Active",
+            ok: true,
+            detail: "Argon2id + per-IP throttling",
+          },
+          {
+            name: "Rspamd Spam Filter",
+            status: daemons === null ? "Probing..." : daemons.rspamd.listening ? "Listening" : "Offline",
+            ok: Boolean(daemons?.rspamd.listening),
+            detail: daemons ? `${daemons.rspamd.host}:${daemons.rspamd.port}` : "127.0.0.1:11333",
+          },
+          {
+            name: "ClamAV Antivirus",
+            status: daemons === null ? "Probing..." : daemons.clamav.listening ? "Listening" : "Offline",
+            ok: Boolean(daemons?.clamav.listening),
+            detail: daemons ? `${daemons.clamav.host}:${daemons.clamav.port}` : "127.0.0.1:3310",
+          },
         ].map((mod) => (
           <div
             key={mod.name}
@@ -65,10 +95,14 @@ export function SecurityPanel() {
               <span>{mod.name}</span>
               <Shield className="h-4 w-4 text-[#0891b2] dark:text-[#67F5FF]" />
             </div>
-            <div className="mt-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-300">
+            <div
+              className={`mt-1.5 text-xs font-semibold ${
+                mod.ok ? "text-emerald-600 dark:text-emerald-300" : "text-slate-500 dark:text-slate-400"
+              }`}
+            >
               {mod.status}
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-400">{mod.detail}</div>
+            <div className="mt-0.5 font-mono text-[11px] text-slate-400">{mod.detail}</div>
           </div>
         ))}
       </div>
