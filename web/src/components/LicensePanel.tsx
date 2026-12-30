@@ -28,11 +28,11 @@ export function LicensePanel() {
 
   return (
     <section className="space-y-3">
-      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-        <Award className="h-3.5 w-3.5 text-[#00d2e6]" />
+      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <Award className="h-3.5 w-3.5 text-cyan-600 dark:text-[#00d2e6]" />
         Edition & Offline License
       </div>
-      <div className="rounded-2xl border border-white/10 bg-[#0b1d29]/90 p-4 text-xs">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="font-semibold uppercase">{edition} Edition</span>
@@ -82,9 +82,9 @@ export function LicensePanel() {
             value={token}
             onChange={(e) => setToken(e.target.value)}
             placeholder="Paste signed Ed25519 license token..."
-            className="flex-1 rounded-xl border border-white/10 bg-[#06131c] px-3 py-1.5 font-mono text-[11px] text-white outline-none focus:border-[#00d2e6]"
+            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-[11px] text-slate-900 outline-none focus:border-cyan-600 dark:border-white/10 dark:bg-[#06131c] dark:text-white"
           />
-          <button type="submit" className="rounded-full bg-[#00d2e6] px-4 py-1.5 font-semibold text-[#04151f] hover:bg-[#22e0f2]">
+          <button type="submit" className="rounded-lg bg-cyan-600 px-3.5 py-1.5 font-medium text-white hover:bg-cyan-700 dark:bg-[#00d2e6] dark:text-[#04151f]">
             Activate
           </button>
         </form>

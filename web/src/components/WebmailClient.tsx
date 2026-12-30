@@ -132,14 +132,14 @@ export function WebmailClient() {
 
   if (!mailboxEmail) {
     return (
-      <main className="mx-auto mt-10 w-full max-w-md rounded-2xl border border-white/10 bg-[#0b1d29]/95 p-7 shadow-2xl shadow-black/40">
+      <main className="mx-auto mt-10 w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-500/15 text-[#00d2e6]">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-50 text-cyan-600 dark:bg-cyan-500/15 dark:text-[#00d2e6]">
             <Mail className="h-4 w-4" />
           </div>
           <div>
-            <h1 className="text-base font-bold text-white">Webmail Sign In</h1>
-            <p className="text-xs text-slate-400">
+            <h1 className="text-base font-semibold">Webmail Sign In</h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Sign in with your mailbox email and password.
             </p>
           </div>
@@ -169,7 +169,7 @@ export function WebmailClient() {
             value={loginForm.email}
             onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
             placeholder="you@company.com"
-            className="w-full rounded-xl border border-white/10 bg-[#06131c] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-[#00d2e6]"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-600 dark:border-white/10 dark:bg-[#06131c] dark:text-white"
           />
           <input
             type="password"
@@ -177,12 +177,12 @@ export function WebmailClient() {
             value={loginForm.password}
             onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
             placeholder="Mailbox Password"
-            className="w-full rounded-xl border border-white/10 bg-[#06131c] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-[#00d2e6]"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-600 dark:border-white/10 dark:bg-[#06131c] dark:text-white"
           />
-          {loginError && <p className="text-xs text-rose-400">{loginError}</p>}
+          {loginError && <p className="text-xs text-rose-600 dark:text-rose-400">{loginError}</p>}
           <button
             type="submit"
-            className="w-full rounded-full bg-[#00d2e6] px-4 py-2.5 text-sm font-semibold text-[#04151f] shadow-md shadow-cyan-500/20 transition hover:bg-[#22e0f2]"
+            className="w-full rounded-lg bg-cyan-600 px-4 py-2 text-sm font-medium text-white hover:bg-cyan-700 dark:bg-[#00d2e6] dark:text-[#04151f]"
           >
             Open Webmail
           </button>
@@ -339,13 +339,13 @@ export function WebmailClient() {
       {subView === "mail" && (
         <div className="grid flex-1 grid-cols-1 md:grid-cols-[210px_320px_1fr]">
           {/* Folder Sidebar */}
-          <aside className="border-r border-white/10 bg-[#0b1d29]/80 p-3">
+          <aside className="border-r border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-[#0b1d29]">
             <button
               onClick={() => {
                 setComposeOpen(true);
                 setDraftState(null);
               }}
-              className="mb-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#00d2e6] px-3 py-2 text-xs font-semibold text-[#04151f] hover:bg-[#22e0f2]"
+              className="mb-4 flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-600 px-3 py-2 text-xs font-medium text-white hover:bg-cyan-700 dark:bg-[#00d2e6] dark:text-[#04151f]"
             >
               <Plus className="h-4 w-4" /> Compose
             </button>

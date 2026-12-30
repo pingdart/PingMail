@@ -134,12 +134,12 @@ export function MailboxRoutingPanel() {
             setError(data.error?.message ?? "Failed to create mailbox.");
           }
         }}
-        className="grid gap-2 rounded-2xl border border-white/10 bg-[#0b1d29]/90 p-3 sm:grid-cols-5"
+        className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-xs sm:grid-cols-5 dark:border-white/10 dark:bg-[#0b1d29]"
       >
         <select
           value={createForm.domain_id}
           onChange={(e) => setCreateForm({ ...createForm, domain_id: e.target.value })}
-          className="rounded-xl border border-white/10 bg-[#06131c] px-2.5 py-1.5 text-xs text-white"
+          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
         >
           {domains.map((d) => (
             <option key={d.id} value={d.id}>
@@ -174,7 +174,7 @@ export function MailboxRoutingPanel() {
         />
         <button
           type="submit"
-          className="flex items-center justify-center gap-1 rounded-full bg-[#00d2e6] px-3 py-1.5 text-xs font-semibold text-[#04151f] hover:bg-[#22e0f2]"
+          className="flex items-center justify-center gap-1 rounded-lg bg-cyan-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-cyan-700 dark:bg-[#00d2e6] dark:text-[#04151f]"
         >
           <Plus className="h-3.5 w-3.5" /> Create Mailbox
         </button>
