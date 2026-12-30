@@ -1045,11 +1045,12 @@ export function WebmailClient({
                     <button
                       key={key}
                       type="button"
+                      data-card-btn
                       onClick={() => {
                         setSubView(key);
                         setAppsDrawerOpen(false);
                       }}
-                      className={`group flex flex-col gap-2 rounded-[10px] border p-3 text-left transition ${
+                      className={`group flex flex-col gap-2 !rounded-[5px] border p-3 text-left transition ${
                         subView === key
                           ? "border-[#0891b2] bg-cyan-50/50 dark:border-[#67F5FF] dark:bg-cyan-500/10"
                           : "border-slate-200 bg-slate-50/70 hover:border-[#0891b2] hover:bg-white dark:border-white/10 dark:bg-[#0b1d29] dark:hover:border-[#67F5FF]"
