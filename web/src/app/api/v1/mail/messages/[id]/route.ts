@@ -131,8 +131,13 @@ export async function GET(
 
   const hydrated = await hydrateMessageContent(pool, message);
 
-  // Build chronological conversation thread across non-Trash folders
+  // Build chronological conversation thread across non-Trash folders:
+  // Only group messages connected by thread_id / in_reply_to, OR explicit Re: replies sharing a subject.
+  // Never merge separate new emails that merely happen to have the same subject (e.g. "Meeting Invitation").
   const baseSubject = normalizeSubject(String(message.subject ?? ""));
+  const isReplySubject = /^re\s*:/i.test(String(message.subject ?? "").trim());
+  const hasReplyLink = Boolean(message.in_reply_to || message.thread_id || isReplySubject);
+
   const [candidateRows] = await pool.query<mysql.RowDataPacket[]>(
     `SELECT m.id, m.folder_id, m.imap_uid, m.message_id_header, m.in_reply_to, m.thread_id,
             m.trace_id, m.from_addr, m.subject, m.snippet, m.blob_path, m.is_read, m.received_at,
@@ -145,23 +150,52 @@ export async function GET(
     [auth.mailbox.id]
   );
 
+  // Connected-component walk over id / message_id_header / in_reply_to / thread_id
+  const threadIds = new Set<string>([String(message.id)]);
+  const threadMsgHeaders = new Set<string>();
+  if (message.message_id_header) threadMsgHeaders.add(String(message.message_id_header));
+  if (message.in_reply_to) threadIds.add(String(message.in_reply_to));
+  if (message.in_reply_to) threadMsgHeaders.add(String(message.in_reply_to));
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const row of candidateRows) {
+      const rId = String(row.id);
+      const rHdr = String(row.message_id_header ?? "");
+      const rReply = String(row.in_reply_to ?? "");
+      const rThread = String(row.thread_id ?? "");
+      const matchesGraph =
+        threadIds.has(rId) ||
+        (rHdr && threadMsgHeaders.has(rHdr)) ||
+        (rReply && (threadIds.has(rReply) || threadMsgHeaders.has(rReply))) ||
+        (message.thread_id && rThread && rThread === String(message.thread_id));
+
+      if (matchesGraph && !threadIds.has(rId)) {
+        threadIds.add(rId);
+        if (rHdr) threadMsgHeaders.add(rHdr);
+        if (rReply) {
+          threadIds.add(rReply);
+          threadMsgHeaders.add(rReply);
+        }
+        changed = true;
+      }
+    }
+  }
+
   const threadRows = candidateRows.filter((row) => {
-    if (String(row.id) === String(message.id)) return true;
-    if (message.thread_id && row.thread_id && String(row.thread_id) === String(message.thread_id)) {
-      return true;
-    }
+    const rId = String(row.id);
+    if (threadIds.has(rId)) return true;
+    // Only fall back to subject matching when this message or the candidate is an explicit reply (Re: / in_reply_to)
+    const rowIsReply = /^re\s*:/i.test(String(row.subject ?? "").trim()) || Boolean(row.in_reply_to);
     if (
-      (message.in_reply_to &&
-        (String(row.id) === String(message.in_reply_to) ||
-          String(row.message_id_header ?? "") === String(message.in_reply_to))) ||
-      (row.in_reply_to &&
-        (String(row.in_reply_to) === String(message.id) ||
-          String(row.in_reply_to) === String(message.message_id_header ?? "")))
+      (hasReplyLink || rowIsReply) &&
+      baseSubject &&
+      normalizeSubject(String(row.subject ?? "")) === baseSubject
     ) {
-      return true;
-    }
-    if (baseSubject && normalizeSubject(String(row.subject ?? "")) === baseSubject) {
-      return true;
+      // Only link if at least one of the two is a reply, and don't pull unrelated non-reply sends
+      // unless there's only one root or they share a reply chain
+      return rowIsReply || hasReplyLink;
     }
     return false;
   });
@@ -171,20 +205,6 @@ export async function GET(
     threadSlice.map((row) => hydrateMessageContent(pool, row))
   );
 
-  // Include attachments from any message in the thread if the selected message has none or to show all thread files
-  let allAttachments = attachments;
-  if (threadSlice.length > 1) {
-    const tIds = threadSlice.map((r) => String(r.id));
-    const placeholders = tIds.map(() => "?").join(", ");
-    const [tAtts] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT id, filename, content_type, size_bytes FROM message_attachments WHERE message_id IN (${placeholders}) AND mailbox_id = ?`,
-      [...tIds, auth.mailbox.id]
-    );
-    if (tAtts.length > 0) {
-      allAttachments = tAtts;
-    }
-  }
-
   return ok({
     message: {
       ...message,
@@ -193,7 +213,7 @@ export async function GET(
       to_addrs: hydrated.to_addrs,
       cc_addrs: hydrated.cc_addrs,
     },
-    attachments: allAttachments,
+    attachments,
     thread_messages: threadMessages,
   });
 }
