@@ -128,8 +128,8 @@ function StatusBadge({ value }: { value?: string }) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize ${isHealthy
-          ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
-          : "border-slate-200 bg-slate-100 text-slate-600 dark:border-blue-500/25 dark:bg-blue-500/10 dark:text-blue-300"
+        ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+        : "border-slate-200 bg-slate-100 text-slate-600 dark:border-blue-500/25 dark:bg-blue-500/10 dark:text-blue-300"
         }`}
     >
       <span
@@ -283,9 +283,8 @@ export default function HomePage() {
         <header className="sticky top-0 z-30 flex h-16 items-stretch border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-white/10 dark:bg-[#06131c]/95">
           {/* Brand Cap aligned with Sidebar */}
           <div
-            className={`flex shrink-0 items-center justify-between gap-3 bg-[#06122E] px-5 text-white ${
-              mode === "setup" ? "md:w-72" : mode === "admin" ? "md:w-64" : ""
-            }`}
+            className={`flex shrink-0 items-center justify-between gap-3 bg-[#06122E] px-5 text-white ${mode === "setup" ? "md:w-72" : mode === "admin" ? "md:w-64" : ""
+              }`}
           >
             <div className="flex items-center gap-2.5">
               <img
@@ -307,18 +306,17 @@ export default function HomePage() {
             <div className="hidden items-center gap-2.5 sm:flex">
               <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
                 <span
-                  className={`h-2 w-2 rounded-full ${
-                    health?.database === "healthy" || health?.mysql === "healthy" || health?.sqlite === "healthy"
-                      ? "bg-emerald-500"
-                      : "bg-amber-500"
-                  }`}
+                  className={`h-2 w-2 rounded-full ${health?.database === "healthy" || health?.mysql === "healthy" || health?.sqlite === "healthy"
+                    ? "bg-emerald-500"
+                    : "bg-amber-500"
+                    }`}
                 />
                 <span>
                   {mode === "admin"
                     ? "Control Plane"
                     : mode === "webmail"
-                    ? "Webmail Portal"
-                    : "Setup Wizard"}
+                      ? "Webmail Portal"
+                      : "Setup Wizard"}
                 </span>
                 <span className="text-slate-300 dark:text-white/20">·</span>
                 <span className="font-mono text-[11px] text-slate-500 dark:text-cyan-200/80">
@@ -340,11 +338,10 @@ export default function HomePage() {
                   <button
                     key={key}
                     onClick={() => setMode(key)}
-                    className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold transition ${
-                      mode === key
-                        ? "bg-[#06122E] text-[#67F5FF] shadow-xs dark:bg-[#67F5FF] dark:text-[#06122E]"
-                        : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-                    }`}
+                    className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold transition ${mode === key
+                      ? "bg-[#06122E] text-[#67F5FF] shadow-xs dark:bg-[#67F5FF] dark:text-[#06122E]"
+                      : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                      }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
                     {label}
@@ -460,15 +457,13 @@ export default function HomePage() {
                     className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1"
                   >
                     <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        s.value === "healthy" ? "bg-emerald-400" : "bg-slate-400"
-                      }`}
+                      className={`h-1.5 w-1.5 rounded-full ${s.value === "healthy" ? "bg-emerald-400" : "bg-slate-400"
+                        }`}
                     />
                     <span className="text-slate-300">{s.label}:</span>
                     <span
-                      className={`font-semibold capitalize ${
-                        s.value === "healthy" ? "text-emerald-300" : "text-slate-400"
-                      }`}
+                      className={`font-semibold capitalize ${s.value === "healthy" ? "text-emerald-300" : "text-slate-400"
+                        }`}
                     >
                       {s.value ?? "..."}
                     </span>
@@ -662,11 +657,10 @@ export default function HomePage() {
                     key={key}
                     type="button"
                     onClick={() => setAdminSection(key)}
-                    className={`flex w-full items-center gap-3 rounded-[8px] px-3 py-2.5 text-left text-xs font-semibold transition ${
-                      adminSection === key
-                        ? "bg-white/12 text-[#67F5FF] shadow-sm"
-                        : "text-slate-200/80 hover:bg-white/5 hover:text-white"
-                    }`}
+                    className={`flex w-full items-center gap-3 rounded-[8px] px-3 py-2.5 text-left text-xs font-semibold transition ${adminSection === key
+                      ? "bg-white/12 text-[#67F5FF] shadow-sm"
+                      : "text-slate-200/80 hover:bg-white/5 hover:text-white"
+                      }`}
                   >
                     <NavIcon className="h-4 w-4 shrink-0" />
                     <span className="truncate">{label}</span>
@@ -685,9 +679,8 @@ export default function HomePage() {
               <div className="flex items-center justify-between">
                 <span>Rust Engine</span>
                 <span
-                  className={`font-semibold capitalize ${
-                    health?.mail_engine === "healthy" ? "text-emerald-300" : "text-slate-300"
-                  }`}
+                  className={`font-semibold capitalize ${health?.mail_engine === "healthy" ? "text-emerald-300" : "text-slate-300"
+                    }`}
                 >
                   {health?.mail_engine ?? "..."}
                 </span>
@@ -801,18 +794,17 @@ export default function HomePage() {
                           <div
                             className="h-full rounded-full bg-[#0891b2]"
                             style={{
-                              width: `${
-                                overview?.storage_quota_bytes
-                                  ? Math.min(
-                                      100,
-                                      Math.round(
-                                        ((overview.storage_used_bytes ?? 0) /
-                                          overview.storage_quota_bytes) *
-                                          100
-                                      )
-                                    )
-                                  : 0
-                              }%`,
+                              width: `${overview?.storage_quota_bytes
+                                ? Math.min(
+                                  100,
+                                  Math.round(
+                                    ((overview.storage_used_bytes ?? 0) /
+                                      overview.storage_quota_bytes) *
+                                    100
+                                  )
+                                )
+                                : 0
+                                }%`,
                             }}
                           />
                         </div>
@@ -833,8 +825,8 @@ export default function HomePage() {
                           {overview?.queue
                             ? `${overview.queue.pending ?? 0} pending`
                             : overview?.queue_db
-                            ? `${overview.queue_db.pending + overview.queue_db.delivering} queued`
-                            : "—"}
+                              ? `${overview.queue_db.pending + overview.queue_db.delivering} queued`
+                              : "—"}
                         </div>
                         <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                           {overview?.queue_db
@@ -956,6 +948,7 @@ export default function HomePage() {
                         <button
                           key={target}
                           type="button"
+                          data-card-btn
                           onClick={() => setAdminSection(target)}
                           className="flex items-start gap-3 rounded-[8px] border border-slate-200 bg-white p-4 text-left shadow-xs transition hover:border-[#0891b2] dark:border-white/10 dark:bg-[#0b1d29]"
                         >
@@ -1019,18 +1012,16 @@ export default function HomePage() {
                       type="button"
                       disabled={!canJump}
                       onClick={() => setActiveStep(idx)}
-                      className={`flex w-full items-center gap-3 rounded-[5px] px-3 py-2.5 text-left text-xs font-medium transition disabled:opacity-45 ${
-                        activeStep === idx
-                          ? "bg-white/10 text-[#67F5FF] shadow-sm"
-                          : "text-slate-200/80 hover:bg-white/5 hover:text-white"
-                      }`}
+                      className={`flex w-full items-center gap-3 rounded-[5px] px-3 py-2.5 text-left text-xs font-medium transition disabled:opacity-45 ${activeStep === idx
+                        ? "bg-white/10 text-[#67F5FF] shadow-sm"
+                        : "text-slate-200/80 hover:bg-white/5 hover:text-white"
+                        }`}
                     >
                       <span
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
-                          activeStep === idx
-                            ? "bg-[#67F5FF] text-[#06122E]"
-                            : "bg-white/15 text-slate-200"
-                        }`}
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${activeStep === idx
+                          ? "bg-[#67F5FF] text-[#06122E]"
+                          : "bg-white/15 text-slate-200"
+                          }`}
                       >
                         {idx + 1}
                       </span>
@@ -1306,11 +1297,10 @@ export default function HomePage() {
                                 key={driver}
                                 type="button"
                                 onClick={() => setConnForm({ ...connForm, db_driver: driver })}
-                                className={`border px-3 py-2 text-xs font-semibold transition ${
-                                  connForm.db_driver === driver
-                                    ? "border-[#06122E] bg-[#06122E] text-[#67F5FF] dark:border-[#67F5FF] dark:bg-[#67F5FF] dark:text-[#06122E]"
-                                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
-                                }`}
+                                className={`border px-3 py-2 text-xs font-semibold transition ${connForm.db_driver === driver
+                                  ? "border-[#06122E] bg-[#06122E] text-[#67F5FF] dark:border-[#67F5FF] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                                  }`}
                               >
                                 {label}
                               </button>
@@ -1463,10 +1453,10 @@ export default function HomePage() {
                                     prev
                                       ? { ...prev, ...h }
                                       : {
-                                          control_plane: "healthy",
-                                          version: "0.1.0",
-                                          ...h,
-                                        }
+                                        control_plane: "healthy",
+                                        version: "0.1.0",
+                                        ...h,
+                                      }
                                   );
                                   setConnMsg(
                                     `Saved! Database: ${h.database} (${h.database_engine}) · Rust Engine: ${h.mail_engine} · Redis: ${h.redis}`

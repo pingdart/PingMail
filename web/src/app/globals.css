@@ -20,6 +20,10 @@ body {
 button,
 [role="button"] {
   cursor: pointer;
+}
+
+button:not([data-card-btn]),
+[role="button"]:not([data-card-btn]) {
   border-radius: 50px !important;
 }
 
