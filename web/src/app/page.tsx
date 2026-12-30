@@ -32,6 +32,7 @@ import { SystemOpsPanel } from "@/components/SystemOpsPanel";
 import { WebmailClient } from "@/components/WebmailClient";
 
 type WorkspaceMode = "admin" | "webmail" | "setup";
+type AdminSection = "overview" | "domains" | "mailboxes" | "quotas" | "license" | "system";
 
 interface HealthData {
   control_plane: string;
@@ -121,6 +122,7 @@ export default function HomePage() {
   const [darkMode, setDarkMode] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [webmailAuthenticated, setWebmailAuthenticated] = useState(false);
+  const [adminSection, setAdminSection] = useState<AdminSection>("overview");
   const [activeStep, setActiveStep] = useState(0);
 
   const [health, setHealth] = useState<HealthData | null>(null);
@@ -561,85 +563,208 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Admin Dashboard (Authenticated) */}
+      {/* Admin Dashboard (Authenticated Sidebar Layout) */}
       {mode === "admin" && user && (
-        <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 p-6">
-          <section>
-            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Live Service Health
-            </h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                { label: "Control Plane", value: health?.control_plane, icon: Server },
-                {
-                  label:
-                    health?.mysql === "healthy"
-                      ? "MySQL 8"
-                      : "Database (SQLite Fallback)",
-                  value:
-                    health?.mysql === "healthy"
-                      ? health.mysql
-                      : health?.sqlite ?? health?.mysql,
-                  icon: Database,
-                },
-                { label: "Redis Bus", value: health?.redis, icon: RefreshCw },
-                { label: "Rust Engine (:8080)", value: health?.mail_engine, icon: Globe },
-              ].map(({ label, value, icon: Icon }) => (
-                <div
-                  key={label}
-                  className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]"
-                >
-                  <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-                    <Icon className="h-4 w-4 text-[#1d4ed8] dark:text-blue-400" />
-                    {label}
+        <div className="flex flex-1 flex-col md:flex-row">
+          {/* Midnight Navy Admin Sidebar */}
+          <aside className="flex w-full shrink-0 flex-col justify-between bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-5 text-white md:w-64">
+            <div>
+              <div className="rounded-[8px] border border-white/10 bg-white/5 p-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#67F5FF] text-xs font-bold text-[#06122E]">
+                    {user.display_name.slice(0, 2).toUpperCase()}
                   </div>
-                  <div className="mt-2.5">
-                    <StatusBadge value={value} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section className="space-y-6">
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
-                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    Domains & Mailboxes
-                  </div>
-                  <div className="mt-2 text-lg font-bold text-[#1d4ed8] dark:text-blue-400">
-                    {overview
-                      ? `${overview.domains_total} domains · ${overview.mailboxes_active}/${overview.mailboxes_total} active`
-                      : "Loading..."}
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
-                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    Mail Queue (:8080)
-                  </div>
-                  <div className="mt-2 text-lg font-bold">
-                    {overview?.queue
-                      ? `Pending ${overview.queue.pending ?? 0} · DLQ ${overview.queue.dlq ?? 0}`
-                      : "Engine unreachable"}
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
-                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    Schema & Updates
-                  </div>
-                  <div className="mt-2 font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-300">
-                    {updates?.current_migration ?? "0001_initial_baseline"} ·{" "}
-                    {updates?.active_update ? updates.active_update.state : "Idle"}
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-bold text-white">
+                      {user.display_name}
+                    </div>
+                    <div className="truncate text-[11px] text-cyan-200/75">
+                      {user.email}
+                    </div>
                   </div>
                 </div>
               </div>
-              <DomainManager />
-              <MailboxRoutingPanel />
-              <MailboxQuotaPanel />
-              <LicensePanel />
-              <SystemOpsPanel />
-            </section>
-        </main>
+
+              <div className="mt-5 px-2 text-[10px] font-semibold uppercase tracking-wider text-cyan-200/60">
+                Control Plane
+              </div>
+              <nav className="mt-2 space-y-1">
+                {(
+                  [
+                    ["overview", "Overview", Activity, "Health & summary"],
+                    ["domains", "Domains & DNS", Globe, "DKIM, SPF & DMARC"],
+                    ["mailboxes", "Mailboxes", Mail, "Accounts & routing"],
+                    ["quotas", "Storage & Quotas", HardDrive, "Usage & limits"],
+                    ["license", "Licensing", Shield, "Edition & entitlements"],
+                    ["system", "System & Backups", Settings, "Updates & restore"],
+                  ] as const
+                ).map(([key, label, NavIcon]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setAdminSection(key)}
+                    className={`flex w-full items-center gap-3 rounded-[8px] px-3 py-2.5 text-left text-xs font-semibold transition ${
+                      adminSection === key
+                        ? "bg-white/12 text-[#67F5FF] shadow-sm"
+                        : "text-slate-200/80 hover:bg-white/5 hover:text-white"
+                    }`}
+                  >
+                    <NavIcon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{label}</span>
+                  </button>
+                ))}
+              </nav>
+            </div>
+
+            <div className="mt-6 space-y-2 border-t border-white/10 pt-4 text-[11px] text-cyan-200/80">
+              <div className="flex items-center justify-between">
+                <span>Database</span>
+                <span className="font-semibold text-[#67F5FF]">
+                  {health?.database_engine === "sqlite" ? "SQLite" : "MySQL 8"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>Rust Engine</span>
+                <span
+                  className={`font-semibold capitalize ${
+                    health?.mail_engine === "healthy" ? "text-emerald-300" : "text-slate-300"
+                  }`}
+                >
+                  {health?.mail_engine ?? "..."}
+                </span>
+              </div>
+            </div>
+          </aside>
+
+          {/* Main Admin Workspace */}
+          <main className="flex-1 p-6 md:p-8">
+            <div className="mx-auto max-w-6xl space-y-6">
+              {adminSection === "overview" && (
+                <>
+                  <div>
+                    <h1 className="text-xl font-bold text-[#06122E] dark:text-white">
+                      System Overview
+                    </h1>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Live service health, domain &amp; mailbox metrics, and quick navigation.
+                    </p>
+                  </div>
+
+                  <section>
+                    <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Live Service Health
+                    </h2>
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                      {[
+                        { label: "Control Plane", value: health?.control_plane, icon: Server },
+                        {
+                          label:
+                            health?.mysql === "healthy"
+                              ? "MySQL 8"
+                              : "Database (SQLite Fallback)",
+                          value:
+                            health?.mysql === "healthy"
+                              ? health.mysql
+                              : health?.sqlite ?? health?.mysql,
+                          icon: Database,
+                        },
+                        { label: "Redis Bus", value: health?.redis, icon: RefreshCw },
+                        { label: "Rust Engine (:8080)", value: health?.mail_engine, icon: Globe },
+                      ].map(({ label, value, icon: Icon }) => (
+                        <div
+                          key={label}
+                          className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]"
+                        >
+                          <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+                            <Icon className="h-4 w-4 text-[#0891b2] dark:text-[#67F5FF]" />
+                            {label}
+                          </div>
+                          <div className="mt-2.5">
+                            <StatusBadge value={value} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+
+                  <section className="grid gap-4 sm:grid-cols-3">
+                    <div className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+                      <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                        Domains &amp; Mailboxes
+                      </div>
+                      <div className="mt-2 text-lg font-bold text-[#06122E] dark:text-[#67F5FF]">
+                        {overview
+                          ? `${overview.domains_total} domains · ${overview.mailboxes_active}/${overview.mailboxes_total} active`
+                          : "Loading..."}
+                      </div>
+                    </div>
+                    <div className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+                      <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                        Mail Queue (:8080)
+                      </div>
+                      <div className="mt-2 text-lg font-bold text-slate-900 dark:text-white">
+                        {overview?.queue
+                          ? `Pending ${overview.queue.pending ?? 0} · DLQ ${overview.queue.dlq ?? 0}`
+                          : "Engine unreachable"}
+                      </div>
+                    </div>
+                    <div className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+                      <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                        Schema &amp; Updates
+                      </div>
+                      <div className="mt-2 font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+                        {updates?.current_migration ?? "0008_licenses_and_backups"} ·{" "}
+                        {updates?.active_update ? updates.active_update.state : "Idle"}
+                      </div>
+                    </div>
+                  </section>
+
+                  <section>
+                    <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Quick Actions
+                    </h2>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {(
+                        [
+                          ["domains", "Manage Domains & DKIM", "Connect domains, generate DKIM keys & verify DNS", Globe],
+                          ["mailboxes", "Manage Mailboxes & Aliases", "Create accounts, forwarding rules & autoresponders", Mail],
+                          ["quotas", "Storage & Quota Accounting", "Monitor mailbox storage and usage limits", HardDrive],
+                          ["license", "Ed25519 Licensing", "Activate or verify offline edition entitlements", Shield],
+                          ["system", "Backups & Updates", "Run coordinated backups, restores & system updates", Settings],
+                        ] as const
+                      ).map(([target, title, desc, QIcon]) => (
+                        <button
+                          key={target}
+                          type="button"
+                          onClick={() => setAdminSection(target)}
+                          className="flex items-start gap-3 rounded-[8px] border border-slate-200 bg-white p-4 text-left shadow-xs transition hover:border-[#0891b2] dark:border-white/10 dark:bg-[#0b1d29]"
+                        >
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-cyan-50 text-[#06122E] dark:bg-cyan-500/15 dark:text-[#67F5FF]">
+                            <QIcon className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <div className="text-xs font-bold text-slate-900 dark:text-white">
+                              {title}
+                            </div>
+                            <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                              {desc}
+                            </div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                </>
+              )}
+
+              {adminSection === "domains" && <DomainManager />}
+              {adminSection === "mailboxes" && <MailboxRoutingPanel />}
+              {adminSection === "quotas" && <MailboxQuotaPanel />}
+              {adminSection === "license" && <LicensePanel />}
+              {adminSection === "system" && <SystemOpsPanel />}
+            </div>
+          </main>
+        </div>
       )}
 
       {/* Webmail View */}
