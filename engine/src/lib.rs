@@ -5,6 +5,7 @@ pub mod dkim;
 pub mod forwarding;
 pub mod imap;
 pub mod internal_api;
+pub mod mailbox_sync;
 pub mod pop3;
 pub mod queue;
 pub mod quota;
