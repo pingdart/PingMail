@@ -27,6 +27,34 @@ import {
   X,
 } from "lucide-react";
 
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  if (window.isSecureContext && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback
+    }
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-9999px";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 interface DrivePermission {
   id: string;
   email: string;
@@ -717,9 +745,13 @@ export function WorkspaceDriveApp() {
                                   data-card-btn
                                   onClick={async () => {
                                     const link = `${window.location.origin}/share/${f.shares[0].share_token}`;
-                                    await navigator.clipboard?.writeText(link).catch(() => undefined);
+                                    const copied = await copyTextToClipboard(link);
                                     setOpenFileMenu(null);
-                                    setStatus(`Share link copied: ${link}`);
+                                    setStatus(
+                                      copied
+                                        ? `Share link copied: ${link}`
+                                        : `Copy failed — link: ${link}`
+                                    );
                                   }}
                                   className="flex w-full !min-h-0 items-center gap-2 !rounded-[5px] px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
                                 >
