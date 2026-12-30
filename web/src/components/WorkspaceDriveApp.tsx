@@ -58,6 +58,7 @@ export function WorkspaceDriveApp() {
   const [newFolderName, setNewFolderName] = useState("");
   const [previewFile, setPreviewFile] = useState<DriveFile | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -206,27 +207,42 @@ export function WorkspaceDriveApp() {
         <div className="flex items-center gap-2">
           <div className="flex gap-1.5">
             <input
+              ref={folderInputRef}
               placeholder="New folder..."
               value={newFolderName}
               onChange={(e) => setNewFolderName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  (e.currentTarget.nextElementSibling as HTMLButtonElement | null)?.click();
+                }
+              }}
               className="border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#0b1d29] dark:text-white"
             />
             <button
               type="button"
               onClick={async () => {
-                if (!newFolderName.trim()) return;
+                if (!newFolderName.trim()) {
+                  setStatus("Enter a folder name in the box first.");
+                  folderInputRef.current?.focus();
+                  return;
+                }
                 const res = await fetch("/api/v1/workspace/drive", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({
                     action: "create_folder",
-                    name: newFolderName,
+                    name: newFolderName.trim(),
                     parent_id: folderId,
                   }),
                 }).then((r) => r.json());
                 if (res?.success) {
+                  setStatus(`Folder "${res.data.name}" created.`);
                   setNewFolderName("");
+                  setView("files");
                   await load();
+                } else {
+                  setStatus(res?.error?.message ?? "Failed to create folder.");
                 }
               }}
               className="flex items-center gap-1 bg-[#0891b2] px-3 text-xs font-semibold text-white"
