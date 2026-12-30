@@ -36,6 +36,11 @@ import {
   Sparkles,
 } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/html-sanitizer";
+import { WorkspaceCalendarApp } from "./WorkspaceCalendarApp";
+import { WorkspaceContactsApp } from "./WorkspaceContactsApp";
+import { WorkspaceDriveApp } from "./WorkspaceDriveApp";
+import { WorkspaceNotificationsApp } from "./WorkspaceNotificationsApp";
+import { WorkspaceTasksApp } from "./WorkspaceTasksApp";
 
 interface FolderItem {
   id: string;
@@ -115,7 +120,9 @@ export function WebmailClient({
   const [allowRemoteImages, setAllowRemoteImages] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [subView, setSubView] = useState<"mail" | "contacts" | "settings">("mail");
+  const [subView, setSubView] = useState<
+    "mail" | "contacts" | "calendar" | "tasks" | "drive" | "notifications" | "settings"
+  >("mail");
 
   const [composeOpen, setComposeOpen] = useState(false);
   const [appsDrawerOpen, setAppsDrawerOpen] = useState(false);
@@ -587,21 +594,28 @@ export function WebmailClient({
             Workspace
           </div>
           <div className="mt-1.5 space-y-1">
-            <button
-              type="button"
-              onClick={() => {
-                setSubView("contacts");
-                fetch("/api/v1/mail/contacts")
-                  .then((r) => r.json())
-                  .then((d) => d.success && setContacts(d.data.contacts));
-              }}
-              className={`flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-xs font-semibold transition ${subView === "contacts"
-                ? "bg-white/12 text-[#67F5FF] shadow-sm"
-                : "text-slate-200/80 hover:bg-white/5 hover:text-white"
+            {(
+              [
+                { key: "contacts", label: "Contacts", Icon: Users },
+                { key: "calendar", label: "Calendar", Icon: Calendar },
+                { key: "tasks", label: "Tasks", Icon: CheckSquare },
+                { key: "drive", label: "Drive", Icon: FolderOpen },
+                { key: "notifications", label: "Alerts", Icon: Bell },
+              ] as const
+            ).map(({ key, label, Icon }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setSubView(key)}
+                className={`flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-xs font-semibold transition ${
+                  subView === key
+                    ? "bg-white/12 text-[#67F5FF] shadow-sm"
+                    : "text-slate-200/80 hover:bg-white/5 hover:text-white"
                 }`}
-            >
-              <Users className="h-4 w-4 shrink-0" /> Contacts
-            </button>
+              >
+                <Icon className="h-4 w-4 shrink-0" /> {label}
+              </button>
+            ))}
             <button
               type="button"
               onClick={() => {
@@ -610,10 +624,11 @@ export function WebmailClient({
                   .then((r) => r.json())
                   .then((d) => d.success && setSignature(d.data.preferences.signature_html ?? ""));
               }}
-              className={`flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-xs font-semibold transition ${subView === "settings"
-                ? "bg-white/12 text-[#67F5FF] shadow-sm"
-                : "text-slate-200/80 hover:bg-white/5 hover:text-white"
-                }`}
+              className={`flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-xs font-semibold transition ${
+                subView === "settings"
+                  ? "bg-white/12 text-[#67F5FF] shadow-sm"
+                  : "text-slate-200/80 hover:bg-white/5 hover:text-white"
+              }`}
             >
               <Settings className="h-4 w-4 shrink-0" /> Preferences
             </button>
@@ -632,59 +647,33 @@ export function WebmailClient({
       <div className="flex min-h-0 flex-1 flex-col bg-[#f1f5f9] dark:bg-[#06131c]">
 
         {subView === "contacts" && (
-          <main className="mx-auto w-full max-w-2xl space-y-4 p-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Contacts</h2>
-              <button onClick={() => setSubView("mail")} className="text-xs text-indigo-600">
-                Back to Mail
-              </button>
-            </div>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const res = await fetch("/api/v1/mail/contacts", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify(newContact),
-                });
-                if ((await res.json()).success) {
-                  setNewContact({ name: "", email: "" });
-                  const list = await fetch("/api/v1/mail/contacts").then((r) => r.json());
-                  if (list.success) setContacts(list.data.contacts);
-                }
-              }}
-              className="flex gap-2"
-            >
-              <input
-                type="text"
-                required
-                value={newContact.name}
-                onChange={(e) => setNewContact({ ...newContact, name: e.target.value })}
-                placeholder="Name"
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
-              />
-              <input
-                type="email"
-                required
-                value={newContact.email}
-                onChange={(e) => setNewContact({ ...newContact, email: e.target.value })}
-                placeholder="Email"
-                className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
-              />
-              <button type="submit" className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs text-white">
-                Save
-              </button>
-            </form>
-            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-              {contacts.map((c) => (
-                <li key={c.id} className="flex items-center justify-between px-4 py-2.5 text-xs">
-                  <span>
-                    <strong>{c.name}</strong> · {c.email}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </main>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <WorkspaceContactsApp />
+          </div>
+        )}
+
+        {subView === "calendar" && (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <WorkspaceCalendarApp mailboxEmail={mailboxEmail} />
+          </div>
+        )}
+
+        {subView === "tasks" && (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <WorkspaceTasksApp />
+          </div>
+        )}
+
+        {subView === "drive" && (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <WorkspaceDriveApp />
+          </div>
+        )}
+
+        {subView === "notifications" && (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <WorkspaceNotificationsApp />
+          </div>
         )}
 
         {subView === "settings" && (
@@ -1045,19 +1034,26 @@ export function WebmailClient({
                 <div className="grid grid-cols-2 gap-2.5">
                   {(
                     [
-                      { label: "Mail", desc: "Inbox & SMTP", href: "/workspace/mail", Icon: Mail },
-                      { label: "Contacts", desc: "Directory & CSV", href: "/workspace/contacts", Icon: Users },
-                      { label: "Calendar", desc: "Events & ICS", href: "/workspace/calendar", Icon: Calendar },
-                      { label: "Tasks", desc: "Kanban & Lists", href: "/workspace/tasks", Icon: CheckSquare },
-                      { label: "Drive", desc: "Files & Shares", href: "/workspace/drive", Icon: FolderOpen },
-                      { label: "Alerts", desc: "Notifications", href: "/workspace/notifications", Icon: Bell },
+                      { key: "mail", label: "Mail", desc: "Inbox & SMTP", Icon: Mail },
+                      { key: "contacts", label: "Contacts", desc: "Directory & CSV", Icon: Users },
+                      { key: "calendar", label: "Calendar", desc: "Events & ICS", Icon: Calendar },
+                      { key: "tasks", label: "Tasks", desc: "Kanban & Lists", Icon: CheckSquare },
+                      { key: "drive", label: "Drive", desc: "Files & Shares", Icon: FolderOpen },
+                      { key: "notifications", label: "Alerts", desc: "Notifications", Icon: Bell },
                     ] as const
-                  ).map(({ label, desc, href, Icon }) => (
-                    <a
-                      key={label}
-                      href={href}
-                      onClick={() => setAppsDrawerOpen(false)}
-                      className="group flex flex-col gap-2 rounded-[10px] border border-slate-200 bg-slate-50/70 p-3 transition hover:border-[#0891b2] hover:bg-white dark:border-white/10 dark:bg-[#0b1d29] dark:hover:border-[#67F5FF]"
+                  ).map(({ key, label, desc, Icon }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        setSubView(key);
+                        setAppsDrawerOpen(false);
+                      }}
+                      className={`group flex flex-col gap-2 rounded-[10px] border p-3 text-left transition ${
+                        subView === key
+                          ? "border-[#0891b2] bg-cyan-50/50 dark:border-[#67F5FF] dark:bg-cyan-500/10"
+                          : "border-slate-200 bg-slate-50/70 hover:border-[#0891b2] hover:bg-white dark:border-white/10 dark:bg-[#0b1d29] dark:hover:border-[#67F5FF]"
+                      }`}
                     >
                       <div className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#06122E] text-[#67F5FF] transition group-hover:scale-105">
                         <Icon className="h-4 w-4" />
@@ -1070,7 +1066,7 @@ export function WebmailClient({
                           {desc}
                         </div>
                       </div>
-                    </a>
+                    </button>
                   ))}
                 </div>
               </div>
