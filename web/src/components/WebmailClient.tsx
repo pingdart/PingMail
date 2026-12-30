@@ -95,6 +95,50 @@ function folderIcon(name: string) {
   }
 }
 
+function SenderAvatar({
+  email,
+  messageId,
+  version,
+  size = "sm",
+}: {
+  email: string;
+  messageId?: string;
+  version: number;
+  size?: "sm" | "md";
+}) {
+  const [failed, setFailed] = useState(false);
+  const cleanEmail = (email || "?").trim();
+  const initial = cleanEmail.charAt(0).toUpperCase();
+  const dim = size === "md" ? "h-9 w-9 text-xs" : "h-8 w-8 text-[11px]";
+  const src = `/api/v1/mail/avatar?email=${encodeURIComponent(cleanEmail)}${
+    messageId ? `&message_id=${encodeURIComponent(messageId)}` : ""
+  }&v=${version}`;
+
+  useEffect(() => {
+    setFailed(false);
+  }, [cleanEmail, version]);
+
+  if (failed || !cleanEmail.includes("@")) {
+    return (
+      <div
+        className={`flex shrink-0 items-center justify-center rounded-[5px] bg-slate-100 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200 ${dim}`}
+      >
+        {initial}
+      </div>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={cleanEmail}
+      onError={() => setFailed(true)}
+      className={`shrink-0 rounded-[5px] object-cover ring-1 ring-slate-200 dark:ring-slate-700 ${dim}`}
+    />
+  );
+}
+
 export interface WebmailClientProps {
   onAuthChange?: (authenticated: boolean) => void;
   onNavigateMode?: (mode: "admin" | "webmail" | "setup") => void;
@@ -159,6 +203,7 @@ export function WebmailClient({
   const [profile, setProfile] = useState<{ display_name: string; avatar_url: string | null } | null>(
     null
   );
+  const [avatarVersion, setAvatarVersion] = useState<number>(() => Date.now());
 
   const loadProfile = useCallback(async () => {
     const res = await fetch("/api/v1/mail/profile").then((r) => r.json()).catch(() => null);
@@ -167,6 +212,7 @@ export function WebmailClient({
         display_name: String(res.data.profile.display_name ?? ""),
         avatar_url: res.data.profile.avatar_url ?? null,
       });
+      setAvatarVersion(Date.now());
     }
   }, []);
 
@@ -776,7 +822,6 @@ export function WebmailClient({
                       const displayAddr = isOutgoing
                         ? m.to_addrs || m.from_addr
                         : m.from_addr;
-                      const initial = (displayAddr || "?").charAt(0).toUpperCase();
                       const formattedTime = m.received_at
                         ? new Date(m.received_at).toLocaleDateString(undefined, {
                             month: "short",
@@ -820,8 +865,13 @@ export function WebmailClient({
                                 : "border-l-transparent"
                             }`}
                           >
-                            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[5px] bg-slate-100 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                              {initial}
+                            <div className="mt-0.5">
+                              <SenderAvatar
+                                email={displayAddr}
+                                messageId={m.id}
+                                version={avatarVersion}
+                                size="sm"
+                              />
                             </div>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center justify-between gap-2">
@@ -991,6 +1041,12 @@ export function WebmailClient({
                     </div>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                          <SenderAvatar
+                            email={selectedMsg.from_addr}
+                            messageId={selectedMsg.id}
+                            version={avatarVersion}
+                            size="md"
+                          />
                           <span>
                             From:{" "}
                             <strong className="font-medium text-slate-700 dark:text-slate-300">

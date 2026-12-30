@@ -150,3 +150,24 @@ impl DeliveryPipeline {
         }
     }
 }
+
+/// Extracts a safe `https://` sender avatar URL from `X-Avatar-URL` or `BIMI-Location` headers.
+pub fn extract_avatar_header(raw_eml: &str) -> Option<String> {
+    let header_block = raw_eml.split("\r\n\r\n").next().unwrap_or(raw_eml);
+    let header_block = header_block.split("\n\n").next().unwrap_or(header_block);
+    for line in header_block.lines() {
+        let trimmed = line.trim();
+        let lower = trimmed.to_ascii_lowercase();
+        if let Some(rest) = lower
+            .strip_prefix("x-avatar-url:")
+            .or_else(|| lower.strip_prefix("bimi-location:"))
+        {
+            let offset = trimmed.len() - rest.len();
+            let value = trimmed[offset..].trim();
+            if value.starts_with("https://") && !value.contains(".local") {
+                return Some(value.to_string());
+            }
+        }
+    }
+    None
+}
