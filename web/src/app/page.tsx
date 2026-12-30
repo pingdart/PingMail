@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Inbox,
   Send,
@@ -8,28 +8,46 @@ import {
   Archive,
   ShieldAlert,
   Trash2,
-  Plus,
-  Search,
   Server,
   Globe,
   RefreshCw,
   CheckCircle2,
   Mail,
-  X,
+  LogOut,
+  Database,
+  Lock,
 } from "lucide-react";
 
-type WorkspaceMode = "webmail" | "admin" | "setup";
+type WorkspaceMode = "admin" | "webmail" | "setup";
 type FolderKey = "inbox" | "sent" | "drafts" | "archive" | "spam" | "trash";
 
-interface SampleMessage {
+interface HealthData {
+  control_plane: string;
+  mysql: string;
+  redis: string;
+  mail_engine: string;
+  version: string;
+}
+
+interface OverviewData {
+  domains_total: number;
+  mailboxes_total: number;
+  mailboxes_active: number;
+  queue: { pending?: number; delivering?: number; dlq?: number } | null;
+  migrations: { version: string; status: string; applied_at: string }[];
+}
+
+interface UpdateData {
+  current_version: string;
+  current_migration: string | null;
+  active_update: { target_version: string; state: string } | null;
+}
+
+interface AuthUser {
   id: string;
-  folder: FolderKey;
-  from: string;
-  subject: string;
-  snippet: string;
-  body: string;
-  date: string;
-  unread: boolean;
+  email: string;
+  display_name: string;
+  roles: string[];
 }
 
 const FOLDERS: { key: FolderKey; label: string; icon: typeof Inbox }[] = [
@@ -41,41 +59,18 @@ const FOLDERS: { key: FolderKey; label: string; icon: typeof Inbox }[] = [
   { key: "trash", label: "Trash", icon: Trash2 },
 ];
 
-const SAMPLE_MESSAGES: SampleMessage[] = [
-  {
-    id: "msg-1",
-    folder: "inbox",
-    from: "postmaster@company.com",
-    subject: "Welcome to PingDart Mail",
-    snippet: "Your self-hosted mail server and webmail workspace is ready.",
-    body: "Your self-hosted PingDart Mail instance is initialized.\n\nNext steps:\n1. Connect your domain and verify MX, SPF, DKIM, and DMARC records.\n2. Create mailboxes for your team.\n3. Verify outbound port 25 or configure a smarthost relay.",
-    date: "10:42",
-    unread: true,
-  },
-  {
-    id: "msg-2",
-    folder: "inbox",
-    from: "dns-monitor@pingdart.local",
-    subject: "DNS Readiness Check: Pending PTR",
-    snippet: "A, MX, SPF, and DMARC passed. Configure PTR at your VPS provider.",
-    body: "Domain readiness summary:\n- A Record: Pass\n- MX Record: Pass\n- SPF Record: Pass\n- DKIM Record: Pass (rsa2048)\n- DMARC Record: Pass\n- PTR (Reverse DNS): Pending VPS configuration",
-    date: "09:15",
-    unread: false,
-  },
-];
-
 export default function HomePage() {
-  const [mode, setMode] = useState<WorkspaceMode>("webmail");
+  const [mode, setMode] = useState<WorkspaceMode>("admin");
   const [folder, setFolder] = useState<FolderKey>("inbox");
-  const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<string>("msg-1");
-  const [composeOpen, setComposeOpen] = useState(false);
-  const [health, setHealth] = useState<{
-    control_plane: string;
-    mail_engine: string;
-    version: string;
-  } | null>(null);
+  const [health, setHealth] = useState<HealthData | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [overview, setOverview] = useState<OverviewData | null>(null);
+  const [updates, setUpdates] = useState<UpdateData | null>(null);
   const [setupCompleted, setSetupCompleted] = useState<boolean | null>(null);
+
+  const [loginForm, setLoginForm] = useState({ email: "", password: "" });
+  const [loginError, setLoginError] = useState<string | null>(null);
+
   const [setupForm, setSetupForm] = useState({
     mail_hostname: "mail.company.com",
     admin_email: "admin@company.com",
@@ -84,6 +79,23 @@ export default function HomePage() {
   });
   const [setupMsg, setSetupMsg] = useState<string | null>(null);
 
+  const loadProtectedData = useCallback(async () => {
+    const meRes = await fetch("/api/v1/auth/me").then((r) => r.json()).catch(() => null);
+    if (meRes?.success) {
+      setUser(meRes.data.user);
+      const [ovRes, upRes] = await Promise.all([
+        fetch("/api/v1/admin/overview").then((r) => r.json()).catch(() => null),
+        fetch("/api/v1/system/updates").then((r) => r.json()).catch(() => null),
+      ]);
+      if (ovRes?.success) setOverview(ovRes.data);
+      if (upRes?.success) setUpdates(upRes.data);
+    } else {
+      setUser(null);
+      setOverview(null);
+      setUpdates(null);
+    }
+  }, []);
+
   useEffect(() => {
     fetch("/api/v1/server/health")
       .then((r) => r.json())
@@ -91,24 +103,21 @@ export default function HomePage() {
         if (res?.success) setHealth(res.data);
       })
       .catch(() => {});
+
     fetch("/api/v1/setup")
       .then((r) => r.json())
       .then((res) => {
-        if (res?.success) setSetupCompleted(Boolean(res.data.setup_completed));
+        if (res?.success) {
+          setSetupCompleted(Boolean(res.data.setup_completed));
+          if (!res.data.setup_completed) {
+            setMode("setup");
+          }
+        }
       })
       .catch(() => {});
-  }, []);
 
-  const visibleMessages = SAMPLE_MESSAGES.filter(
-    (m) =>
-      m.folder === folder &&
-      (query.trim() === "" ||
-        m.subject.toLowerCase().includes(query.toLowerCase()) ||
-        m.from.toLowerCase().includes(query.toLowerCase()))
-  );
-
-  const selectedMessage =
-    visibleMessages.find((m) => m.id === selectedId) ?? visibleMessages[0] ?? null;
+    loadProtectedData();
+  }, [loadProtectedData]);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -124,54 +133,162 @@ export default function HomePage() {
           </span>
         </div>
 
-        <div className="hidden max-w-md flex-1 px-6 md:block">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search mail..."
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-3 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800"
-            />
-          </div>
-        </div>
+        <div className="flex items-center gap-3">
+          <nav className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
+            {(
+              [
+                ["admin", "Admin"],
+                ["webmail", "Webmail"],
+                ["setup", "Setup"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => setMode(key)}
+                className={`rounded-md px-3 py-1 text-xs font-medium transition ${
+                  mode === key
+                    ? "bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-300"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
 
-        <nav className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
-          {(
-            [
-              ["webmail", "Webmail"],
-              ["admin", "Admin"],
-              ["setup", "Setup"],
-            ] as const
-          ).map(([key, label]) => (
+          {user && (
             <button
-              key={key}
-              onClick={() => setMode(key)}
-              className={`rounded-md px-3 py-1 text-xs font-medium transition ${
-                mode === key
-                  ? "bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300"
-              }`}
+              onClick={async () => {
+                await fetch("/api/v1/auth/logout", { method: "POST" });
+                setUser(null);
+                setOverview(null);
+                setUpdates(null);
+              }}
+              className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             >
-              {label}
+              <LogOut className="h-3.5 w-3.5" />
+              Logout
             </button>
-          ))}
-        </nav>
+          )}
+        </div>
       </header>
 
-      {/* Main Content */}
+      {/* Admin View */}
+      {mode === "admin" && (
+        <main className="mx-auto w-full max-w-5xl flex-1 space-y-6 p-6">
+          {/* Live Service Health */}
+          <section>
+            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Live Service Health
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-4">
+              {[
+                { label: "Control Plane", value: health?.control_plane, icon: Server },
+                { label: "MySQL 8", value: health?.mysql, icon: Database },
+                { label: "Redis", value: health?.redis, icon: RefreshCw },
+                { label: "Rust Engine (:8080)", value: health?.mail_engine, icon: Globe },
+              ].map(({ label, value, icon: Icon }) => (
+                <div
+                  key={label}
+                  className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+                    <Icon className="h-4 w-4 text-indigo-500" />
+                    {label}
+                  </div>
+                  <div className="mt-2 text-base font-semibold capitalize">
+                    {value ?? "checking..."}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {!user ? (
+            <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center gap-2">
+                <Lock className="h-4 w-4 text-indigo-500" />
+                <h1 className="text-base font-semibold">Administrator Sign In</h1>
+              </div>
+              <p className="mt-1 text-xs text-slate-500">
+                Sign in with your Argon2id administrator credentials to view cluster metrics and updates.
+              </p>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setLoginError(null);
+                  const res = await fetch("/api/v1/auth/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(loginForm),
+                  });
+                  const data = await res.json();
+                  if (data.success) {
+                    setLoginForm({ email: "", password: "" });
+                    await loadProtectedData();
+                  } else {
+                    setLoginError(data.error?.message ?? "Login failed.");
+                  }
+                }}
+                className="mt-4 space-y-3"
+              >
+                <input
+                  type="email"
+                  required
+                  value={loginForm.email}
+                  onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
+                  placeholder="admin@company.com"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800"
+                />
+                <input
+                  type="password"
+                  required
+                  value={loginForm.password}
+                  onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                  placeholder="Password"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800"
+                />
+                {loginError && <p className="text-xs text-rose-500">{loginError}</p>}
+                <button
+                  type="submit"
+                  className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+                >
+                  Sign In
+                </button>
+              </form>
+            </section>
+          ) : (
+            <section className="grid gap-4 sm:grid-cols-3">
+              <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                <div className="text-xs font-medium text-slate-500">Domains / Mailboxes</div>
+                <div className="mt-2 text-lg font-semibold">
+                  {overview ? `${overview.domains_total} domains · ${overview.mailboxes_active}/${overview.mailboxes_total} active` : "Loading..."}
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                <div className="text-xs font-medium text-slate-500">Mail Queue (:8080)</div>
+                <div className="mt-2 text-lg font-semibold">
+                  {overview?.queue
+                    ? `Pending: ${overview.queue.pending ?? 0} · DLQ: ${overview.queue.dlq ?? 0}`
+                    : "Engine unreachable"}
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                <div className="text-xs font-medium text-slate-500">Schema & Updates</div>
+                <div className="mt-2 text-sm font-semibold">
+                  {updates?.current_migration ?? "No migrations"} ·{" "}
+                  {updates?.active_update ? updates.active_update.state : "Idle"}
+                </div>
+              </div>
+            </section>
+          )}
+        </main>
+      )}
+
+      {/* Webmail View */}
       {mode === "webmail" && (
-        <div className="grid flex-1 grid-cols-1 md:grid-cols-[220px_320px_1fr]">
-          {/* Sidebar */}
+        <div className="grid flex-1 grid-cols-1 md:grid-cols-[220px_1fr]">
           <aside className="border-r border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-            <button
-              onClick={() => setComposeOpen(true)}
-              className="mb-4 flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500"
-            >
-              <Plus className="h-4 w-4" />
-              Compose
-            </button>
             <ul className="space-y-1">
               {FOLDERS.map(({ key, label, icon: Icon }) => (
                 <li key={key}>
@@ -190,95 +307,17 @@ export default function HomePage() {
               ))}
             </ul>
           </aside>
-
-          {/* Message List */}
-          <section className="border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
-            <div className="border-b border-slate-200 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800">
-              {folder} ({visibleMessages.length})
-            </div>
-            {visibleMessages.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-500">
-                No messages in {folder}.
-              </div>
-            ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                {visibleMessages.map((msg) => (
-                  <li key={msg.id}>
-                    <button
-                      onClick={() => setSelectedId(msg.id)}
-                      className={`w-full px-4 py-3 text-left transition hover:bg-slate-50 dark:hover:bg-slate-900 ${
-                        selectedMessage?.id === msg.id
-                          ? "bg-indigo-50/60 dark:bg-slate-900"
-                          : ""
-                      }`}
-                    >
-                      <div className="flex items-center justify-between text-xs">
-                        <span className={msg.unread ? "font-semibold" : "text-slate-600 dark:text-slate-300"}>
-                          {msg.from}
-                        </span>
-                        <span className="text-slate-400">{msg.date}</span>
-                      </div>
-                      <div className="mt-1 truncate text-sm font-medium">{msg.subject}</div>
-                      <div className="mt-0.5 truncate text-xs text-slate-500">{msg.snippet}</div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          {/* Message Preview */}
-          <main className="bg-slate-50 p-6 dark:bg-slate-950">
-            {selectedMessage ? (
-              <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <h1 className="text-lg font-semibold">{selectedMessage.subject}</h1>
-                <div className="mt-2 flex items-center justify-between border-b border-slate-100 pb-4 text-xs text-slate-500 dark:border-slate-800">
-                  <span>From: {selectedMessage.from}</span>
-                  <span>{selectedMessage.date}</span>
-                </div>
-                <pre className="mt-4 whitespace-pre-wrap font-sans text-sm leading-relaxed text-slate-700 dark:text-slate-200">
-                  {selectedMessage.body}
-                </pre>
-              </div>
-            ) : (
-              <div className="flex h-full items-center justify-center text-sm text-slate-400">
-                Select a message to read
-              </div>
-            )}
+          <main className="flex flex-col items-center justify-center bg-slate-50 p-8 text-center dark:bg-slate-950">
+            <Mail className="h-8 w-8 text-slate-400" />
+            <h2 className="mt-3 text-sm font-semibold capitalize">{folder}</h2>
+            <p className="mt-1 max-w-sm text-xs text-slate-500">
+              Webmail message APIs will connect here in P2/P3 once domains and mailboxes are provisioned.
+            </p>
           </main>
         </div>
       )}
 
-      {mode === "admin" && (
-        <main className="mx-auto w-full max-w-5xl flex-1 space-y-6 p-6">
-          <h1 className="text-lg font-semibold">Administration Overview</h1>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-                <Server className="h-4 w-4 text-indigo-500" /> Control Plane
-              </div>
-              <div className="mt-2 text-lg font-semibold capitalize">
-                {health?.control_plane ?? "checking..."}
-              </div>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-                <Globe className="h-4 w-4 text-emerald-500" /> Rust Mail Engine (:8080)
-              </div>
-              <div className="mt-2 text-lg font-semibold capitalize">
-                {health?.mail_engine ?? "checking..."}
-              </div>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-                <RefreshCw className="h-4 w-4 text-amber-500" /> System Updates
-              </div>
-              <div className="mt-2 text-lg font-semibold">Up to date (v{health?.version ?? "0.1.0"})</div>
-            </div>
-          </div>
-        </main>
-      )}
-
+      {/* Setup Wizard View */}
       {mode === "setup" && (
         <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 p-6">
           <div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
@@ -361,7 +400,7 @@ export default function HomePage() {
               </form>
             ) : (
               <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
-                Setup is complete and locked. Use the Admin login to manage domains and mailboxes.
+                Setup is complete and locked. Switch to the Admin tab to sign in.
               </p>
             )}
 
@@ -387,63 +426,6 @@ export default function HomePage() {
             </ol>
           </div>
         </main>
-      )}
-
-      {/* Compose Modal */}
-      {composeOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
-              <h2 className="text-sm font-semibold">New Message</h2>
-              <button
-                onClick={() => setComposeOpen(false)}
-                className="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                setComposeOpen(false);
-              }}
-              className="mt-4 space-y-3"
-            >
-              <input
-                type="email"
-                required
-                placeholder="To (e.g. team@company.com)"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800"
-              />
-              <input
-                type="text"
-                required
-                placeholder="Subject"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800"
-              />
-              <textarea
-                rows={6}
-                placeholder="Write your message..."
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800"
-              />
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setComposeOpen(false)}
-                  className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium dark:border-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-500"
-                >
-                  Send
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
       )}
     </div>
   );
