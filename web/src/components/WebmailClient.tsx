@@ -65,6 +65,7 @@ interface MessageSummary {
   to_addrs?: string;
   cc_addrs?: string;
   attachment_count?: number;
+  avatar_v?: number;
   subject: string;
   snippet: string;
   is_read: boolean;
@@ -1376,7 +1377,7 @@ export function WebmailClient({
                               <SenderAvatar
                                 email={displayAddr}
                                 messageId={m.id}
-                                version={avatarVersion}
+                                version={isOutgoing ? avatarVersion : m.avatar_v || avatarVersion}
                                 size="sm"
                               />
                             </div>
@@ -1675,7 +1676,7 @@ export function WebmailClient({
                           <SenderAvatar
                             email={selectedMsg.from_addr}
                             messageId={selectedMsg.id}
-                            version={avatarVersion}
+                            version={selectedMsg.avatar_v || avatarVersion}
                             size="md"
                           />
                           <span>

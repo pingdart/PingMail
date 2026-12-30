@@ -97,15 +97,42 @@ export async function GET(req: Request) {
     }
   }
 
+  const [avatarSettingRows] = await pool.query<mysql.RowDataPacket[]>(
+    "SELECT setting_key, setting_value FROM server_settings WHERE setting_key LIKE 'mailbox_avatar:%'"
+  );
+  const mailboxAvatarMap = new Map<string, number>();
+  for (const s of avatarSettingRows) {
+    const key = String(s.setting_key ?? "");
+    const mbId = key.replace(/^mailbox_avatar:/, "");
+    try {
+      const meta = JSON.parse(String(s.setting_value ?? "{}")) as { updatedAt?: number };
+      if (mbId && meta.updatedAt) mailboxAvatarMap.set(mbId, Number(meta.updatedAt));
+    } catch {
+      // ignore invalid JSON
+    }
+  }
+  const emailAvatarVersionMap = new Map<string, number>();
+  if (mailboxAvatarMap.size > 0) {
+    const [mbRows] = await pool.query<mysql.RowDataPacket[]>(
+      "SELECT id, LOWER(email) AS email FROM mailboxes"
+    );
+    for (const mb of mbRows) {
+      const ts = mailboxAvatarMap.get(String(mb.id));
+      if (ts) emailAvatarVersionMap.set(String(mb.email), ts);
+    }
+  }
+
   const enriched = await Promise.all(
     rows.map(async (r) => {
       const emlHeaders = await readEmlAddressHeaders(String(r.blob_path ?? ""));
       const queueList = (rcptMap.get(String(r.trace_id ?? "")) ?? []).join(", ");
+      const fromLower = String(r.from_addr ?? "").trim().toLowerCase();
       return {
         ...r,
         to_addrs: emlHeaders?.to || queueList,
         cc_addrs: emlHeaders?.cc || "",
         attachment_count: attachCountMap.get(String(r.id)) ?? 0,
+        avatar_v: emailAvatarVersionMap.get(fromLower) ?? 1,
       };
     })
   );
