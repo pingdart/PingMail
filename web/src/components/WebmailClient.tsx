@@ -174,24 +174,46 @@ function folderIcon(name: string) {
   }
 }
 
+interface RecipientSuggestion {
+  email: string;
+  name: string;
+  source: "recent" | "team" | "contact";
+}
+
 function EmailTagInput({
   label,
   value,
   onChange,
   placeholder,
   required = false,
+  suggestions = [],
+  avatarVersion = 1,
 }: {
   label: string;
   value: string;
   onChange: (next: string) => void;
   placeholder?: string;
   required?: boolean;
+  suggestions?: RecipientSuggestion[];
+  avatarVersion?: number;
 }) {
   const [draft, setDraft] = useState("");
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
   const tags = value
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+
+  const selectedSet = new Set(tags.map((t) => t.toLowerCase()));
+  const q = draft.trim().toLowerCase();
+  const filteredSuggestions = suggestions
+    .filter((s) => {
+      if (selectedSet.has(s.email.toLowerCase())) return false;
+      if (!q) return true;
+      return s.email.toLowerCase().includes(q) || s.name.toLowerCase().includes(q);
+    })
+    .slice(0, 8);
 
   const commitEmails = (raw: string) => {
     const incoming = raw
@@ -209,6 +231,7 @@ function EmailTagInput({
     }
     onChange(next.join(", "));
     setDraft("");
+    setActiveIndex(0);
   };
 
   const removeTag = (index: number) => {
@@ -217,64 +240,129 @@ function EmailTagInput({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5 rounded-[5px] border border-slate-200 bg-white px-2.5 py-1.5 focus-within:border-[#0891b2] focus-within:ring-1 focus-within:ring-[#0891b2] dark:border-slate-700 dark:bg-slate-800">
-      <span className="shrink-0 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-        {label}:
-      </span>
-      {tags.map((tag, idx) => (
-        <span
-          key={`${tag}-${idx}`}
-          className="inline-flex items-center gap-1 rounded-[4px] border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-800 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100"
-        >
-          <span>{tag}</span>
-          <button
-            type="button"
-            data-icon-btn="true"
-            onClick={() => removeTag(idx)}
-            aria-label={`Remove ${tag}`}
-            className="!h-3.5 !w-3.5 !min-h-0 !rounded-[3px] text-slate-400 hover:text-rose-500"
-          >
-            <X className="h-3 w-3" />
-          </button>
+    <div className="relative">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-[5px] border border-slate-200 bg-white px-2.5 py-1.5 focus-within:border-[#0891b2] focus-within:ring-1 focus-within:ring-[#0891b2] dark:border-slate-700 dark:bg-slate-800">
+        <span className="shrink-0 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+          {label}:
         </span>
-      ))}
-      <input
-        type="text"
-        required={required && tags.length === 0}
-        value={draft}
-        onChange={(e) => {
-          const val = e.target.value;
-          if (val.includes(",") || val.includes(";")) {
-            commitEmails(val);
-          } else {
-            setDraft(val);
-          }
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === "Tab") {
-            if (draft.trim()) {
+        {tags.map((tag, idx) => (
+          <span
+            key={`${tag}-${idx}`}
+            className="inline-flex items-center gap-1 rounded-[4px] border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-800 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100"
+          >
+            <span>{tag}</span>
+            <button
+              type="button"
+              data-icon-btn="true"
+              onClick={() => removeTag(idx)}
+              aria-label={`Remove ${tag}`}
+              className="!h-3.5 !w-3.5 !min-h-0 !rounded-[3px] text-slate-400 hover:text-rose-500"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </span>
+        ))}
+        <input
+          type="text"
+          required={required && tags.length === 0}
+          value={draft}
+          onFocus={() => {
+            setOpen(true);
+            setActiveIndex(0);
+          }}
+          onChange={(e) => {
+            const val = e.target.value;
+            setOpen(true);
+            setActiveIndex(0);
+            if (val.includes(",") || val.includes(";")) {
+              commitEmails(val);
+            } else {
+              setDraft(val);
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" && open && filteredSuggestions.length > 0) {
               e.preventDefault();
+              setActiveIndex((i) => (i + 1) % filteredSuggestions.length);
+            } else if (e.key === "ArrowUp" && open && filteredSuggestions.length > 0) {
+              e.preventDefault();
+              setActiveIndex((i) => (i - 1 + filteredSuggestions.length) % filteredSuggestions.length);
+            } else if (e.key === "Escape") {
+              setOpen(false);
+            } else if (e.key === "Enter" || e.key === "Tab") {
+              if (open && filteredSuggestions.length > 0 && (e.key === "Enter" || draft.trim())) {
+                const pick = filteredSuggestions[activeIndex] ?? filteredSuggestions[0];
+                if (pick && (draft.trim() || e.key === "Enter")) {
+                  e.preventDefault();
+                  commitEmails(pick.email);
+                  return;
+                }
+              }
+              if (draft.trim()) {
+                e.preventDefault();
+                commitEmails(draft);
+              }
+            } else if (e.key === "Backspace" && !draft && tags.length > 0) {
+              removeTag(tags.length - 1);
+            }
+          }}
+          onBlur={() => {
+            setTimeout(() => setOpen(false), 120);
+            if (draft.trim() && draft.includes("@")) {
               commitEmails(draft);
             }
-          } else if (e.key === "Backspace" && !draft && tags.length > 0) {
-            removeTag(tags.length - 1);
-          }
-        }}
-        onBlur={() => {
-          if (draft.trim()) {
-            commitEmails(draft);
-          }
-        }}
-        onPaste={(e) => {
-          const pasted = e.clipboardData.getData("text");
-          if (/[,;\s]/.test(pasted)) {
-            e.preventDefault();
-            commitEmails(pasted);
-          }
-        }}
-        placeholder={tags.length === 0 ? placeholder : "Add another..."}
-        className="min-w-[140px] flex-1 bg-transparent py-0.5 text-xs text-slate-900 outline-none placeholder:text-slate-400 dark:text-white"
-      />
+          }}
+          onPaste={(e) => {
+            const pasted = e.clipboardData.getData("text");
+            if (/[,;\s]/.test(pasted)) {
+              e.preventDefault();
+              commitEmails(pasted);
+            }
+          }}
+          placeholder={tags.length === 0 ? placeholder : "Add another..."}
+          className="min-w-[140px] flex-1 bg-transparent py-0.5 text-xs text-slate-900 outline-none placeholder:text-slate-400 dark:text-white"
+        />
+      </div>
+
+      {open && filteredSuggestions.length > 0 && (
+        <ul className="absolute left-0 right-0 z-50 mt-1 max-h-52 overflow-y-auto rounded-[5px] border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+          {filteredSuggestions.map((s, idx) => (
+            <li key={s.email}>
+              <button
+                type="button"
+                data-card-btn="true"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  commitEmails(s.email);
+                  setOpen(true);
+                }}
+                className={`flex w-full items-center justify-between gap-2 !rounded-none px-3 py-1.5 text-left text-xs transition ${
+                  idx === activeIndex
+                    ? "bg-cyan-50 text-slate-900 dark:bg-cyan-500/15 dark:text-white"
+                    : "text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <SenderAvatar email={s.email} version={avatarVersion} size="sm" />
+                  <div className="min-w-0">
+                    {s.name && (
+                      <div className="truncate font-semibold text-slate-900 dark:text-white">
+                        {s.name}
+                      </div>
+                    )}
+                    <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                      {s.email}
+                    </div>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-[4px] bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium capitalize text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                  {s.source}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -375,6 +463,7 @@ export function WebmailClient({
   const [showBcc, setShowBcc] = useState(false);
   const [drafts, setDrafts] = useState<DraftItem[]>([]);
   const [selectedDraft, setSelectedDraft] = useState<DraftItem | null>(null);
+  const [recipientSuggestions, setRecipientSuggestions] = useState<RecipientSuggestion[]>([]);
   const [appsDrawerOpen, setAppsDrawerOpen] = useState(false);
   const [composeForm, setComposeForm] = useState({
     to: "",
@@ -427,6 +516,13 @@ export function WebmailClient({
     }
   }, []);
 
+  const loadRecipientSuggestions = useCallback(async () => {
+    const res = await fetch("/api/v1/mail/recipients").then((r) => r.json()).catch(() => null);
+    if (res?.success && Array.isArray(res.data.suggestions)) {
+      setRecipientSuggestions(res.data.suggestions);
+    }
+  }, []);
+
   const loadFolders = useCallback(async () => {
     try {
       const res = await fetch("/api/v1/mail/folders").then((r) => r.json()).catch(() => null);
@@ -465,6 +561,7 @@ export function WebmailClient({
         }
         loadProfile();
         loadDrafts();
+        loadRecipientSuggestions();
       } else {
         setMailboxEmail(null);
         try {
@@ -477,7 +574,7 @@ export function WebmailClient({
     } finally {
       setAuthChecked(true);
     }
-  }, [onAuthChange, loadProfile, loadDrafts]);
+  }, [onAuthChange, loadProfile, loadDrafts, loadRecipientSuggestions]);
 
   const loadMessages = useCallback(async () => {
     if (!mailboxEmail) return;
@@ -612,7 +709,7 @@ export function WebmailClient({
       // ignore storage errors
     }
     onAuthChange?.(false);
-  }, [onAuthChange, loadProfile, loadDrafts]);
+  }, [onAuthChange, loadProfile, loadDrafts, loadRecipientSuggestions]);
 
   useEffect(() => {
     window.addEventListener("pingdart-webmail-logout", handleMailboxLogout);
@@ -2126,6 +2223,8 @@ export function WebmailClient({
                           value={composeForm.to}
                           onChange={(next) => setComposeForm({ ...composeForm, to: next })}
                           placeholder="Type email and press Enter (e.g. user@pingdart.local)"
+                          suggestions={recipientSuggestions}
+                          avatarVersion={avatarVersion}
                         />
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
@@ -2161,6 +2260,8 @@ export function WebmailClient({
                         value={composeForm.cc}
                         onChange={(next) => setComposeForm({ ...composeForm, cc: next })}
                         placeholder="Optional CC (press Enter for multiple)"
+                        suggestions={recipientSuggestions}
+                        avatarVersion={avatarVersion}
                       />
                     )}
                     {showBcc && (
@@ -2169,6 +2270,8 @@ export function WebmailClient({
                         value={composeForm.bcc}
                         onChange={(next) => setComposeForm({ ...composeForm, bcc: next })}
                         placeholder="Optional BCC (press Enter for multiple)"
+                        suggestions={recipientSuggestions}
+                        avatarVersion={avatarVersion}
                       />
                     )}
                   </div>
