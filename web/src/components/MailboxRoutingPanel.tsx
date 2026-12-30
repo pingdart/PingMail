@@ -51,10 +51,16 @@ function MailboxStatusPill({ status }: { status: MailboxItem["status"] }) {
   );
 }
 
+let cachedMailboxes: MailboxItem[] = [];
+let cachedMailboxDomains: { id: string; domain: string }[] = [];
+let cachedSelectedMailboxId: string | null = null;
+
 export function MailboxRoutingPanel() {
-  const [mailboxes, setMailboxes] = useState<MailboxItem[]>([]);
-  const [domains, setDomains] = useState<{ id: string; domain: string }[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mailboxes, setMailboxes] = useState<MailboxItem[]>(cachedMailboxes);
+  const [domains, setDomains] = useState<{ id: string; domain: string }[]>(cachedMailboxDomains);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    cachedSelectedMailboxId ?? cachedMailboxes[0]?.id ?? null
+  );
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,18 +103,28 @@ export function MailboxRoutingPanel() {
       fetch("/api/v1/domains").then((r) => r.json()).catch(() => null),
     ]);
     if (mbRes?.success) {
-      setMailboxes(mbRes.data.mailboxes);
-      if (!selectedId && mbRes.data.mailboxes.length > 0) {
-        setSelectedId(mbRes.data.mailboxes[0].id);
+      const list = mbRes.data.mailboxes as MailboxItem[];
+      if (!search) cachedMailboxes = list;
+      setMailboxes(list);
+      if (list.length > 0) {
+        setSelectedId((prev) => {
+          const next = prev && list.some((m) => m.id === prev) ? prev : list[0].id;
+          cachedSelectedMailboxId = next;
+          return next;
+        });
       }
     }
     if (domRes?.success) {
-      setDomains(domRes.data.domains);
-      if (!createForm.domain_id && domRes.data.domains.length > 0) {
-        setCreateForm((prev) => ({ ...prev, domain_id: domRes.data.domains[0].id }));
+      const domList = domRes.data.domains as { id: string; domain: string }[];
+      cachedMailboxDomains = domList;
+      setDomains(domList);
+      if (domList.length > 0) {
+        setCreateForm((prev) =>
+          prev.domain_id ? prev : { ...prev, domain_id: domList[0].id }
+        );
       }
     }
-  }, [search, selectedId, createForm.domain_id]);
+  }, [search]);
 
   const loadDetails = useCallback(async (id: string) => {
     const [aRes, fRes, arRes] = await Promise.all([
