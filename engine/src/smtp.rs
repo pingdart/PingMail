@@ -128,6 +128,14 @@ impl SmtpSession {
                 code: 451,
                 message: "4.3.0 Temporary storage failure".into(),
             },
+            Err(DeliveryError::Routing(_)) => SmtpResponse {
+                code: 550,
+                message: "5.1.1 Recipient address rejected".into(),
+            },
+            Err(DeliveryError::DuplicateDelivery) => SmtpResponse {
+                code: 250,
+                message: "2.0.0 Ok: already delivered".into(),
+            },
         }
     }
 }

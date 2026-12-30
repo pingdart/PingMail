@@ -1,10 +1,13 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use crate::quota::{QuotaError, QuotaService};
+use crate::routing::{AliasResolver, RoutingError};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DeliveryError {
     Quota(QuotaError),
+    Routing(RoutingError),
+    DuplicateDelivery,
     StorageUnavailable,
 }
 
@@ -88,11 +91,38 @@ impl MessageStorage for InMemoryMessageStorage {
 pub struct DeliveryPipeline {
     pub quota: Arc<QuotaService>,
     pub storage: Arc<dyn MessageStorage>,
+    delivered_keys: Mutex<HashSet<String>>,
 }
 
 impl DeliveryPipeline {
     pub fn new(quota: Arc<QuotaService>, storage: Arc<dyn MessageStorage>) -> Self {
-        Self { quota, storage }
+        Self {
+            quota,
+            storage,
+            delivered_keys: Mutex::new(HashSet::new()),
+        }
+    }
+
+    /// Resolves alias -> destination mailbox, deduplicates retries, and enforces destination quota.
+    pub fn deliver_routed(
+        &self,
+        resolver: &AliasResolver,
+        message_id: &str,
+        recipient: &str,
+        folder: &str,
+        raw_bytes: &[u8],
+    ) -> Result<(String, String), DeliveryError> {
+        let dest = resolver.resolve(recipient).map_err(DeliveryError::Routing)?;
+        let dedup_key = format!("{}:{}", message_id, dest.mailbox_id);
+        {
+            let guard = self.delivered_keys.lock().unwrap();
+            if guard.contains(&dedup_key) {
+                return Err(DeliveryError::DuplicateDelivery);
+            }
+        }
+        let blob_id = self.deliver_to_folder(&dest.mailbox_id, folder, raw_bytes)?;
+        self.delivered_keys.lock().unwrap().insert(dedup_key);
+        Ok((dest.mailbox_id, blob_id))
     }
 
     /// Reserves quota, writes durably, commits on success or releases reservation on failure.

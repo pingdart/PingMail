@@ -95,6 +95,7 @@ impl ImapSession {
                 message: match e {
                     DeliveryError::Quota(_) => "[OVERQUOTA] Mailbox quota exceeded".into(),
                     DeliveryError::StorageUnavailable => "[SERVERBUG] Temporary storage failure".into(),
+                    DeliveryError::Routing(_) | DeliveryError::DuplicateDelivery => "[TRYCREATE] Delivery rejected".into(),
                 },
             })
     }
