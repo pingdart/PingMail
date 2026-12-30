@@ -318,6 +318,30 @@ export function DomainManager() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {(selectedDomain.domain.endsWith(".local") ||
+                    selectedDomain.domain.endsWith(".test")) &&
+                    selectedDomain.dns_status !== "verified" && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setError(null);
+                          const res = await fetch(`/api/v1/domains/${selectedDomain.id}`, {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ dns_status: "verified" }),
+                          }).then((r) => r.json());
+                          if (res?.success) {
+                            setNotice(`${selectedDomain.domain} marked Ready for local testing.`);
+                            await loadDomains();
+                          } else {
+                            setError(res?.error?.message ?? "Failed to mark ready.");
+                          }
+                        }}
+                        className="bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                      >
+                        Mark Ready (Local Test)
+                      </button>
+                    )}
                   <button
                     type="button"
                     onClick={() =>

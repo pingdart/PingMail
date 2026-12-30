@@ -45,6 +45,9 @@ export async function PATCH(
   if (body.status === "pending_dns" || body.status === "ready" || body.status === "suspended") {
     patch.status = body.status;
   }
+  if (body.dns_status === "verified") {
+    patch.dns_status = "verified";
+  }
   if (typeof body.is_default === "boolean") patch.is_default = body.is_default;
   if (typeof body.receiving_enabled === "boolean") {
     patch.receiving_enabled = body.receiving_enabled;

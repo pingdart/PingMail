@@ -148,6 +148,7 @@ export async function updateDomain(
   patch: {
     domain?: string;
     status?: "pending_dns" | "ready" | "suspended";
+    dns_status?: "not_verified" | "verified";
     is_default?: boolean;
     receiving_enabled?: boolean;
     dkim_enabled?: boolean;
@@ -160,7 +161,7 @@ export async function updateDomain(
     await conn.beginTransaction();
 
     const [[existing]] = await conn.query<mysql.RowDataPacket[]>(
-      "SELECT id FROM domains WHERE id = ? LIMIT 1 FOR UPDATE",
+      "SELECT id, domain FROM domains WHERE id = ? LIMIT 1 FOR UPDATE",
       [id]
     );
     if (!existing) {
@@ -174,6 +175,15 @@ export async function updateDomain(
 
     const sets: string[] = [];
     const values: unknown[] = [];
+    const effectiveDomain = patch.domain ? normalizeDomain(patch.domain) : String(existing.domain);
+
+    if (patch.dns_status === "verified") {
+      if (!effectiveDomain.endsWith(".local") && !effectiveDomain.endsWith(".test")) {
+        await conn.rollback();
+        throw new Error("Manual DNS verification override is only allowed for .local or .test domains.");
+      }
+      sets.push("dns_status = 'verified'", "verified_at = CURRENT_TIMESTAMP", "status = 'ready'");
+    }
 
     if (patch.domain !== undefined) {
       const normalized = normalizeDomain(patch.domain);
