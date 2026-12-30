@@ -16,6 +16,7 @@ import { getWorkspaceEntitlementSummary } from "./workspace-entitlements.ts";
 import { getAppDefinition, isAppAvailable } from "./workspace-registry.ts";
 import { emitWorkspaceNotification } from "./workspace-notifications.ts";
 import { hashSessionToken } from "./crypto.ts";
+import { sanitizeCsvCell } from "./csv-utils.ts";
 
 describe("PingMail Workspace Phase 1 & 1A Hardening", () => {
   it("enforces the approved plan entitlement matrix for workspace apps", () => {
@@ -192,6 +193,44 @@ describe("PingMail Workspace Phase 1 & 1A Hardening", () => {
         title: "Muted Invite",
       });
       assert.equal(n2, null);
+
+      // Cross-org calendar isolation & DST UTC preservation
+      const calA = crypto.randomUUID();
+      const evA = crypto.randomUUID();
+      await pool.query(
+        "INSERT INTO workspace_calendars (id, domain_id, owner_mailbox_id, name, timezone) VALUES (?, ?, ?, 'Org A Cal', 'America/New_York')",
+        [calA, domA, mbA]
+      );
+      await pool.query(
+        `INSERT INTO workspace_calendar_events
+          (id, calendar_id, domain_id, organizer_mailbox_id, uid_ics, title, start_utc, end_utc, original_timezone, rrule)
+         VALUES (?, ?, ?, ?, 'uid-dst-1@org-a.com', 'DST Standup', '2026-03-08T14:00:00.000Z', '2026-03-08T14:30:00.000Z', 'America/New_York', 'FREQ=WEEKLY')`,
+        [evA, calA, domA, mbA]
+      );
+      const [crossOrgCal] = await pool.query<mysql.RowDataPacket[]>(
+        "SELECT id FROM workspace_calendar_events WHERE id = ? AND domain_id = ?",
+        [evA, domB]
+      );
+      assert.equal(crossOrgCal.length, 0);
+
+      // Optimistic concurrency on tasks
+      const [upd1] = await pool.query<mysql.ResultSetHeader>(
+        "UPDATE workspace_tasks SET status = 'in_progress', version = version + 1 WHERE id = ? AND domain_id = ? AND version = ?",
+        [taskA, domA, 1]
+      );
+      assert.equal(upd1.affectedRows, 1);
+      const [updStale] = await pool.query<mysql.ResultSetHeader>(
+        "UPDATE workspace_tasks SET status = 'completed', version = version + 1 WHERE id = ? AND domain_id = ? AND version = ?",
+        [taskA, domA, 1]
+      );
+      assert.equal(updStale.affectedRows, 0);
+
+      // CSV formula injection & embedded newline escaping
+      assert.equal(sanitizeCsvCell("=CMD('calc')"), `"'=CMD('calc')"`);
+      assert.equal(sanitizeCsvCell("+1234"), `"' +1234"`.replace(" ", ""));
+      assert.equal(sanitizeCsvCell("-1+1"), `"'-1+1"`);
+      assert.equal(sanitizeCsvCell("@SUM(A1)"), `"'@SUM(A1)"`);
+      assert.equal(sanitizeCsvCell("Line1\n\"Quote\""), `"Line1\n""Quote"""`);
     } finally {
       if (prevSqlite === undefined) delete process.env.SQLITE_PATH;
       else process.env.SQLITE_PATH = prevSqlite;

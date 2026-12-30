@@ -1,14 +1,7 @@
 import type mysql from "mysql2/promise";
+import { sanitizeCsvCell } from "@/lib/csv-utils";
 import { getPool } from "@/lib/db";
 import { requireWorkspaceAccess } from "@/lib/workspace-auth";
-
-export function sanitizeCsvCell(val: unknown): string {
-  let s = String(val ?? "");
-  if (/^[=+\-@\t\r]/.test(s)) {
-    s = `'${s}`;
-  }
-  return `"${s.replace(/"/g, '""')}"`;
-}
 
 export async function GET(req: Request) {
   const access = await requireWorkspaceAccess("contacts");
