@@ -9,6 +9,7 @@ import {
   Mail,
   Plus,
   Search,
+  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 
@@ -80,7 +81,13 @@ export function MailboxRoutingPanel() {
   });
 
   const [resetPw, setResetPw] = useState("");
-  const [tab, setTab] = useState<"aliases" | "forwarding" | "autoresponder" | "security">("aliases");
+  const [editForm, setEditForm] = useState({
+    display_name: "",
+    quota_mb: 5120,
+    status: "active" as "active" | "suspended",
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [tab, setTab] = useState<"edit" | "aliases" | "forwarding" | "autoresponder" | "security">("edit");
 
   const loadList = useCallback(async () => {
     const [mbRes, domRes] = await Promise.all([
@@ -129,6 +136,16 @@ export function MailboxRoutingPanel() {
   }, [selectedId, loadDetails]);
 
   const selected = mailboxes.find((m) => m.id === selectedId) ?? null;
+
+  useEffect(() => {
+    if (selected) {
+      setEditForm({
+        display_name: selected.display_name,
+        quota_mb: selected.quota_mb,
+        status: selected.status,
+      });
+    }
+  }, [selected]);
 
   return (
     <section className="space-y-5">
@@ -428,6 +445,7 @@ export function MailboxRoutingPanel() {
               <div className="inline-flex flex-wrap gap-1 rounded-full border border-slate-200 bg-slate-100 p-1 dark:border-white/10 dark:bg-[#06131c]">
                 {(
                   [
+                    ["edit", "Edit & Space", SlidersHorizontal],
                     ["aliases", "Aliases", AtSign],
                     ["forwarding", "Forwarding", ArrowRightLeft],
                     ["autoresponder", "Autoresponder", Bot],
@@ -449,6 +467,124 @@ export function MailboxRoutingPanel() {
                   </button>
                 ))}
               </div>
+
+              {/* Tab 0: Edit Display Name, Quota Space & Status */}
+              {tab === "edit" && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setError(null);
+                    setNotice(null);
+                    setSavingEdit(true);
+                    try {
+                      const res = await fetch(`/api/v1/mailboxes/${selected.id}`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          display_name: editForm.display_name,
+                          quota_mb: Number(editForm.quota_mb) || 5120,
+                          status: editForm.status,
+                        }),
+                      });
+                      const data = await res.json();
+                      if (data.success) {
+                        setNotice(`Updated ${selected.email} (${editForm.quota_mb} MB).`);
+                        await loadList();
+                      } else {
+                        setError(data.error?.message ?? "Failed to update mailbox.");
+                      }
+                    } finally {
+                      setSavingEdit(false);
+                    }
+                  }}
+                  className="space-y-4 text-xs"
+                >
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                        Display Name
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={editForm.display_name}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, display_name: e.target.value })
+                        }
+                        className="w-full border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#0891b2] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                        Storage Quota (MB)
+                      </label>
+                      <input
+                        type="number"
+                        min={50}
+                        required
+                        value={editForm.quota_mb}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, quota_mb: Number(e.target.value) })
+                        }
+                        className="w-full border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#0891b2] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                        Account Status
+                      </label>
+                      <select
+                        value={editForm.status}
+                        onChange={(e) =>
+                          setEditForm({
+                            ...editForm,
+                            status: e.target.value as "active" | "suspended",
+                          })
+                        }
+                        className="w-full border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#0891b2] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                      >
+                        <option value="active">Active</option>
+                        <option value="suspended">Suspended</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Quick space:
+                      </span>
+                      {[
+                        [1024, "1 GB"],
+                        [5120, "5 GB"],
+                        [10240, "10 GB"],
+                        [25600, "25 GB"],
+                      ].map(([mb, label]) => (
+                        <button
+                          key={mb}
+                          type="button"
+                          onClick={() => setEditForm({ ...editForm, quota_mb: Number(mb) })}
+                          className={`border px-2.5 py-1 text-[11px] font-semibold ${
+                            editForm.quota_mb === mb
+                              ? "border-[#06122E] bg-[#06122E] text-[#67F5FF] dark:border-[#67F5FF] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={savingEdit}
+                      className="bg-[#06122E] px-5 py-2 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] disabled:opacity-50 dark:bg-[#67F5FF] dark:text-[#06122E]"
+                    >
+                      {savingEdit ? "Saving..." : "Save Mailbox Changes"}
+                    </button>
+                  </div>
+                </form>
+              )}
 
               {/* Tab 1: Aliases */}
               {tab === "aliases" && (
