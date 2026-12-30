@@ -1,5 +1,5 @@
-import { AppWorkspace } from "@/components/AppWorkspace";
+import { MailboxRoutingPanel } from "@/components/MailboxRoutingPanel";
 
 export default function AdminMailboxesPage() {
-  return <AppWorkspace initialMode="admin" initialAdminSection="mailboxes" />;
+  return <MailboxRoutingPanel />;
 }

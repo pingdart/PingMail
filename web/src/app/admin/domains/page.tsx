@@ -1,5 +1,5 @@
-import { AppWorkspace } from "@/components/AppWorkspace";
+import { DomainManager } from "@/components/DomainManager";
 
 export default function AdminDomainsPage() {
-  return <AppWorkspace initialMode="admin" initialAdminSection="domains" />;
+  return <DomainManager />;
 }

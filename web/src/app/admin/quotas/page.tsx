@@ -1,5 +1,5 @@
-import { AppWorkspace } from "@/components/AppWorkspace";
+import { MailboxQuotaPanel } from "@/components/MailboxQuotaPanel";
 
 export default function AdminQuotasPage() {
-  return <AppWorkspace initialMode="admin" initialAdminSection="quotas" />;
+  return <MailboxQuotaPanel />;
 }

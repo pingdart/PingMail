@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Server,
   Globe,
@@ -151,6 +151,7 @@ function StatusBadge({ value }: { value?: string }) {
 export interface AppWorkspaceProps {
   initialMode?: WorkspaceMode;
   initialAdminSection?: AdminSection;
+  children?: ReactNode;
 }
 
 const ADMIN_ROUTES: Record<AdminSection, string> = {
@@ -206,8 +207,10 @@ function writeSessionCache(key: string, value: unknown): void {
 export function AppWorkspace({
   initialMode = "admin",
   initialAdminSection = "overview",
+  children,
 }: AppWorkspaceProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const [mode, setMode] = useState<WorkspaceMode>(initialMode);
   const [darkMode, setDarkMode] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -220,8 +223,11 @@ export function AppWorkspace({
   }, [initialMode]);
 
   useEffect(() => {
-    setAdminSection(initialAdminSection);
-  }, [initialAdminSection]);
+    const matched = (Object.entries(ADMIN_ROUTES) as [AdminSection, string][]).find(
+      ([, route]) => pathname === route
+    )?.[0];
+    setAdminSection(matched ?? initialAdminSection);
+  }, [pathname, initialAdminSection]);
 
   const navigateMode = useCallback(
     (nextMode: WorkspaceMode) => {
@@ -1089,17 +1095,23 @@ export function AppWorkspace({
                 </>
               )}
 
-              {adminSection === "domains" && <DomainManager />}
-              {adminSection === "mailboxes" && <MailboxRoutingPanel />}
-              {adminSection === "queue" && <MailQueuePanel />}
-              {adminSection === "server" && <ServerConfigPanel />}
-              {adminSection === "security" && <SecurityPanel />}
-              {adminSection === "quotas" && <MailboxQuotaPanel />}
-              {adminSection === "system" && <SystemOpsPanel />}
-              {adminSection === "logs" && <LogsPanel />}
-              {adminSection === "api" && <ApiKeysPanel />}
-              {adminSection === "admins" && <AdminsPanel />}
-              {adminSection === "license" && <LicensePanel />}
+              {adminSection !== "overview" && children ? (
+                children
+              ) : (
+                <>
+                  {adminSection === "domains" && <DomainManager />}
+                  {adminSection === "mailboxes" && <MailboxRoutingPanel />}
+                  {adminSection === "queue" && <MailQueuePanel />}
+                  {adminSection === "server" && <ServerConfigPanel />}
+                  {adminSection === "security" && <SecurityPanel />}
+                  {adminSection === "quotas" && <MailboxQuotaPanel />}
+                  {adminSection === "system" && <SystemOpsPanel />}
+                  {adminSection === "logs" && <LogsPanel />}
+                  {adminSection === "api" && <ApiKeysPanel />}
+                  {adminSection === "admins" && <AdminsPanel />}
+                  {adminSection === "license" && <LicensePanel />}
+                </>
+              )}
             </div>
           </main>
         </div>

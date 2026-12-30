@@ -1,5 +1,5 @@
-import { AppWorkspace } from "@/components/AppWorkspace";
+import { AdminsPanel } from "@/components/AdminsPanel";
 
 export default function AdminAdminsPage() {
-  return <AppWorkspace initialMode="admin" initialAdminSection="admins" />;
+  return <AdminsPanel />;
 }

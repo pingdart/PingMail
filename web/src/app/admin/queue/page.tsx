@@ -1,5 +1,5 @@
-import { AppWorkspace } from "@/components/AppWorkspace";
+import { MailQueuePanel } from "@/components/MailQueuePanel";
 
 export default function AdminQueuePage() {
-  return <AppWorkspace initialMode="admin" initialAdminSection="queue" />;
+  return <MailQueuePanel />;
 }

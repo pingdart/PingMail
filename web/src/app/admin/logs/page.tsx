@@ -1,5 +1,5 @@
-import { AppWorkspace } from "@/components/AppWorkspace";
+import { LogsPanel } from "@/components/LogsPanel";
 
 export default function AdminLogsPage() {
-  return <AppWorkspace initialMode="admin" initialAdminSection="logs" />;
+  return <LogsPanel />;
 }

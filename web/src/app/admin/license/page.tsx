@@ -1,5 +1,5 @@
-import { AppWorkspace } from "@/components/AppWorkspace";
+import { LicensePanel } from "@/components/LicensePanel";
 
 export default function AdminLicensePage() {
-  return <AppWorkspace initialMode="admin" initialAdminSection="license" />;
+  return <LicensePanel />;
 }

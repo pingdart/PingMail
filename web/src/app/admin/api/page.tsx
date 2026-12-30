@@ -1,5 +1,5 @@
-import { AppWorkspace } from "@/components/AppWorkspace";
+import { ApiKeysPanel } from "@/components/ApiKeysPanel";
 
 export default function AdminApiPage() {
-  return <AppWorkspace initialMode="admin" initialAdminSection="api" />;
+  return <ApiKeysPanel />;
 }

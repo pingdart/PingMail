@@ -1,5 +1,5 @@
-import { AppWorkspace } from "@/components/AppWorkspace";
+import { SecurityPanel } from "@/components/SecurityPanel";
 
 export default function AdminSecurityPage() {
-  return <AppWorkspace initialMode="admin" initialAdminSection="security" />;
+  return <SecurityPanel />;
 }
