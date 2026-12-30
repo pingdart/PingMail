@@ -18,6 +18,7 @@ import {
   Lock,
 } from "lucide-react";
 import { DomainManager } from "@/components/DomainManager";
+import { MailboxQuotaPanel } from "@/components/MailboxQuotaPanel";
 
 type WorkspaceMode = "admin" | "webmail" | "setup";
 type FolderKey = "inbox" | "sent" | "drafts" | "archive" | "spam" | "trash";
@@ -284,6 +285,7 @@ export default function HomePage() {
                 </div>
               </div>
               <DomainManager />
+              <MailboxQuotaPanel />
             </section>
           )}
         </main>
