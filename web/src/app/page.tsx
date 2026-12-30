@@ -249,8 +249,9 @@ export default function HomePage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#f1f5f9] dark:bg-[#06131c]">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-2xs dark:border-white/10 dark:bg-[#06131c]/95">
+      {/* Top Bar (hidden on full-screen login) */}
+      {!(mode === "admin" && !user) && (
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-2xs dark:border-white/10 dark:bg-[#06131c]/95">
         <div className="flex items-center gap-3">
           <img
             src="/icon.png"
@@ -314,10 +315,11 @@ export default function HomePage() {
           )}
         </div>
       </header>
+      )}
 
       {/* Admin Login (Full Screen Split) */}
       {mode === "admin" && !user && (
-        <div className="flex flex-1 flex-col md:flex-row">
+        <div className="flex min-h-screen flex-1 flex-col md:flex-row">
           {/* Left Side: Full-Height Platform Info Panel */}
           <aside className="flex w-full flex-col justify-between bg-gradient-to-br from-[#06122E] via-[#091c47] to-[#0e2a66] p-8 text-white md:w-1/2 lg:p-12">
             <div className="mx-auto w-full max-w-lg">
@@ -402,8 +404,37 @@ export default function HomePage() {
           </aside>
 
           {/* Right Side: Full-Height Centered Login Form */}
-          <main className="flex flex-1 items-center justify-center p-6 md:w-1/2 lg:p-12">
-            <div className="w-full max-w-md rounded-[8px] border border-slate-200 bg-white p-8 shadow-sm dark:border-white/10 dark:bg-[#0b1d29]">
+          <main className="relative flex flex-1 flex-col items-center justify-center p-6 md:w-1/2 lg:p-12">
+            {/* Minimal Floating Quick Switcher */}
+            <div className="absolute right-6 top-6 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setMode("webmail")}
+                className="flex items-center gap-1.5 border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200"
+              >
+                <Mail className="h-3.5 w-3.5" />
+                Webmail
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("setup")}
+                className="flex items-center gap-1.5 border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200"
+              >
+                <Settings className="h-3.5 w-3.5" />
+                Setup
+              </button>
+              <button
+                type="button"
+                data-icon-btn
+                onClick={toggleTheme}
+                title={darkMode ? "Switch to Light theme" : "Switch to Dark theme"}
+                className="flex h-[42px] w-[42px] items-center justify-center border border-slate-200 bg-white text-slate-600 shadow-2xs hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-300"
+              >
+                {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+            </div>
+
+            <div className="w-full max-w-md rounded-[10px] border border-slate-200 bg-white p-8 shadow-lg shadow-slate-200/60 dark:border-white/10 dark:bg-[#0b1d29] dark:shadow-none">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-cyan-50 text-[#06122E] dark:bg-cyan-500/15 dark:text-[#67F5FF]">
                   <Lock className="h-5 w-5" />
