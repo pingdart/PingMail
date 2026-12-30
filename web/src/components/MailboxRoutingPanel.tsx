@@ -134,7 +134,7 @@ export function MailboxRoutingPanel() {
             setError(data.error?.message ?? "Failed to create mailbox.");
           }
         }}
-        className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-xs sm:grid-cols-5 dark:border-white/10 dark:bg-[#0b1d29]"
+        className="grid gap-2 rounded-[8px] border border-slate-200 bg-white p-3 shadow-xs sm:grid-cols-5 dark:border-white/10 dark:bg-[#0b1d29]"
       >
         <select
           value={createForm.domain_id}

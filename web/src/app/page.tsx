@@ -236,9 +236,11 @@ export default function HomePage() {
           </nav>
 
           <button
+            type="button"
+            data-icon-btn
             onClick={toggleTheme}
             title={darkMode ? "Switch to Light theme" : "Switch to Dark theme"}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-300"
+            className="flex h-[42px] w-[42px] items-center justify-center rounded-[50px] border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-300"
           >
             {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
@@ -276,7 +278,7 @@ export default function HomePage() {
               ].map(({ label, value, icon: Icon }) => (
                 <div
                   key={label}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]"
+                  className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]"
                 >
                   <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
                     <Icon className="h-4 w-4 text-[#1d4ed8] dark:text-blue-400" />
@@ -291,7 +293,7 @@ export default function HomePage() {
           </section>
 
           {!user ? (
-            <section className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#0b1d29]">
+            <section className="mx-auto max-w-md rounded-[8px] border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#0b1d29]">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-[#1d4ed8] dark:bg-blue-500/15 dark:text-blue-400">
                   <Lock className="h-4 w-4" />
@@ -441,7 +443,7 @@ export default function HomePage() {
 
           {/* Main Setup Card */}
           <main className="flex-1 p-5 md:p-8">
-            <div className="mx-auto max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b1d29]">
+            <div className="mx-auto max-w-4xl overflow-hidden rounded-[8px] border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b1d29]">
               {/* Soft Aqua-Navy Header Banner */}
               <div className="flex items-center justify-between gap-4 border-b border-cyan-100 bg-gradient-to-r from-[#ecfeff] via-[#f0fdfa] to-[#e0f2fe] px-7 py-6 dark:border-white/10 dark:from-[#06122E] dark:via-[#091c47] dark:to-[#0e2a66]">
                 <div>
@@ -585,8 +587,9 @@ export default function HomePage() {
                             />
                             <button
                               type="button"
+                              data-icon-btn
                               onClick={() => setShowPassword((v) => !v)}
-                              className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600"
+                              className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
                             >
                               {showPassword ? (
                                 <EyeOff className="h-4 w-4" />
@@ -604,7 +607,7 @@ export default function HomePage() {
                       {SETUP_STEPS.map(({ full, icon: StepIcon }, i) => (
                         <li
                           key={full}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-2.5 text-xs dark:border-white/5 dark:bg-[#06131c]/60"
+                          className="flex items-center justify-between gap-3 rounded-[8px] border border-slate-100 bg-slate-50/70 px-4 py-2.5 text-xs dark:border-white/5 dark:bg-[#06131c]/60"
                         >
                           <div className="flex items-center gap-3">
                             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />

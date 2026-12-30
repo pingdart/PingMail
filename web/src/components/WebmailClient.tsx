@@ -132,7 +132,7 @@ export function WebmailClient() {
 
   if (!mailboxEmail) {
     return (
-      <main className="mx-auto mt-10 w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+      <main className="mx-auto mt-10 w-full max-w-md rounded-[8px] border border-slate-200 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-50 text-cyan-700 dark:bg-cyan-500/15 dark:text-[#67F5FF]">
             <Mail className="h-4 w-4" />

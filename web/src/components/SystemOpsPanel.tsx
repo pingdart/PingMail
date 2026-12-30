@@ -47,7 +47,7 @@ export function SystemOpsPanel() {
         </button>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+      <div className="rounded-[8px] border border-slate-200 bg-white p-4 text-xs shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
         {statusMsg && <p className="mb-2 text-indigo-600">{statusMsg}</p>}
         {backups.length === 0 ? (
           <p className="text-slate-500">No backup snapshots recorded yet.</p>

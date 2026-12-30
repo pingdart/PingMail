@@ -44,7 +44,7 @@ export function MailboxQuotaPanel() {
         Mailbox Storage & Quota Usage
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+      <div className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
         {mailboxes.length === 0 ? (
           <p className="text-xs text-slate-500">No mailboxes provisioned yet.</p>
         ) : (

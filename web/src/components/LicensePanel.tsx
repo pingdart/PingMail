@@ -32,7 +32,7 @@ export function LicensePanel() {
         <Award className="h-3.5 w-3.5 text-cyan-700 dark:text-[#67F5FF]" />
         Edition & Offline License
       </div>
-      <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+      <div className="rounded-[8px] border border-slate-200 bg-white p-4 text-xs shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="font-semibold uppercase">{edition} Edition</span>

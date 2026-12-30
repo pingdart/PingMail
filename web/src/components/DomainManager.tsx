@@ -123,7 +123,7 @@ export function DomainManager() {
 
       <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
         {/* Domain List */}
-        <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+        <div className="rounded-[8px] border border-slate-200 bg-white p-2 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
           {domains.length === 0 ? (
             <p className="p-4 text-center text-xs text-slate-500 dark:text-slate-400">No domains configured yet.</p>
           ) : (
@@ -150,7 +150,7 @@ export function DomainManager() {
         </div>
 
         {/* Domain Detail Panel */}
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+        <div className="rounded-[8px] border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
           {!selectedDomain ? (
             <div className="flex h-40 items-center justify-center text-xs text-slate-400">
               Select or add a domain to manage DNS and DKIM
