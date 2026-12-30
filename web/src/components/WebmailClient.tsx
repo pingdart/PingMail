@@ -38,6 +38,7 @@ import {
   Forward,
   Loader2,
   Download,
+  User,
 } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/html-sanitizer";
 import { WorkspaceCalendarApp } from "./WorkspaceCalendarApp";
@@ -561,28 +562,39 @@ export function WebmailClient({
         {/* Midnight Navy Webmail Sidebar matching Admin Panel */}
         <aside className="flex w-full shrink-0 flex-col justify-between bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-5 text-white md:h-full md:min-h-0 md:w-64 md:overflow-y-auto md:overscroll-contain">
           <div>
-            <div className="rounded-[8px] border border-white/10 bg-white/5 p-3">
-              <div className="flex items-center gap-2.5">
-                {profile?.avatar_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={profile.avatar_url}
-                    alt={profile.display_name || mailboxEmail}
-                    className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/20"
-                  />
-                ) : (
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#67F5FF] text-xs font-bold text-[#06122E]">
-                    {(profile?.display_name || mailboxEmail).slice(0, 2).toUpperCase()}
+            <button
+              type="button"
+              data-card-btn="true"
+              onClick={() => setSubView("settings")}
+              title="Update Profile, Display Picture & Password"
+              className="w-full !rounded-[8px] border border-white/10 bg-white/5 p-3 text-left transition hover:border-[#67F5FF]/40 hover:bg-white/10"
+            >
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {profile?.avatar_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={profile.avatar_url}
+                      alt={profile.display_name || mailboxEmail}
+                      className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/20"
+                    />
+                  ) : (
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#67F5FF] text-xs font-bold text-[#06122E]">
+                      {(profile?.display_name || mailboxEmail).slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-bold text-white">
+                      {profile?.display_name || "Mailbox"}
+                    </div>
+                    <div className="truncate text-[11px] text-cyan-200/75">{mailboxEmail}</div>
                   </div>
-                )}
-                <div className="min-w-0">
-                  <div className="truncate text-xs font-bold text-white">
-                    {profile?.display_name || "Mailbox"}
-                  </div>
-                  <div className="truncate text-[11px] text-cyan-200/75">{mailboxEmail}</div>
                 </div>
+                <span className="shrink-0 rounded-[4px] bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#67F5FF]">
+                  Edit
+                </span>
               </div>
-            </div>
+            </button>
 
             <button
               type="button"
@@ -661,16 +673,23 @@ export function WebmailClient({
               ))}
               <button
                 type="button"
+                onClick={() => setSubView("settings")}
+                className={`flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-xs font-semibold transition ${subView === "settings"
+                    ? "bg-white/12 text-[#67F5FF] shadow-sm"
+                    : "text-slate-200/80 hover:bg-white/5 hover:text-white"
+                  }`}
+              >
+                <User className="h-4 w-4 shrink-0" /> Profile &amp; Password
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   setSubView("settings");
                   fetch("/api/v1/mail/settings")
                     .then((r) => r.json())
                     .then((d) => d.success && setSignature(d.data.preferences.signature_html ?? ""));
                 }}
-                className={`flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-xs font-semibold transition ${subView === "settings"
-                    ? "bg-white/12 text-[#67F5FF] shadow-sm"
-                    : "text-slate-200/80 hover:bg-white/5 hover:text-white"
-                  }`}
+                className="flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-xs font-semibold text-slate-200/80 transition hover:bg-white/5 hover:text-white"
               >
                 <Settings className="h-4 w-4 shrink-0" /> Preferences
               </button>
