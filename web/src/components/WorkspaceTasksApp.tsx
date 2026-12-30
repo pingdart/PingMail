@@ -364,13 +364,14 @@ export function WorkspaceTasksApp() {
                         </span>
                         <button
                           type="button"
+                          data-icon-btn
                           onClick={async () => {
                             await fetch(`/api/v1/workspace/tasks?id=${encodeURIComponent(t.id)}`, {
                               method: "DELETE",
                             });
                             await load();
                           }}
-                          className="text-rose-500 hover:text-rose-700"
+                          className="flex !h-7 !w-7 !min-h-0 items-center justify-center !rounded-[6px] border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -420,17 +421,18 @@ export function WorkspaceTasksApp() {
                             <span className={s.is_done ? "line-through opacity-60" : ""}>{s.title}</span>
                           </label>
                         ))}
-                        <div className="flex gap-1 pt-1">
+                        <div className="flex items-center gap-1.5 pt-1">
                           <input
                             placeholder="Add subtask..."
                             value={subtaskDraft[t.id] ?? ""}
                             onChange={(e) =>
                               setSubtaskDraft({ ...subtaskDraft, [t.id]: e.target.value })
                             }
-                            className="!h-7 flex-1 rounded border border-slate-200 bg-white px-2 text-[11px] dark:border-white/10 dark:bg-[#0b1d29] dark:text-white"
+                            className="!h-8 !min-h-0 flex-1 !rounded-[6px] border border-slate-200 bg-white px-2.5 text-[11px] dark:border-white/10 dark:bg-[#0b1d29] dark:text-white"
                           />
                           <button
                             type="button"
+                            data-card-btn
                             onClick={async () => {
                               const title = (subtaskDraft[t.id] ?? "").trim();
                               if (!title) return;
@@ -446,7 +448,7 @@ export function WorkspaceTasksApp() {
                               setSubtaskDraft({ ...subtaskDraft, [t.id]: "" });
                               await load();
                             }}
-                            className="!h-7 bg-[#06122E] px-2 text-[10px] font-semibold text-[#67F5FF]"
+                            className="flex !h-8 !min-h-0 items-center justify-center !rounded-[6px] bg-[#06122E] px-3 text-xs font-bold text-[#67F5FF] hover:bg-[#0c214e]"
                           >
                             +
                           </button>
@@ -460,10 +462,11 @@ export function WorkspaceTasksApp() {
                             <button
                               key={next.key}
                               type="button"
+                              data-card-btn
                               onClick={() => updateTaskStatus(t, next.key)}
-                              className="border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200"
+                              className="!h-7 !min-h-0 !rounded-[6px] border border-slate-200 bg-white px-2.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200"
                             >
-                              Move to {next.label}
+                              → {next.label}
                             </button>
                           ))}
                       </div>
