@@ -10,9 +10,11 @@ export async function GET() {
 
   const pool = getPool();
   const [rows] = await pool.query<mysql.RowDataPacket[]>(
-    `SELECT id, email, display_name, quota_bytes, used_bytes, status, created_at
-     FROM mailboxes
-     WHERE id = ?
+    `SELECT m.id, m.email, m.display_name, m.quota_mb, m.status, m.created_at,
+            COALESCE(u.used_bytes, 0) AS used_bytes
+     FROM mailboxes m
+     LEFT JOIN mailbox_usage u ON u.mailbox_id = m.id
+     WHERE m.id = ?
      LIMIT 1`,
     [auth.mailbox.id]
   );
@@ -41,7 +43,7 @@ export async function GET() {
       id: String(mailbox.id),
       email: String(mailbox.email),
       display_name: String(mailbox.display_name ?? ""),
-      quota_bytes: Number(mailbox.quota_bytes ?? 0),
+      quota_mb: Number(mailbox.quota_mb ?? 5120),
       used_bytes: Number(mailbox.used_bytes ?? 0),
       status: String(mailbox.status ?? "active"),
       created_at: mailbox.created_at,
