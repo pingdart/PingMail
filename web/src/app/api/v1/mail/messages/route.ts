@@ -1,7 +1,35 @@
+import fs from "node:fs/promises";
+import path from "node:path";
 import type mysql from "mysql2/promise";
 import { fail, ok } from "@/lib/api-response";
 import { getPool } from "@/lib/db";
 import { requireMailbox } from "@/lib/mailbox-auth";
+
+const MAIL_DATA_ROOT = path.resolve(
+  process.env.MAIL_DATA_DIR ?? path.join(process.cwd(), "data", "mail")
+);
+
+async function readEmlAddressHeaders(blobPath: string): Promise<{ to: string; cc: string } | null> {
+  if (!blobPath) return null;
+  const resolved = path.resolve(blobPath);
+  if (!resolved.startsWith(`${MAIL_DATA_ROOT}${path.sep}`)) return null;
+  try {
+    const fh = await fs.open(resolved, "r");
+    try {
+      const buf = Buffer.alloc(2048);
+      const { bytesRead } = await fh.read(buf, 0, buf.length, 0);
+      const raw = buf.subarray(0, bytesRead).toString("utf8");
+      const headerBlock = raw.split(/\r?\n\r?\n/, 1)[0] ?? "";
+      const to = headerBlock.match(/^To:\s*(.+)$/im)?.[1]?.trim() ?? "";
+      const cc = headerBlock.match(/^Cc:\s*(.+)$/im)?.[1]?.trim() ?? "";
+      return { to, cc };
+    } finally {
+      await fh.close();
+    }
+  } catch {
+    return null;
+  }
+}
 
 export async function GET(req: Request) {
   const auth = await requireMailbox();
@@ -24,9 +52,10 @@ export async function GET(req: Request) {
   }
   args.push(limit);
 
-  const [rows] = await getPool().query<mysql.RowDataPacket[]>(
+  const pool = getPool();
+  const [rows] = await pool.query<mysql.RowDataPacket[]>(
     `SELECT id, folder_id, imap_uid, message_id_header, in_reply_to, thread_id, trace_id,
-            from_addr, subject, snippet, size_bytes, is_read, is_starred, received_at
+            from_addr, subject, snippet, blob_path, size_bytes, is_read, is_starred, received_at
      FROM messages
      WHERE mailbox_id = ? AND folder_id = ? ${cursorSql}
      ORDER BY imap_uid DESC
@@ -34,13 +63,15 @@ export async function GET(req: Request) {
     args
   );
 
+  const messageIds = rows.map((r) => String(r.id)).filter(Boolean);
   const traceIds = Array.from(
     new Set(rows.map((r) => String(r.trace_id ?? "")).filter(Boolean))
   );
+
   const rcptMap = new Map<string, string[]>();
   if (traceIds.length > 0) {
     const placeholders = traceIds.map(() => "?").join(", ");
-    const [qRows] = await getPool().query<mysql.RowDataPacket[]>(
+    const [qRows] = await pool.query<mysql.RowDataPacket[]>(
       `SELECT trace_id, recipient FROM mail_queue WHERE trace_id IN (${placeholders})`,
       traceIds
     );
@@ -54,10 +85,30 @@ export async function GET(req: Request) {
     }
   }
 
-  const enriched = rows.map((r) => ({
-    ...r,
-    to_addrs: (rcptMap.get(String(r.trace_id ?? "")) ?? []).join(", "),
-  }));
+  const attachCountMap = new Map<string, number>();
+  if (messageIds.length > 0) {
+    const placeholders = messageIds.map(() => "?").join(", ");
+    const [aRows] = await pool.query<mysql.RowDataPacket[]>(
+      `SELECT message_id, COUNT(*) AS cnt FROM message_attachments WHERE message_id IN (${placeholders}) GROUP BY message_id`,
+      messageIds
+    );
+    for (const a of aRows) {
+      attachCountMap.set(String(a.message_id), Number(a.cnt ?? 0));
+    }
+  }
+
+  const enriched = await Promise.all(
+    rows.map(async (r) => {
+      const emlHeaders = await readEmlAddressHeaders(String(r.blob_path ?? ""));
+      const queueList = (rcptMap.get(String(r.trace_id ?? "")) ?? []).join(", ");
+      return {
+        ...r,
+        to_addrs: emlHeaders?.to || queueList,
+        cc_addrs: emlHeaders?.cc || "",
+        attachment_count: attachCountMap.get(String(r.id)) ?? 0,
+      };
+    })
+  );
 
   const nextCursor =
     rows.length === limit ? Number(rows[rows.length - 1].imap_uid) : null;

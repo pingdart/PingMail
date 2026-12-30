@@ -62,6 +62,7 @@ interface MessageSummary {
   from_addr: string;
   to_addrs?: string;
   cc_addrs?: string;
+  attachment_count?: number;
   subject: string;
   snippet: string;
   is_read: boolean;
@@ -961,9 +962,27 @@ export function WebmailClient({
                         activeFolder?.name === "Sent" ||
                         (mailboxEmail &&
                           m.from_addr.toLowerCase() === mailboxEmail.toLowerCase());
+                      const toList = (m.to_addrs ?? "")
+                        .split(",")
+                        .map((s) => s.trim())
+                        .filter(Boolean);
+                      const ccList = (m.cc_addrs ?? "")
+                        .split(",")
+                        .map((s) => s.trim())
+                        .filter(Boolean);
+                      const allRecipients = [...toList, ...ccList];
                       const displayAddr = isOutgoing
-                        ? m.to_addrs || m.from_addr
+                        ? toList[0] || ccList[0] || m.from_addr
                         : m.from_addr;
+                      const meLower = (mailboxEmail ?? "").toLowerCase();
+                      const isMeCc =
+                        !isOutgoing &&
+                        Boolean(meLower) &&
+                        ccList.some((c) => c.toLowerCase() === meLower) &&
+                        !toList.some((t) => t.toLowerCase() === meLower);
+                      const extraRecipientsCount = isOutgoing
+                        ? Math.max(0, allRecipients.length - 1)
+                        : Math.max(0, allRecipients.length - 1);
                       const formattedTime = m.received_at
                         ? new Date(m.received_at).toLocaleDateString(undefined, {
                             month: "short",
@@ -1041,6 +1060,27 @@ export function WebmailClient({
                                   {displayAddr}
                                 </span>
                                 <div className="flex shrink-0 items-center gap-1.5">
+                                  {isMeCc && (
+                                    <span className="rounded-[4px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                                      CC
+                                    </span>
+                                  )}
+                                  {isOutgoing && ccList.length > 0 && (
+                                    <span className="rounded-[4px] border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300">
+                                      CC {ccList.length}
+                                    </span>
+                                  )}
+                                  {extraRecipientsCount > 0 && (
+                                    <span
+                                      title={allRecipients.join(", ")}
+                                      className="rounded-[4px] bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                    >
+                                      +{extraRecipientsCount}
+                                    </span>
+                                  )}
+                                  {(m.attachment_count ?? 0) > 0 && (
+                                    <Paperclip className="h-3 w-3 text-slate-400" />
+                                  )}
                                   <span className="text-[11px] text-slate-400">{formattedTime}</span>
                                   <Star
                                     className={`h-3.5 w-3.5 ${
