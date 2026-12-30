@@ -3,7 +3,13 @@ import type mysql from "mysql2/promise";
 import { fail, ok } from "@/lib/api-response";
 import { isSameOriginRequest } from "@/lib/csrf";
 import { getPool } from "@/lib/db";
-import { FREE_ENTITLEMENTS, sealLicenseToken, verifyOfflineLicenseToken } from "@/lib/licensing";
+import {
+  BASIC_ENTITLEMENTS,
+  ENTERPRISE_ENTITLEMENTS,
+  FREE_ENTITLEMENTS,
+  sealLicenseToken,
+  verifyOfflineLicenseToken,
+} from "@/lib/licensing";
 import { requireAdmin } from "@/lib/rbac";
 
 function getInstallationId(): string {
@@ -15,12 +21,22 @@ export async function GET() {
   if (auth.response) return auth.response;
 
   const [rows] = await getPool().query<mysql.RowDataPacket[]>(
-    "SELECT id, license_key, edition, status, max_domains, max_mailboxes, expires_at, grace_period_days, last_verified_at FROM licenses ORDER BY updated_at DESC LIMIT 1"
+    `SELECT id, license_key, edition, status, max_domains, max_mailboxes, expires_at, grace_period_days, last_verified_at
+     FROM licenses
+     WHERE status = 'active'
+       AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
+     ORDER BY updated_at DESC
+     LIMIT 1`
+  );
+
+  const [trialRows] = await getPool().query<mysql.RowDataPacket[]>(
+    "SELECT id FROM license_audit_logs WHERE action = 'trial.started' LIMIT 1"
   );
 
   const row = rows[0];
   return ok({
     installation_id: getInstallationId(),
+    trial_used: trialRows.length > 0,
     license: row ?? {
       edition: "free",
       status: "active",
@@ -34,7 +50,11 @@ export async function POST(req: Request) {
   const auth = await requireAdmin();
   if (auth.response) return auth.response;
 
-  let body: { signed_token?: string; action?: "activate" | "deactivate" };
+  let body: {
+    signed_token?: string;
+    action?: "activate" | "deactivate" | "start_trial";
+    edition?: "basic" | "pro";
+  };
   try {
     body = (await req.json()) as typeof body;
   } catch {
@@ -42,6 +62,50 @@ export async function POST(req: Request) {
   }
 
   const pool = getPool();
+  if (body.action === "start_trial") {
+    const trialEdition = body.edition === "pro" ? "pro" : "basic";
+    const [usedRows] = await pool.query<mysql.RowDataPacket[]>(
+      "SELECT id FROM license_audit_logs WHERE action = 'trial.started' LIMIT 1"
+    );
+    if (usedRows.length > 0) {
+      return fail(
+        "TRIAL_ALREADY_USED",
+        "The 7-day free trial has already been used on this installation.",
+        409
+      );
+    }
+
+    const ent = trialEdition === "pro" ? ENTERPRISE_ENTITLEMENTS : BASIC_ENTITLEMENTS;
+    const trialId = crypto.randomUUID();
+    const trialKey = `TRIAL-${trialEdition.toUpperCase()}-${trialId.slice(0, 8)}`;
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    await pool.query("UPDATE licenses SET status = 'expired' WHERE status = 'active'");
+    await pool.query(
+      `INSERT INTO licenses
+        (id, license_key, installation_id, edition, status, max_domains, max_mailboxes, expires_at, grace_period_days, last_verified_at)
+       VALUES (?, ?, ?, ?, 'active', ?, ?, ?, 0, CURRENT_TIMESTAMP)`,
+      [
+        trialId,
+        trialKey,
+        getInstallationId(),
+        trialEdition,
+        ent.max_domains,
+        ent.max_mailboxes,
+        expiresAt,
+      ]
+    );
+    await pool.query(
+      "INSERT INTO license_audit_logs (id, license_id, action, details) VALUES (?, ?, 'trial.started', ?)",
+      [
+        crypto.randomUUID(),
+        trialId,
+        JSON.stringify({ edition: trialEdition, expires_at: expiresAt.toISOString(), actor_id: auth.user.id }),
+      ]
+    );
+    return ok({ edition: trialEdition, trial: true, expires_at: expiresAt.toISOString() }, 201);
+  }
+
   if (body.action === "deactivate") {
     await pool.query("UPDATE licenses SET status = 'revoked' WHERE status = 'active'");
     await pool.query(

@@ -16,7 +16,12 @@ export interface ActivePlanState {
 export async function getActivePlanState(): Promise<ActivePlanState> {
   try {
     const [rows] = await getPool().query<mysql.RowDataPacket[]>(
-      "SELECT edition, max_domains, max_mailboxes FROM licenses WHERE status = 'active' ORDER BY updated_at DESC LIMIT 1"
+      `SELECT edition, max_domains, max_mailboxes
+       FROM licenses
+       WHERE status = 'active'
+         AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
+       ORDER BY updated_at DESC
+       LIMIT 1`
     );
     const row = rows[0];
     if (!row) {

@@ -14,12 +14,18 @@ export function LicensePanel() {
   const [copiedId, setCopiedId] = useState(false);
   const [currency, setCurrency] = useState<"INR" | "USD">("INR");
   const [payingEdition, setPayingEdition] = useState<string | null>(null);
+  const [trialUsed, setTrialUsed] = useState(false);
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
+  const [isTrial, setIsTrial] = useState(false);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/v1/license").then((r) => r.json()).catch(() => null);
     if (res?.success) {
       setInstallationId(res.data.installation_id);
+      setTrialUsed(Boolean(res.data.trial_used));
       setEdition((res.data.license.edition ?? "free") as ProductEdition);
+      setExpiresAt(res.data.license.expires_at ? String(res.data.license.expires_at) : null);
+      setIsTrial(String(res.data.license.license_key ?? "").startsWith("TRIAL-"));
       setLimits({
         max_domains: res.data.license.max_domains ?? 1,
         max_mailboxes: res.data.license.max_mailboxes ?? 5,
@@ -85,8 +91,13 @@ export function LicensePanel() {
                 {activePlan.name} Plan
               </span>
               <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                Active
+                {isTrial ? "7-Day Trial Active" : "Active"}
               </span>
+              {isTrial && expiresAt && (
+                <span className="text-[11px] text-amber-600 dark:text-amber-300">
+                  Expires {new Date(expiresAt).toLocaleDateString()}
+                </span>
+              )}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <span>
@@ -215,35 +226,61 @@ export function LicensePanel() {
               </div>
 
               {plan.edition !== "free" && !isCurrent && (
-                <button
-                  type="button"
-                  disabled={payingEdition !== null}
-                  onClick={async () => {
-                    setError(null);
-                    setMessage(null);
-                    setPayingEdition(plan.edition);
-                    try {
-                      const res = await fetch("/api/v1/license/checkout", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ edition: plan.edition, currency }),
-                      }).then((r) => r.json());
-                      if (res?.success && res.data?.checkout_url) {
-                        window.location.href = res.data.checkout_url;
-                      } else {
-                        setError(res?.error?.message ?? "Could not start checkout.");
+                <div className="mt-5 space-y-2">
+                  <button
+                    type="button"
+                    disabled={payingEdition !== null}
+                    onClick={async () => {
+                      setError(null);
+                      setMessage(null);
+                      setPayingEdition(plan.edition);
+                      try {
+                        const res = await fetch("/api/v1/license/checkout", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ edition: plan.edition, currency }),
+                        }).then((r) => r.json());
+                        if (res?.success && res.data?.checkout_url) {
+                          window.location.href = res.data.checkout_url;
+                        } else {
+                          setError(res?.error?.message ?? "Could not start checkout.");
+                          setPayingEdition(null);
+                        }
+                      } catch {
+                        setError("Could not start checkout.");
                         setPayingEdition(null);
                       }
-                    } catch {
-                      setError("Could not start checkout.");
-                      setPayingEdition(null);
-                    }
-                  }}
-                  className="mt-5 flex w-full items-center justify-center gap-2 bg-[#06122E] px-4 py-2.5 text-xs font-semibold text-[#67F5FF] shadow-xs hover:bg-[#0c214e] disabled:opacity-50 dark:bg-[#67F5FF] dark:text-[#06122E]"
-                >
-                  {payingEdition === plan.edition ? "Redirecting to Pay..." : `Pay & Upgrade (${plan.name})`}
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
+                    }}
+                    className="flex w-full items-center justify-center gap-2 bg-[#06122E] px-4 py-2.5 text-xs font-semibold text-[#67F5FF] shadow-xs hover:bg-[#0c214e] disabled:opacity-50 dark:bg-[#67F5FF] dark:text-[#06122E]"
+                  >
+                    {payingEdition === plan.edition ? "Redirecting to Pay..." : `Pay & Upgrade (${plan.name})`}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                  {!trialUsed && (
+                    <button
+                      type="button"
+                      disabled={payingEdition !== null}
+                      onClick={async () => {
+                        setError(null);
+                        setMessage(null);
+                        const res = await fetch("/api/v1/license", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ action: "start_trial", edition: plan.edition }),
+                        }).then((r) => r.json());
+                        if (res?.success) {
+                          setMessage(`7-Day Free Trial started for ${plan.name} plan!`);
+                          await load();
+                        } else {
+                          setError(res?.error?.message ?? "Could not start trial.");
+                        }
+                      }}
+                      className="flex w-full items-center justify-center gap-1.5 border border-[#0891b2]/40 bg-cyan-50/70 px-4 py-2 text-xs font-semibold text-[#0891b2] transition hover:bg-cyan-100 dark:border-[#67F5FF]/30 dark:bg-cyan-500/10 dark:text-[#67F5FF]"
+                    >
+                      Start 7-Day Free Trial
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           );

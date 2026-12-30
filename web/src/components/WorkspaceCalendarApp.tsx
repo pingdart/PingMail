@@ -74,13 +74,26 @@ export function WorkspaceCalendarApp({
 
   if (blockedMsg) {
     return (
-      <div className="mx-auto max-w-2xl p-8">
-        <div className="rounded-[10px] border border-amber-200 bg-amber-50 p-6 text-center dark:border-amber-500/30 dark:bg-amber-500/10">
-          <CalIcon className="mx-auto h-8 w-8 text-amber-600" />
-          <h2 className="mt-3 text-base font-bold text-slate-900 dark:text-white">
-            Calendar Unavailable
+      <div className="mx-auto max-w-xl p-8">
+        <div className="rounded-[12px] border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-white/10 dark:bg-[#0b1d29]">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[12px] bg-[#06122E] text-[#67F5FF]">
+            <CalIcon className="h-7 w-7" />
+          </div>
+          <span className="mt-4 inline-block rounded-full bg-cyan-50 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0891b2] dark:bg-cyan-500/15 dark:text-[#67F5FF]">
+            Basic &amp; Enterprise Feature
+          </span>
+          <h2 className="mt-3 text-lg font-bold text-slate-900 dark:text-white">
+            Unlock PingMail Calendar
           </h2>
-          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{blockedMsg}</p>
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+            {blockedMsg}
+          </p>
+          <p className="mt-3 text-[11px] text-slate-500 dark:text-slate-400">
+            Administrators can activate a <strong>7-Day Free Trial</strong> or upgrade in{" "}
+            <span className="font-semibold text-[#0891b2] dark:text-[#67F5FF]">
+              Admin → Licensing &amp; Plans
+            </span>.
+          </p>
         </div>
       </div>
     );
