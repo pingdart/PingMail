@@ -3,13 +3,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Download,
+  ExternalLink,
   Eye,
   File,
+  FileText,
+  Film,
   Folder,
   FolderOpen,
+  LayoutGrid,
   Link2,
+  List,
   Lock,
   MoreVertical,
+  Music,
   Pencil,
   Plus,
   RotateCcw,
@@ -61,6 +67,11 @@ export function WorkspaceDriveApp() {
   const [status, setStatus] = useState<string | null>(null);
   const [newFolderName, setNewFolderName] = useState("");
   const [previewFile, setPreviewFile] = useState<DriveFile | null>(null);
+  const [previewText, setPreviewText] = useState<string | null>(null);
+  const [layoutMode, setLayoutMode] = useState<"grid" | "list">("grid");
+  const [shareTarget, setShareTarget] = useState<DriveFile | null>(null);
+  const [sharePassword, setSharePassword] = useState("");
+  const [shareHours, setShareHours] = useState(168);
   const [openFolderMenu, setOpenFolderMenu] = useState<string | null>(null);
   const [renamingFolder, setRenamingFolder] = useState<{ id: string; name: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -256,6 +267,34 @@ export function WorkspaceDriveApp() {
               <Plus className="h-3.5 w-3.5" /> Folder
             </button>
           </div>
+          <div className="flex rounded-full border border-slate-200 bg-white p-1 dark:border-white/10 dark:bg-[#0b1d29]">
+            <button
+              type="button"
+              data-icon-btn
+              onClick={() => setLayoutMode("grid")}
+              title="Grid View"
+              className={`flex !h-8 !w-8 !min-h-0 items-center justify-center rounded-full ${
+                layoutMode === "grid"
+                  ? "bg-[#06122E] text-[#67F5FF]"
+                  : "text-slate-500 dark:text-slate-300"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              data-icon-btn
+              onClick={() => setLayoutMode("list")}
+              title="List View"
+              className={`flex !h-8 !w-8 !min-h-0 items-center justify-center rounded-full ${
+                layoutMode === "list"
+                  ? "bg-[#06122E] text-[#67F5FF]"
+                  : "text-slate-500 dark:text-slate-300"
+              }`}
+            >
+              <List className="h-3.5 w-3.5" />
+            </button>
+          </div>
           <div className="relative w-56">
             <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
             <input
@@ -428,16 +467,214 @@ export function WorkspaceDriveApp() {
         </div>
       )}
 
-      <div className="rounded-[10px] border border-slate-200 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-[#0b1d29]">
+      <div className="rounded-[5px] border border-slate-200 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-[#0b1d29]">
         {files.length === 0 ? (
           <p className="py-10 text-center text-xs text-slate-500">
             No files in this view yet. Upload a file to get started.
           </p>
+        ) : layoutMode === "grid" ? (
+          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+            {files.map((f) => {
+              const lower = f.name.toLowerCase();
+              const isImg = f.mime_type.startsWith("image/");
+              const isVideo = f.mime_type.startsWith("video/") || /\.(mp4|webm|mov)$/.test(lower);
+              const isAudio = f.mime_type.startsWith("audio/") || /\.(mp3|wav|ogg|m4a)$/.test(lower);
+              const isPdf = f.mime_type === "application/pdf" || lower.endsWith(".pdf");
+              const isText =
+                f.mime_type.startsWith("text/") ||
+                f.mime_type === "application/json" ||
+                /\.(txt|md|csv|json|log|xml)$/.test(lower);
+              const canPreview = isImg || isVideo || isAudio || isPdf || isText;
+
+              const openPreview = async () => {
+                setPreviewText(null);
+                setPreviewFile(f);
+                if (isText) {
+                  const txt = await fetch(`/api/v1/workspace/drive/file/${f.id}`).then((r) =>
+                    r.text()
+                  );
+                  setPreviewText(txt.slice(0, 50000));
+                }
+              };
+
+              return (
+                <div
+                  key={f.id}
+                  className="group flex flex-col justify-between rounded-[5px] border border-slate-200 bg-slate-50/50 p-3 transition hover:border-[#0891b2] hover:bg-white dark:border-white/10 dark:bg-[#06131c]"
+                >
+                  <button
+                    type="button"
+                    data-card-btn
+                    onClick={() => (canPreview ? openPreview() : undefined)}
+                    className="flex h-32 w-full !min-h-0 items-center justify-center overflow-hidden !rounded-[5px] bg-slate-100 dark:bg-[#0b1d29]"
+                  >
+                    {isImg ? (
+                      <img
+                        src={`/api/v1/workspace/drive/file/${f.id}`}
+                        alt={f.name}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : isVideo ? (
+                      <div className="flex flex-col items-center gap-1.5 text-[#0891b2]">
+                        <Film className="h-9 w-9" />
+                        <span className="text-[10px] font-bold uppercase">Video</span>
+                      </div>
+                    ) : isAudio ? (
+                      <div className="flex flex-col items-center gap-1.5 text-[#0891b2]">
+                        <Music className="h-9 w-9" />
+                        <span className="text-[10px] font-bold uppercase">Audio</span>
+                      </div>
+                    ) : isPdf ? (
+                      <div className="flex flex-col items-center gap-1.5 text-rose-600">
+                        <FileText className="h-9 w-9" />
+                        <span className="rounded bg-rose-100 px-2 py-0.5 text-[10px] font-bold uppercase">
+                          PDF
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center gap-1.5 text-slate-500">
+                        <File className="h-9 w-9" />
+                        <span className="text-[10px] font-bold uppercase">
+                          {lower.split(".").pop() || "File"}
+                        </span>
+                      </div>
+                    )}
+                  </button>
+
+                  <div className="mt-2.5 min-w-0">
+                    <div className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                      {f.name}
+                    </div>
+                    <div className="text-[10px] text-slate-500">
+                      {formatBytes(f.size_bytes)} · v{f.version}
+                    </div>
+                    {f.shares.length > 0 && (
+                      <div className="mt-1 truncate font-mono text-[10px] text-[#0891b2]">
+                        {f.shares[0].has_password ? "🔒 " : ""}
+                        /api/v1/workspace/drive/share/{f.shares[0].share_token}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1">
+                    {canPreview && (
+                      <button
+                        type="button"
+                        data-card-btn
+                        onClick={openPreview}
+                        className="flex !h-7 !min-h-0 items-center gap-1 !rounded-[5px] border border-slate-200 bg-white px-2 text-[10px] font-semibold dark:border-white/10 dark:bg-[#0b1d29]"
+                      >
+                        <Eye className="h-3 w-3" /> Preview
+                      </button>
+                    )}
+                    <a
+                      href={`/api/v1/workspace/drive/file/${f.id}?download=1`}
+                      className="flex !h-7 items-center gap-1 rounded-[5px] border border-slate-200 bg-white px-2 text-[10px] font-semibold dark:border-white/10 dark:bg-[#0b1d29]"
+                    >
+                      <Download className="h-3 w-3" />
+                    </a>
+                    {!f.is_trashed && f.is_owner && (
+                      <>
+                        <button
+                          type="button"
+                          data-card-btn
+                          onClick={async () => {
+                            await fetch("/api/v1/workspace/drive", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ id: f.id, is_starred: !f.is_starred }),
+                            });
+                            await load();
+                          }}
+                          className={`flex !h-7 !min-h-0 items-center !rounded-[5px] border px-2 text-[10px] ${
+                            f.is_starred
+                              ? "border-amber-300 bg-amber-50 text-amber-600"
+                              : "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-[#0b1d29]"
+                          }`}
+                        >
+                          <Star className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          data-card-btn
+                          onClick={() => {
+                            setShareTarget(f);
+                            setSharePassword("");
+                          }}
+                          className="flex !h-7 !min-h-0 items-center gap-1 !rounded-[5px] border border-slate-200 bg-white px-2 text-[10px] font-semibold dark:border-white/10 dark:bg-[#0b1d29]"
+                        >
+                          <Link2 className="h-3 w-3" /> Share
+                        </button>
+                        <button
+                          type="button"
+                          data-card-btn
+                          onClick={async () => {
+                            await fetch("/api/v1/workspace/drive", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ id: f.id, is_trashed: true }),
+                            });
+                            await load();
+                          }}
+                          className="flex !h-7 !min-h-0 items-center !rounded-[5px] border border-rose-200 bg-rose-50 px-2 text-[10px] text-rose-600 dark:border-rose-500/30 dark:bg-rose-500/10"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </>
+                    )}
+                    {f.is_trashed && f.is_owner && (
+                      <>
+                        <button
+                          type="button"
+                          data-card-btn
+                          onClick={async () => {
+                            await fetch("/api/v1/workspace/drive", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ id: f.id, is_trashed: false }),
+                            });
+                            await load();
+                          }}
+                          className="flex !h-7 !min-h-0 items-center gap-1 !rounded-[5px] border border-slate-200 px-2 text-[10px] font-semibold dark:border-white/10"
+                        >
+                          <RotateCcw className="h-3 w-3" /> Restore
+                        </button>
+                        <button
+                          type="button"
+                          data-card-btn
+                          onClick={async () => {
+                            await fetch(
+                              `/api/v1/workspace/drive?id=${encodeURIComponent(f.id)}`,
+                              { method: "DELETE" }
+                            );
+                            await load();
+                          }}
+                          className="!h-7 !min-h-0 !rounded-[5px] bg-rose-600 px-2 text-[10px] font-semibold text-white"
+                        >
+                          Delete
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-white/10">
             {files.map((f) => {
+              const lower = f.name.toLowerCase();
+              const isText =
+                f.mime_type.startsWith("text/") ||
+                f.mime_type === "application/json" ||
+                /\.(txt|md|csv|json|log|xml)$/.test(lower);
               const canPreview =
-                f.mime_type.startsWith("image/") || f.mime_type === "application/pdf";
+                f.mime_type.startsWith("image/") ||
+                f.mime_type.startsWith("video/") ||
+                f.mime_type.startsWith("audio/") ||
+                f.mime_type === "application/pdf" ||
+                lower.endsWith(".pdf") ||
+                isText;
               return (
                 <div
                   key={f.id}
@@ -464,8 +701,18 @@ export function WorkspaceDriveApp() {
                     {canPreview && (
                       <button
                         type="button"
-                        onClick={() => setPreviewFile(f)}
-                        className="flex items-center gap-1 border border-slate-200 px-2.5 py-1 text-[11px] font-semibold dark:border-white/10"
+                        data-card-btn
+                        onClick={async () => {
+                          setPreviewText(null);
+                          setPreviewFile(f);
+                          if (isText) {
+                            const txt = await fetch(`/api/v1/workspace/drive/file/${f.id}`).then(
+                              (r) => r.text()
+                            );
+                            setPreviewText(txt.slice(0, 50000));
+                          }
+                        }}
+                        className="flex !h-8 !min-h-0 items-center gap-1 !rounded-[5px] border border-slate-200 px-2.5 text-[11px] font-semibold dark:border-white/10"
                       >
                         <Eye className="h-3 w-3" /> Preview
                       </button>
@@ -575,35 +822,151 @@ export function WorkspaceDriveApp() {
       {previewFile && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <div className="flex max-h-[90vh] w-full max-w-4xl flex-col rounded-[12px] bg-white p-4 dark:bg-[#0b1d29]">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="text-sm font-bold text-slate-900 dark:text-white">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <span className="truncate text-sm font-bold text-slate-900 dark:text-white">
                 {previewFile.name}
               </span>
-              <button
-                type="button"
-                data-icon-btn
-                onClick={() => setPreviewFile(null)}
-                className="text-slate-500 hover:text-slate-900 dark:text-slate-300"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                <a
+                  href={`/api/v1/workspace/drive/file/${previewFile.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-1 rounded-[5px] border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" /> Open in Tab
+                </a>
+                <button
+                  type="button"
+                  data-icon-btn
+                  onClick={() => {
+                    setPreviewFile(null);
+                    setPreviewText(null);
+                  }}
+                  className="text-slate-500 hover:text-slate-900 dark:text-slate-300"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </div>
-            <div className="min-h-0 flex-1 overflow-auto rounded-[8px] bg-slate-100 p-2 dark:bg-[#06131c]">
+            <div className="min-h-0 flex-1 overflow-auto rounded-[5px] bg-slate-100 p-3 dark:bg-[#06131c]">
               {previewFile.mime_type.startsWith("image/") ? (
                 <img
                   src={`/api/v1/workspace/drive/file/${previewFile.id}`}
                   alt={previewFile.name}
                   className="mx-auto max-h-[75vh] object-contain"
                 />
+              ) : previewFile.mime_type.startsWith("video/") ||
+                /\.(mp4|webm|mov)$/i.test(previewFile.name) ? (
+                <video
+                  src={`/api/v1/workspace/drive/file/${previewFile.id}`}
+                  controls
+                  className="mx-auto max-h-[75vh] w-full rounded-[5px] bg-black"
+                />
+              ) : previewFile.mime_type.startsWith("audio/") ||
+                /\.(mp3|wav|ogg|m4a)$/i.test(previewFile.name) ? (
+                <div className="flex h-40 items-center justify-center">
+                  <audio
+                    src={`/api/v1/workspace/drive/file/${previewFile.id}`}
+                    controls
+                    className="w-full max-w-md"
+                  />
+                </div>
+              ) : previewText !== null ? (
+                <pre className="whitespace-pre-wrap break-words font-mono text-xs text-slate-800 dark:text-slate-200">
+                  {previewText}
+                </pre>
               ) : (
                 <iframe
-                  src={`/api/v1/workspace/drive/file/${previewFile.id}`}
+                  src={`/api/v1/workspace/drive/file/${previewFile.id}#toolbar=1`}
                   title={previewFile.name}
-                  className="h-[75vh] w-full rounded"
+                  className="h-[75vh] w-full rounded-[5px] bg-white"
                 />
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {shareTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const res = await fetch("/api/v1/workspace/drive", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  action: "create_share",
+                  file_id: shareTarget.id,
+                  password: sharePassword.trim() || undefined,
+                  expires_hours: shareHours,
+                }),
+              }).then((r) => r.json());
+              if (res?.success) {
+                setStatus(
+                  `Share link created for ${shareTarget.name}${sharePassword.trim() ? " (password protected)" : ""}.`
+                );
+                setShareTarget(null);
+                await load();
+              }
+            }}
+            className="w-full max-w-md space-y-4 rounded-[8px] bg-white p-6 shadow-xl dark:bg-[#0b1d29]"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Share &ldquo;{shareTarget.name}&rdquo;
+              </h3>
+              <button
+                type="button"
+                data-icon-btn
+                onClick={() => setShareTarget(null)}
+                className="text-slate-500"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Optional Password Protection
+              </label>
+              <input
+                type="password"
+                placeholder="Leave blank for public link"
+                value={sharePassword}
+                onChange={(e) => setSharePassword(e.target.value)}
+                className="w-full border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Link Expiry (hours)
+              </label>
+              <select
+                value={shareHours}
+                onChange={(e) => setShareHours(Number(e.target.value))}
+                className="w-full border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+              >
+                <option value={24}>24 Hours</option>
+                <option value={168}>7 Days</option>
+                <option value={720}>30 Days</option>
+              </select>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShareTarget(null)}
+                className="border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="bg-[#06122E] px-4 py-2 text-xs font-semibold text-[#67F5FF]"
+              >
+                Create Share Link
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

@@ -28,11 +28,39 @@ export async function GET(
 
   try {
     const bytes = await getDriveObject(String(file.storage_key));
+    const total = bytes.length;
+    const mimeType = String(file.mime_type || "application/octet-stream");
     const disposition = download ? "attachment" : "inline";
+    const safeName = String(file.name).replace(/"/g, "");
+
+    const rangeHeader = req.headers.get("range");
+    if (rangeHeader && !download) {
+      const m = rangeHeader.match(/bytes=(\d+)-(\d*)/);
+      if (m) {
+        const start = Math.min(Number(m[1]), Math.max(0, total - 1));
+        const end = m[2] ? Math.min(Number(m[2]), total - 1) : total - 1;
+        const chunk = bytes.subarray(start, end + 1);
+        return new Response(new Uint8Array(chunk), {
+          status: 206,
+          headers: {
+            "Content-Type": mimeType,
+            "Content-Range": `bytes ${start}-${end}/${total}`,
+            "Accept-Ranges": "bytes",
+            "Content-Length": String(chunk.length),
+            "Content-Disposition": `inline; filename="${safeName}"`,
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
+      }
+    }
+
     return new Response(new Uint8Array(bytes), {
       headers: {
-        "Content-Type": String(file.mime_type || "application/octet-stream"),
-        "Content-Disposition": `${disposition}; filename="${String(file.name).replace(/"/g, "")}"`,
+        "Content-Type": mimeType,
+        "Content-Length": String(total),
+        "Accept-Ranges": "bytes",
+        "Content-Disposition": `${disposition}; filename="${safeName}"`,
+        "X-Content-Type-Options": "nosniff",
       },
     });
   } catch {
