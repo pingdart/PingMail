@@ -1059,10 +1059,14 @@ export function WebmailClient({
                       for (const f of composeFiles) {
                         fd.append("files", f);
                       }
+                      const idempotencyKey =
+                        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+                          ? crypto.randomUUID()
+                          : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
                       const res = await fetch("/api/v1/mail/send", {
                         method: "POST",
                         headers: {
-                          "Idempotency-Key": crypto.randomUUID(),
+                          "Idempotency-Key": idempotencyKey,
                         },
                         body: fd,
                       });
