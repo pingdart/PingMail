@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Award, Check, CheckCircle2, Copy, KeyRound, XCircle } from "lucide-react";
-import { PLAN_CATALOG, type ProductEdition } from "@/lib/licensing";
+import { PLAN_CATALOG, type ProductEdition } from "@/lib/plans";
 
 export function LicensePanel() {
   const [edition, setEdition] = useState<ProductEdition>("free");
