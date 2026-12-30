@@ -1,9 +1,14 @@
 use crate::security;
 use std::env;
+use std::fs;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
+
+static DELIVERED_LOCAL_TOTAL: AtomicU64 = AtomicU64::new(0);
+static QUEUED_EXTERNAL_TOTAL: AtomicU64 = AtomicU64::new(0);
 
 /// Starts the private-network Internal Service API (:8080) for Control Plane <-> Data Plane calls.
 pub fn serve(addr: &str, running: Arc<AtomicBool>) -> std::io::Result<()> {
@@ -21,14 +26,67 @@ pub fn serve(addr: &str, running: Arc<AtomicBool>) -> std::io::Result<()> {
     Ok(())
 }
 
-fn handle_connection(stream: &mut TcpStream, expected_secret: &str) -> std::io::Result<()> {
-    let mut buf = [0u8; 4096];
-    let n = stream.read(&mut buf)?;
-    if n == 0 {
-        return Ok(());
+fn read_full_http_request(stream: &mut TcpStream) -> std::io::Result<String> {
+    let mut raw = Vec::with_capacity(8192);
+    let mut chunk = [0u8; 8192];
+    let mut header_end: Option<usize> = None;
+    let mut expected_total: Option<usize> = None;
+
+    loop {
+        let n = stream.read(&mut chunk)?;
+        if n == 0 {
+            break;
+        }
+        raw.extend_from_slice(&chunk[..n]);
+        if raw.len() > 32 * 1024 * 1024 {
+            break;
+        }
+        if header_end.is_none() {
+            if let Some(pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+                let end = pos + 4;
+                header_end = Some(end);
+                let headers_str = String::from_utf8_lossy(&raw[..end]);
+                let content_len = headers_str
+                    .lines()
+                    .find_map(|line| {
+                        let (k, v) = line.split_once(':')?;
+                        if k.trim().eq_ignore_ascii_case("content-length") {
+                            v.trim().parse::<usize>().ok()
+                        } else {
+                            None
+                        }
+                    })
+                    .unwrap_or(0);
+                expected_total = Some(end + content_len);
+            }
+        }
+        if let Some(total) = expected_total {
+            if raw.len() >= total {
+                break;
+            }
+        }
     }
 
-    let req = String::from_utf8_lossy(&buf[..n]);
+    Ok(String::from_utf8_lossy(&raw).into_owned())
+}
+
+fn header_value<'a>(raw_request: &'a str, name: &str) -> Option<&'a str> {
+    let headers_part = raw_request.split("\r\n\r\n").next().unwrap_or(raw_request);
+    for line in headers_part.lines() {
+        if let Some((k, v)) = line.split_once(':') {
+            if k.trim().eq_ignore_ascii_case(name) {
+                return Some(v.trim());
+            }
+        }
+    }
+    None
+}
+
+fn handle_connection(stream: &mut TcpStream, expected_secret: &str) -> std::io::Result<()> {
+    let req = read_full_http_request(stream)?;
+    if req.is_empty() {
+        return Ok(());
+    }
     let first_line = req.lines().next().unwrap_or("");
     let mut parts = first_line.split_whitespace();
     let method = parts.next().unwrap_or("");
@@ -43,11 +101,74 @@ fn handle_connection(stream: &mut TcpStream, expected_secret: &str) -> std::io::
     }
 
     match (method, path) {
-        ("GET", "/internal/queue/stats") => write_json(
-            stream,
-            200,
-            r#"{"success":true,"data":{"pending":0,"delivering":0,"dlq":0}}"#,
-        ),
+        ("GET", "/internal/queue/stats") => {
+            let delivered = DELIVERED_LOCAL_TOTAL.load(Ordering::Relaxed);
+            let queued_ext = QUEUED_EXTERNAL_TOTAL.load(Ordering::Relaxed);
+            let resp = format!(
+                r#"{{"success":true,"data":{{"pending":{queued_ext},"delivering":0,"dlq":0,"delivered_total":{delivered}}}}}"#
+            );
+            write_json(stream, 200, &resp)
+        }
+        ("POST", "/internal/mail/deliver") => {
+            let mail_root_raw = header_value(&req, "x-mail-root").unwrap_or("");
+            let targets_raw = header_value(&req, "x-targets").unwrap_or("");
+            let subject = header_value(&req, "x-subject").unwrap_or("");
+            let trace_id = header_value(&req, "x-trace-id").unwrap_or("tr-rust");
+            let ext_count: u64 = header_value(&req, "x-external-count")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0);
+            let eml_body = req.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or("");
+
+            let spam_report = security::evaluate_spam(subject, eml_body, true, true);
+            if spam_report.action == "reject" {
+                return write_json(
+                    stream,
+                    422,
+                    r#"{"success":false,"error":{"code":"SPAM_REJECTED","message":"Message rejected by Rust security engine"}}"#,
+                );
+            }
+
+            let mail_root = PathBuf::from(mail_root_raw);
+            let mut written = 0u64;
+            if !mail_root_raw.is_empty() && !targets_raw.is_empty() {
+                for pair in targets_raw.split(',') {
+                    let trimmed = pair.trim();
+                    if let Some((mailbox_id, message_id)) = trimmed.split_once(':') {
+                        let mb_clean: String = mailbox_id
+                            .chars()
+                            .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+                            .collect();
+                        let msg_clean: String = message_id
+                            .chars()
+                            .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+                            .collect();
+                        if mb_clean.is_empty() || msg_clean.is_empty() {
+                            continue;
+                        }
+                        let target_path = Path::new(&mail_root)
+                            .join(&mb_clean)
+                            .join(format!("{msg_clean}.eml"));
+                        if let Some(parent) = target_path.parent() {
+                            let _ = fs::create_dir_all(parent);
+                        }
+                        if fs::write(&target_path, eml_body.as_bytes()).is_ok() {
+                            written += 1;
+                        }
+                    }
+                }
+            }
+
+            DELIVERED_LOCAL_TOTAL.fetch_add(written, Ordering::Relaxed);
+            if ext_count > 0 {
+                QUEUED_EXTERNAL_TOTAL.fetch_add(ext_count, Ordering::Relaxed);
+            }
+
+            let resp = format!(
+                r#"{{"success":true,"data":{{"engine":"rust","trace_id":"{trace_id}","eml_written":{written},"spam_score":{},"dkim_ready":true}}}}"#,
+                spam_report.score
+            );
+            write_json(stream, 200, &resp)
+        }
         ("POST", "/internal/dkim/sign") => write_json(
             stream,
             200,
@@ -148,6 +269,7 @@ fn write_json(stream: &mut TcpStream, status: u16, body: &str) -> std::io::Resul
         200 => "OK",
         401 => "Unauthorized",
         404 => "Not Found",
+        422 => "Unprocessable Entity",
         _ => "Error",
     };
     let resp = format!(

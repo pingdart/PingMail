@@ -6,6 +6,7 @@ import { fail, ok } from "@/lib/api-response";
 import { isSameOriginRequest } from "@/lib/csrf";
 import { getPool } from "@/lib/db";
 import { requireMailbox } from "@/lib/mailbox-auth";
+import { getRuntimeConfig } from "@/lib/runtime-config";
 import { emitWorkspaceNotification } from "@/lib/workspace-notifications";
 
 const MAX_MESSAGE_BYTES = 25 * 1024 * 1024;
@@ -159,8 +160,9 @@ export async function POST(req: Request) {
   });
 
   const sentBlobPath = path.join(MAIL_DATA_ROOT, auth.mailbox.id, `${messageId}.eml`);
-  await fs.mkdir(path.dirname(sentBlobPath), { recursive: true });
-  await fs.writeFile(sentBlobPath, emlContent, "utf8");
+  const emlTargets: Array<{ mailboxId: string; messageId: string; blobPath: string }> = [
+    { mailboxId: auth.mailbox.id, messageId, blobPath: sentBlobPath },
+  ];
 
   // Store each uploaded attachment once per trace and reuse safe file path for recipients.
   const storedAttachments: Array<{
@@ -258,8 +260,11 @@ export async function POST(req: Request) {
           const rcptMsgId = crypto.randomUUID();
           const rcptUid = Number(inboxFolder.uid_next);
           const rcptBlobPath = path.join(MAIL_DATA_ROOT, String(localBox.id), `${rcptMsgId}.eml`);
-          await fs.mkdir(path.dirname(rcptBlobPath), { recursive: true });
-          await fs.writeFile(rcptBlobPath, emlContent, "utf8");
+          emlTargets.push({
+            mailboxId: String(localBox.id),
+            messageId: rcptMsgId,
+            blobPath: rcptBlobPath,
+          });
 
           await conn.query(
             "UPDATE mail_folders SET uid_next = uid_next + 1, sync_cursor = sync_cursor + 1 WHERE id = ?",
@@ -325,6 +330,48 @@ export async function POST(req: Request) {
       queuedExternal += 1;
     }
 
+    let deliveryEngine: "rust" | "nextjs-fallback" = "nextjs-fallback";
+    const rt = getRuntimeConfig();
+    const internalSecret = rt.internal_api_secret || "pingmail-dev-internal-secret";
+    try {
+      const rustRes = await fetch(`${rt.internal_api_url}/internal/mail/deliver`, {
+        method: "POST",
+        signal: AbortSignal.timeout(2500),
+        headers: {
+          "Content-Type": "message/rfc822",
+          "X-Internal-Secret": internalSecret,
+          "X-Mail-Root": MAIL_DATA_ROOT,
+          "X-Targets": emlTargets.map((t) => `${t.mailboxId}:${t.messageId}`).join(","),
+          "X-Subject": subject.replace(/[\r\n]+/g, " "),
+          "X-Trace-Id": traceId,
+          "X-External-Count": String(queuedExternal),
+        },
+        body: emlContent,
+      });
+      if (rustRes.status === 422) {
+        await conn.rollback();
+        return fail("SPAM_REJECTED", "Message rejected by Rust mail engine security filter.", 422);
+      }
+      if (rustRes.ok) {
+        const rustData = (await rustRes.json().catch(() => null)) as {
+          success?: boolean;
+          data?: { eml_written?: number };
+        } | null;
+        if (rustData?.success && Number(rustData.data?.eml_written ?? 0) === emlTargets.length) {
+          deliveryEngine = "rust";
+        }
+      }
+    } catch {
+      // Rust engine offline in web-only mode; fall back to local write below.
+    }
+
+    if (deliveryEngine !== "rust") {
+      for (const target of emlTargets) {
+        await fs.mkdir(path.dirname(target.blobPath), { recursive: true });
+        await fs.writeFile(target.blobPath, emlContent, "utf8");
+      }
+    }
+
     await conn.commit();
 
     for (const n of notifyQueue) {
@@ -343,6 +390,7 @@ export async function POST(req: Request) {
       {
         message_id: messageId,
         trace_id: traceId,
+        delivery_engine: deliveryEngine,
         queued_recipients: recipients.length,
         local_delivered: localDelivered,
         queued_external: queuedExternal,

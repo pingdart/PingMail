@@ -7,6 +7,10 @@ const mode = process.argv[2] === "start" ? "start" : "dev";
 const webDir = process.cwd();
 const engineDir = path.resolve(webDir, "../engine");
 
+if (!process.env.INTERNAL_API_SECRET) {
+  process.env.INTERNAL_API_SECRET = "pingmail-dev-internal-secret";
+}
+
 function findCargo() {
   const probe = spawnSync("which", ["cargo"], { encoding: "utf8" });
   if (probe.status === 0 && probe.stdout.trim()) {
