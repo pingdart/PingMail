@@ -37,7 +37,7 @@ function svgInitialsResponse(email: string): Response {
     status: 200,
     headers: {
       "Content-Type": "image/svg+xml; charset=utf-8",
-      "Cache-Control": "no-store, must-revalidate",
+      "Cache-Control": "private, max-age=300",
       "X-Content-Type-Options": "nosniff",
     },
   });
@@ -129,7 +129,7 @@ export async function GET(req: Request) {
             status: 200,
             headers: {
               "Content-Type": meta.contentType || "image/png",
-              "Cache-Control": "no-store",
+              "Cache-Control": "private, max-age=300",
               "X-Content-Type-Options": "nosniff",
             },
           });

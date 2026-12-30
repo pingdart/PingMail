@@ -83,6 +83,8 @@ export function DomainManager() {
   const [selectedId, setSelectedId] = useState<string | null>(
     cachedSelectedDomainId ?? cachedDomains[0]?.id ?? null
   );
+  const [loading, setLoading] = useState(cachedDomains.length === 0);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [newDomain, setNewDomain] = useState("");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -115,18 +117,31 @@ export function DomainManager() {
   };
 
   const loadDomains = useCallback(async () => {
-    const res = await fetch("/api/v1/domains").then((r) => r.json()).catch(() => null);
-    if (res?.success) {
-      const list = res.data.domains as DomainItem[];
-      cachedDomains = list;
-      setDomains(list);
-      if (list.length > 0) {
-        setSelectedId((prev) => {
-          const next = prev && list.some((d) => d.id === prev) ? prev : list[0].id;
-          cachedSelectedDomainId = next;
-          return next;
-        });
+    setLoadError(null);
+    try {
+      const resp = await fetch("/api/v1/domains");
+      const res = await resp.json().catch(() => null);
+      if (resp.ok && res?.success) {
+        const list = res.data.domains as DomainItem[];
+        cachedDomains = list;
+        setDomains(list);
+        if (list.length > 0) {
+          setSelectedId((prev) => {
+            const next = prev && list.some((d) => d.id === prev) ? prev : list[0].id;
+            cachedSelectedDomainId = next;
+            return next;
+          });
+        }
+      } else {
+        const msg =
+          res?.error?.message ??
+          `Failed to load domains (HTTP ${resp.status}).`;
+        setLoadError(msg);
       }
+    } catch {
+      setLoadError("Network error while loading domains.");
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -231,7 +246,32 @@ export function DomainManager() {
             </span>
           </div>
 
-          {domains.length === 0 ? (
+          {loading && domains.length === 0 ? (
+            <div className="rounded-[8px] border border-dashed border-slate-200 p-6 text-center dark:border-white/10">
+              <RefreshCw className="mx-auto h-6 w-6 animate-spin text-slate-400" />
+              <p className="mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+                Loading domains...
+              </p>
+            </div>
+          ) : loadError && domains.length === 0 ? (
+            <div className="rounded-[8px] border border-rose-200 bg-rose-50/70 p-4 text-center dark:border-rose-500/30 dark:bg-rose-500/10">
+              <AlertTriangle className="mx-auto h-6 w-6 text-rose-500" />
+              <p className="mt-2 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                {loadError}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoading(true);
+                  loadDomains();
+                }}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-[6px] border border-rose-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-500/40 dark:bg-[#06131c] dark:text-rose-300"
+              >
+                <RefreshCw className="h-3 w-3" />
+                Retry
+              </button>
+            </div>
+          ) : domains.length === 0 ? (
             <div className="rounded-[8px] border border-dashed border-slate-200 p-6 text-center dark:border-white/10">
               <Globe className="mx-auto h-7 w-7 text-slate-300 dark:text-slate-600" />
               <p className="mt-2 text-xs font-semibold text-slate-700 dark:text-slate-200">

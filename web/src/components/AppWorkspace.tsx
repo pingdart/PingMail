@@ -317,16 +317,24 @@ export function AppWorkspace({
 
   const loadProtectedData = useCallback(async () => {
     try {
-      const meRes = await fetch("/api/v1/auth/me").then((r) => r.json()).catch(() => null);
+      const fetchJson = (url: string) => fetch(url).then((r) => r.json()).catch(() => null);
+      const hasCachedSession = Boolean(cachedUser || readSessionCache<AuthUser>("pingdart_auth_user"));
+      const [meRes, ovResEarly, upResEarly] = await Promise.all([
+        fetchJson("/api/v1/auth/me"),
+        hasCachedSession ? fetchJson("/api/v1/admin/overview") : Promise.resolve(null),
+        hasCachedSession ? fetchJson("/api/v1/system/updates") : Promise.resolve(null),
+      ]);
       if (meRes?.success) {
         cachedUser = meRes.data.user;
         writeSessionCache("pingdart_auth_user", meRes.data.user);
         setUser(meRes.data.user);
         setAuthChecked(true);
-        const [ovRes, upRes] = await Promise.all([
-          fetch("/api/v1/admin/overview").then((r) => r.json()).catch(() => null),
-          fetch("/api/v1/system/updates").then((r) => r.json()).catch(() => null),
-        ]);
+        const [ovRes, upRes] = hasCachedSession
+          ? [ovResEarly, upResEarly]
+          : await Promise.all([
+              fetchJson("/api/v1/admin/overview"),
+              fetchJson("/api/v1/system/updates"),
+            ]);
         if (ovRes?.success) {
           cachedOverview = ovRes.data;
           writeSessionCache("pingdart_overview", ovRes.data);

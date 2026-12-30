@@ -403,8 +403,9 @@ function SenderAvatar({
   const dim = size === "md" ? "h-9 w-9 text-xs" : "h-8 w-8 text-[11px]";
   const isLocal = cleanEmail.toLowerCase().endsWith(".local");
   const shouldFetchImg = cleanEmail.includes("@") && (!isLocal || version > 1);
-  const src = `/api/v1/mail/avatar?email=${encodeURIComponent(cleanEmail)}${messageId ? `&message_id=${encodeURIComponent(messageId)}` : ""
-    }&v=${version}`;
+  const src = `/api/v1/mail/avatar?email=${encodeURIComponent(cleanEmail)}${
+    !isLocal && messageId ? `&message_id=${encodeURIComponent(messageId)}` : ""
+  }&v=${version}`;
 
   useEffect(() => {
     setFailed(false);
@@ -461,6 +462,8 @@ export function WebmailClient({
   const [folders, setFolders] = useState<FolderItem[]>([]);
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
   const [messages, setMessages] = useState<MessageSummary[]>([]);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [messagesError, setMessagesError] = useState<string | null>(null);
   const [selectedMsg, setSelectedMsg] = useState<MessageSummary | null>(null);
   const [selectedBody, setSelectedBody] = useState<{
     text_body: string;
@@ -623,7 +626,10 @@ export function WebmailClient({
           const nextFolders: FolderItem[] = res.data.folders;
           setFolders(nextFolders);
           if (nextFolders.length > 0) {
-            setActiveFolderId((prev) => prev ?? nextFolders[0].id);
+            const inboxId = nextFolders.find((f) => f.name === "INBOX")?.id ?? nextFolders[0].id;
+            setActiveFolderId((prev) =>
+              prev && nextFolders.some((f) => f.id === prev) ? prev : inboxId
+            );
           }
           const inbox = nextFolders.find((f) => f.name === "INBOX");
           if (inbox) {
@@ -652,9 +658,6 @@ export function WebmailClient({
             prevInboxUnreadRef.current = nextUnread;
             prevInboxTotalRef.current = nextTotal;
           }
-          loadProfile();
-          loadDrafts();
-          loadRecipientSuggestions();
         } else {
           setMailboxEmail(null);
           try {
@@ -679,11 +682,31 @@ export function WebmailClient({
         : null;
     if (!url) return;
 
-    const res = await fetch(url).then((r) => r.json()).catch(() => null);
-    if (res?.success) {
-      setMessages(res.data.messages);
+    setLoadingMessages(true);
+    setMessagesError(null);
+    try {
+      const resp = await fetch(url);
+      const res = await resp.json().catch(() => null);
+      if (resp.ok && res?.success) {
+        setMessages(res.data.messages);
+      } else {
+        setMessagesError(
+          res?.error?.message ?? `Failed to load messages (HTTP ${resp.status}).`
+        );
+      }
+    } catch {
+      setMessagesError("Network error while loading messages.");
+    } finally {
+      setLoadingMessages(false);
     }
   }, [mailboxEmail, activeFolderId, searchQuery]);
+
+  useEffect(() => {
+    if (!mailboxEmail) return;
+    loadProfile();
+    loadDrafts();
+    loadRecipientSuggestions();
+  }, [mailboxEmail, loadProfile, loadDrafts, loadRecipientSuggestions]);
 
   useEffect(() => {
     try {
@@ -1682,6 +1705,21 @@ return (
                     })}
                   </ul>
                 )
+              ) : loadingMessages && messages.length === 0 ? (
+                <p className="p-6 text-center text-xs text-slate-500">Loading messages...</p>
+              ) : messagesError && messages.length === 0 ? (
+                <div className="p-6 text-center">
+                  <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                    {messagesError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => loadMessages()}
+                    className="mt-2 rounded-[5px] border border-slate-200 px-3 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                  >
+                    Retry
+                  </button>
+                </div>
               ) : messages.length === 0 ? (
                 <p className="p-6 text-center text-xs text-slate-500">No messages in this folder.</p>
               ) : (

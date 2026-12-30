@@ -61,6 +61,8 @@ export function MailboxRoutingPanel() {
   const [selectedId, setSelectedId] = useState<string | null>(
     cachedSelectedMailboxId ?? cachedMailboxes[0]?.id ?? null
   );
+  const [loading, setLoading] = useState(cachedMailboxes.length === 0);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,33 +98,50 @@ export function MailboxRoutingPanel() {
   const [tab, setTab] = useState<"edit" | "aliases" | "forwarding" | "autoresponder" | "security">("edit");
 
   const loadList = useCallback(async () => {
-    const [mbRes, domRes] = await Promise.all([
-      fetch(`/api/v1/mailboxes?search=${encodeURIComponent(search)}`)
-        .then((r) => r.json())
-        .catch(() => null),
-      fetch("/api/v1/domains").then((r) => r.json()).catch(() => null),
-    ]);
-    if (mbRes?.success) {
-      const list = mbRes.data.mailboxes as MailboxItem[];
-      if (!search) cachedMailboxes = list;
-      setMailboxes(list);
-      if (list.length > 0) {
-        setSelectedId((prev) => {
-          const next = prev && list.some((m) => m.id === prev) ? prev : list[0].id;
-          cachedSelectedMailboxId = next;
-          return next;
-        });
+    setLoadError(null);
+    try {
+      const [mbResp, domResp] = await Promise.all([
+        fetch(`/api/v1/mailboxes?search=${encodeURIComponent(search)}`),
+        fetch("/api/v1/domains"),
+      ]);
+      const [mbRes, domRes] = await Promise.all([
+        mbResp.json().catch(() => null),
+        domResp.json().catch(() => null),
+      ]);
+      const errors: string[] = [];
+      if (mbResp.ok && mbRes?.success) {
+        const list = mbRes.data.mailboxes as MailboxItem[];
+        if (!search) cachedMailboxes = list;
+        setMailboxes(list);
+        if (list.length > 0) {
+          setSelectedId((prev) => {
+            const next = prev && list.some((m) => m.id === prev) ? prev : list[0].id;
+            cachedSelectedMailboxId = next;
+            return next;
+          });
+        }
+      } else {
+        errors.push(mbRes?.error?.message ?? `Failed to load mailboxes (HTTP ${mbResp.status}).`);
       }
-    }
-    if (domRes?.success) {
-      const domList = domRes.data.domains as { id: string; domain: string }[];
-      cachedMailboxDomains = domList;
-      setDomains(domList);
-      if (domList.length > 0) {
-        setCreateForm((prev) =>
-          prev.domain_id ? prev : { ...prev, domain_id: domList[0].id }
-        );
+      if (domResp.ok && domRes?.success) {
+        const domList = domRes.data.domains as { id: string; domain: string }[];
+        cachedMailboxDomains = domList;
+        setDomains(domList);
+        if (domList.length > 0) {
+          setCreateForm((prev) =>
+            prev.domain_id ? prev : { ...prev, domain_id: domList[0].id }
+          );
+        }
+      } else {
+        errors.push(domRes?.error?.message ?? `Failed to load domains (HTTP ${domResp.status}).`);
       }
+      if (errors.length > 0) {
+        setLoadError(errors[0]);
+      }
+    } catch {
+      setLoadError("Network error while loading mailboxes and domains.");
+    } finally {
+      setLoading(false);
     }
   }, [search]);
 
@@ -192,7 +211,23 @@ export function MailboxRoutingPanel() {
         <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
           Create New Mailbox
         </div>
-        {domains.length === 0 ? (
+        {loading && domains.length === 0 ? (
+          <p className="text-xs text-slate-500 dark:text-slate-400">Loading domains...</p>
+        ) : loadError && domains.length === 0 ? (
+          <div className="flex items-center justify-between gap-3 rounded-[6px] border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+            <span>{loadError}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                loadList();
+              }}
+              className="shrink-0 rounded border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-semibold hover:bg-rose-50 dark:border-rose-500/40 dark:bg-[#06131c]"
+            >
+              Retry
+            </button>
+          </div>
+        ) : domains.length === 0 ? (
           <p className="text-xs text-amber-700 dark:text-amber-300">
             Add at least one domain in <strong>Domains &amp; DNS</strong> before creating mailboxes.
           </p>
@@ -337,7 +372,29 @@ export function MailboxRoutingPanel() {
             Mailboxes ({mailboxes.length})
           </div>
 
-          {mailboxes.length === 0 ? (
+          {loading && mailboxes.length === 0 ? (
+            <div className="rounded-[8px] border border-dashed border-slate-200 p-6 text-center dark:border-white/10">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                Loading mailboxes...
+              </p>
+            </div>
+          ) : loadError && mailboxes.length === 0 ? (
+            <div className="rounded-[8px] border border-rose-200 bg-rose-50/70 p-4 text-center dark:border-rose-500/30 dark:bg-rose-500/10">
+              <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                {loadError}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoading(true);
+                  loadList();
+                }}
+                className="mt-3 rounded-[6px] border border-rose-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-500/40 dark:bg-[#06131c] dark:text-rose-300"
+              >
+                Retry
+              </button>
+            </div>
+          ) : mailboxes.length === 0 ? (
             <div className="rounded-[8px] border border-dashed border-slate-200 p-6 text-center dark:border-white/10">
               <Mail className="mx-auto h-7 w-7 text-slate-300 dark:text-slate-600" />
               <p className="mt-2 text-xs font-semibold text-slate-700 dark:text-slate-200">

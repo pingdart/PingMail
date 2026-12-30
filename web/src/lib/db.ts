@@ -6,7 +6,7 @@ let mysqlPool: mysql.Pool | null = null;
 let sqlitePool: DbPoolLike | null = null;
 let cachedDriver: { driver: "mysql" | "sqlite"; checkedAt: number } | null = null;
 
-const DRIVER_CACHE_TTL_MS = 10_000;
+const DRIVER_CACHE_TTL_MS = 60_000;
 
 export function getDbConfig() {
   const cfg = getRuntimeConfig();
