@@ -61,7 +61,7 @@ export const PLAN_CATALOG: PlanDefinition[] = [
     features: [
       { label: "1 Email Domain", included: true },
       { label: "5 Mailboxes", included: true },
-      { label: "20 GB Storage", included: true },
+      { label: "Own Server Storage (Unlimited)", included: true },
       { label: "Webmail, SMTP, IMAP & POP3", included: true },
       { label: "DKIM, SPF & DMARC Automation", included: true },
       { label: "REST API & Webhook Support", included: false },
@@ -79,7 +79,7 @@ export const PLAN_CATALOG: PlanDefinition[] = [
     features: [
       { label: "5 Email Domains", included: true },
       { label: "50 Mailboxes", included: true },
-      { label: "200 GB Storage", included: true },
+      { label: "Own Server Storage (Unlimited)", included: true },
       { label: "Webmail, SMTP, IMAP & POP3", included: true },
       { label: "DKIM, SPF & DMARC Automation", included: true },
       { label: "REST API & Webhook Support", included: true },
@@ -97,7 +97,7 @@ export const PLAN_CATALOG: PlanDefinition[] = [
     features: [
       { label: "100 Email Domains", included: true },
       { label: "1,000 Mailboxes", included: true },
-      { label: "2 TB Storage", included: true },
+      { label: "Own Server Storage (Unlimited)", included: true },
       { label: "Webmail, SMTP, IMAP & POP3", included: true },
       { label: "DKIM, SPF & DMARC Automation", included: true },
       { label: "REST API & Webhook Support", included: true },

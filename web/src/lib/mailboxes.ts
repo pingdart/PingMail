@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type mysql from "mysql2/promise";
 import { hashPassword } from "./crypto.ts";
 import { getPool } from "./db.ts";
+import { FREE_ENTITLEMENTS } from "./plans.ts";
 import { getInternalApiUrl } from "./runtime-config.ts";
 
 export interface MailboxSummary {
@@ -154,7 +155,7 @@ export async function createMailbox(params: {
     const [[licenseRow]] = await conn.query<mysql.RowDataPacket[]>(
       "SELECT max_mailboxes FROM licenses WHERE status = 'active' ORDER BY updated_at DESC LIMIT 1 FOR UPDATE"
     );
-    const maxMailboxes = Number(licenseRow?.max_mailboxes ?? 10);
+    const maxMailboxes = Number(licenseRow?.max_mailboxes ?? FREE_ENTITLEMENTS.max_mailboxes);
 
     const [[countRow]] = await conn.query<mysql.RowDataPacket[]>(
       "SELECT COUNT(*) AS cnt FROM mailboxes"

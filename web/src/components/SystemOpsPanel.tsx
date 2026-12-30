@@ -61,6 +61,7 @@ interface AdvancedSettingsForm {
 export function SystemOpsPanel() {
   const [tab, setTab] = useState<"backups" | "targets" | "advanced">("backups");
   const [backups, setBackups] = useState<BackupRow[]>([]);
+  const [edition, setEdition] = useState<"free" | "basic" | "pro">("free");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -101,14 +102,16 @@ export function SystemOpsPanel() {
   });
 
   const loadAll = useCallback(async () => {
-    const [bRes, tRes, sRes] = await Promise.all([
+    const [bRes, tRes, sRes, lRes] = await Promise.all([
       fetch("/api/v1/system/backups").then((r) => r.json()).catch(() => null),
       fetch("/api/v1/system/backups/settings").then((r) => r.json()).catch(() => null),
       fetch("/api/v1/system/settings").then((r) => r.json()).catch(() => null),
+      fetch("/api/v1/license").then((r) => r.json()).catch(() => null),
     ]);
     if (bRes?.success) setBackups(bRes.data.backups);
     if (tRes?.success && tRes.data.settings) setTargets((prev) => ({ ...prev, ...tRes.data.settings }));
     if (sRes?.success && sRes.data.settings) setAdv((prev) => ({ ...prev, ...sRes.data.settings }));
+    if (lRes?.success) setEdition(lRes.data.license?.edition ?? "free");
   }, []);
 
   useEffect(() => {
@@ -213,7 +216,8 @@ export function SystemOpsPanel() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || edition === "free"}
+                title={edition === "free" ? "Requires Basic or Enterprise plan" : undefined}
                 onClick={() => runBackup("scheduled")}
                 className="border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-200"
               >
@@ -314,6 +318,12 @@ export function SystemOpsPanel() {
           className="space-y-4 text-xs"
         >
           {/* Daily Auto-Backup Schedule */}
+          {edition === "free" && (
+            <div className="rounded-[8px] border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              <strong>Free Plan:</strong> Manual local snapshots are included. Upgrade to{" "}
+              <strong>Basic (₹999/mo)</strong> or <strong>Enterprise (₹2,999/mo)</strong> to enable daily scheduled backups, AWS S3, FTP/SFTP, and REST API uploads.
+            </div>
+          )}
           <div className="rounded-[8px] border border-slate-200 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
             <div className="mb-3 flex items-center justify-between">
               <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
@@ -640,7 +650,7 @@ export function SystemOpsPanel() {
           <div className="flex justify-end">
             <button
               type="submit"
-              disabled={busy}
+              disabled={busy || edition === "free"}
               className="bg-[#06122E] px-6 py-2.5 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] disabled:opacity-50 dark:bg-[#67F5FF] dark:text-[#06122E]"
             >
               {busy ? "Saving..." : "Save Backup Targets & Schedule"}

@@ -8,6 +8,7 @@ import { createBackupManifest } from "@/lib/backup";
 import { getBackupSettings } from "@/lib/backup-settings";
 import { isSameOriginRequest } from "@/lib/csrf";
 import { getActiveDbDriver, getPool } from "@/lib/db";
+import { getActivePlanState } from "@/lib/license-guard";
 import { requireAdmin } from "@/lib/rbac";
 import { getSqlitePath } from "@/lib/sqlite-adapter";
 import { isPublicIp } from "@/lib/ssrf";
@@ -35,6 +36,15 @@ export async function POST(req: Request) {
     // Empty body defaults to manual
   }
 
+  const plan = await getActivePlanState();
+  if (backupType === "scheduled" && !plan.entitlements.backup) {
+    return fail(
+      "FEATURE_LOCKED",
+      "Scheduled daily backups require Basic or Enterprise plan.",
+      403
+    );
+  }
+
   const id = crypto.randomUUID();
   const manifest = createBackupManifest(id);
   const settings = getBackupSettings();
@@ -60,7 +70,7 @@ export async function POST(req: Request) {
     { target: "local", status: "uploaded", detail: archiveDir },
   ];
 
-  if (settings.s3_enabled) {
+  if (plan.entitlements.backup && settings.s3_enabled) {
     deliveries.push({
       target: "s3",
       status: settings.s3_bucket ? "queued" : "skipped",
@@ -70,7 +80,7 @@ export async function POST(req: Request) {
     });
   }
 
-  if (settings.ftp_enabled) {
+  if (plan.entitlements.backup && settings.ftp_enabled) {
     deliveries.push({
       target: settings.ftp_protocol,
       status: settings.ftp_host ? "queued" : "skipped",
@@ -80,7 +90,7 @@ export async function POST(req: Request) {
     });
   }
 
-  if (settings.webhook_enabled && settings.webhook_url) {
+  if (plan.entitlements.api_access && settings.webhook_enabled && settings.webhook_url) {
     try {
       const parsed = new URL(settings.webhook_url);
       if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {

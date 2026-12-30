@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type mysql from "mysql2/promise";
 import { getPool } from "./db.ts";
+import { FREE_ENTITLEMENTS } from "./plans.ts";
 
 export interface DomainRecord {
   id: string;
@@ -86,7 +87,7 @@ export async function createDomain(params: {
     const [[licenseRow]] = await conn.query<mysql.RowDataPacket[]>(
       "SELECT max_domains FROM licenses WHERE status = 'active' ORDER BY updated_at DESC LIMIT 1"
     );
-    const maxDomains = Number(licenseRow?.max_domains ?? 10);
+    const maxDomains = Number(licenseRow?.max_domains ?? FREE_ENTITLEMENTS.max_domains);
 
     const [[countRow]] = await conn.query<mysql.RowDataPacket[]>(
       "SELECT COUNT(*) AS cnt FROM domains"

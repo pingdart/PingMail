@@ -1,6 +1,7 @@
 import { fail, ok } from "@/lib/api-response";
 import { getBackupSettings, saveBackupSettings } from "@/lib/backup-settings";
 import { isSameOriginRequest } from "@/lib/csrf";
+import { getActivePlanState } from "@/lib/license-guard";
 import { requireAdmin } from "@/lib/rbac";
 
 export async function GET() {
@@ -33,6 +34,21 @@ export async function PUT(req: Request) {
     body = (await req.json()) as Record<string, unknown>;
   } catch {
     return fail("INVALID_JSON", "Request body must be valid JSON.", 400);
+  }
+
+  const plan = await getActivePlanState();
+  if (
+    !plan.entitlements.backup &&
+    (body.auto_backup_enabled === true ||
+      body.s3_enabled === true ||
+      body.ftp_enabled === true ||
+      body.webhook_enabled === true)
+  ) {
+    return fail(
+      "FEATURE_LOCKED",
+      "Automated daily schedules and S3 / FTP / API backup targets require Basic or Enterprise plan.",
+      403
+    );
   }
 
   const current = getBackupSettings();
