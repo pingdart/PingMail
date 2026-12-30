@@ -117,6 +117,7 @@ services:
     image: pingdart/web:${APP_VERSION:-0.1.0}
     container_name: pingdart-worker
     restart: unless-stopped
+    profiles: ["worker"]
     command: ["node", "dist/worker.js"]
     depends_on:
       pingdart-mysql:
