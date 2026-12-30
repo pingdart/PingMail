@@ -1196,7 +1196,10 @@ export function WebmailClient({
                                 </span>
                                 <div className="flex shrink-0 items-center gap-1.5">
                                   {isMeCc && (
-                                    <span className="rounded-[4px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                                    <span
+                                      title="You were CC'd on this email"
+                                      className="rounded-[4px] border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
+                                    >
                                       CC
                                     </span>
                                   )}
@@ -1256,9 +1259,23 @@ export function WebmailClient({
                   <div className="space-y-4 rounded-[5px] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                     <div className="space-y-2.5 border-b border-slate-100 pb-4 dark:border-slate-800">
                       <div className="flex flex-wrap items-center justify-between gap-3">
-                        <h2 className="min-w-0 flex-1 text-base font-semibold text-slate-900 dark:text-white">
-                          {selectedMsg.subject || "(No subject)"}
-                        </h2>
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                          <h2 className="truncate text-base font-semibold text-slate-900 dark:text-white">
+                            {selectedMsg.subject || "(No subject)"}
+                          </h2>
+                          {(() => {
+                            const me = mailboxEmail.toLowerCase();
+                            const toStr = (selectedBody?.to_addrs || selectedMsg.to_addrs || "").toLowerCase();
+                            const ccStr = (selectedBody?.cc_addrs || selectedMsg.cc_addrs || "").toLowerCase();
+                            const isCc = ccStr.split(",").some((s) => s.trim() === me) && !toStr.split(",").some((s) => s.trim() === me);
+                            if (!isCc) return null;
+                            return (
+                              <span className="rounded-[4px] border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300">
+                                CC&apos;d to you
+                              </span>
+                            );
+                          })()}
+                        </div>
                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
                         <button
                           type="button"
@@ -1282,6 +1299,42 @@ export function WebmailClient({
                           <Reply className="h-3.5 w-3.5" />
                           Reply
                         </button>
+                        {(() => {
+                          const toItems = (selectedBody?.to_addrs || selectedMsg.to_addrs || "")
+                            .split(",")
+                            .map((s) => s.trim())
+                            .filter((s) => s && s.toLowerCase() !== mailboxEmail.toLowerCase());
+                          const ccItems = (selectedBody?.cc_addrs || selectedMsg.cc_addrs || "")
+                            .split(",")
+                            .map((s) => s.trim())
+                            .filter((s) => s && s.toLowerCase() !== mailboxEmail.toLowerCase());
+                          if (toItems.length + ccItems.length === 0) return null;
+                          return (
+                            <button
+                              type="button"
+                              data-card-btn="true"
+                              onClick={() => {
+                                const allTo = Array.from(new Set([selectedMsg.from_addr, ...toItems]));
+                                setComposeForm({
+                                  to: allTo.join(", "),
+                                  cc: ccItems.join(", "),
+                                  bcc: "",
+                                  subject: selectedMsg.subject.startsWith("Re:")
+                                    ? selectedMsg.subject
+                                    : `Re: ${selectedMsg.subject}`,
+                                  text_body: `\n\n--- On ${new Date(selectedMsg.received_at).toLocaleString()}, ${selectedMsg.from_addr} wrote ---\n${selectedBody?.text_body || selectedMsg.snippet}`,
+                                  in_reply_to: selectedMsg.id,
+                                });
+                                setComposeFiles([]);
+                                setComposeOpen(true);
+                              }}
+                              className="inline-flex !h-8 !min-h-0 items-center gap-1.5 !rounded-[5px] border border-slate-200 bg-white px-2.5 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                            >
+                              <Reply className="h-3.5 w-3.5" />
+                              Reply All
+                            </button>
+                          );
+                        })()}
                         <button
                           type="button"
                           data-card-btn="true"
@@ -1392,11 +1445,25 @@ export function WebmailClient({
                             </span>
                           )}
                           {(selectedBody?.cc_addrs || selectedMsg.cc_addrs) && (
-                            <span>
-                              Cc:{" "}
-                              <strong className="font-medium text-slate-700 dark:text-slate-300">
-                                {selectedBody?.cc_addrs || selectedMsg.cc_addrs}
-                              </strong>
+                            <span className="inline-flex flex-wrap items-center gap-1 rounded-[4px] border border-amber-200 bg-amber-50/70 px-2 py-0.5 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                              <span className="font-bold">Cc:</span>
+                              {(selectedBody?.cc_addrs || selectedMsg.cc_addrs || "")
+                                .split(",")
+                                .map((s) => s.trim())
+                                .filter(Boolean)
+                                .map((addr, idx, arr) => (
+                                  <strong
+                                    key={`${addr}-${idx}`}
+                                    className={
+                                      addr.toLowerCase() === mailboxEmail.toLowerCase()
+                                        ? "font-bold underline decoration-amber-400"
+                                        : "font-medium"
+                                    }
+                                  >
+                                    {addr}
+                                    {idx < arr.length - 1 ? "," : ""}
+                                  </strong>
+                                ))}
                             </span>
                           )}
                         </div>
