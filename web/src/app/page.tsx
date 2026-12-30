@@ -325,7 +325,17 @@ export default function HomePage() {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 { label: "Control Plane", value: health?.control_plane, icon: Server },
-                { label: "MySQL 8", value: health?.mysql, icon: Database },
+                {
+                  label:
+                    health?.mysql === "healthy"
+                      ? "MySQL 8"
+                      : "Database (SQLite Fallback)",
+                  value:
+                    health?.mysql === "healthy"
+                      ? health.mysql
+                      : health?.sqlite ?? health?.mysql,
+                  icon: Database,
+                },
                 { label: "Redis Bus", value: health?.redis, icon: RefreshCw },
                 { label: "Rust Engine (:8080)", value: health?.mail_engine, icon: Globe },
               ].map(({ label, value, icon: Icon }) => (
@@ -346,71 +356,156 @@ export default function HomePage() {
           </section>
 
           {!user ? (
-            <section className="mx-auto max-w-md rounded-[8px] border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#0b1d29]">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-[5px] bg-blue-50 text-[#1d4ed8] dark:bg-blue-500/15 dark:text-blue-400">
-                  <Lock className="h-4 w-4" />
-                </div>
+            <section className="mx-auto grid max-w-4xl overflow-hidden rounded-[8px] border border-slate-200 bg-white shadow-sm md:grid-cols-2 dark:border-white/10 dark:bg-[#0b1d29]">
+              {/* Left Side: Platform Info Panel */}
+              <div className="flex flex-col justify-between bg-gradient-to-br from-[#06122E] via-[#091c47] to-[#0e2a66] p-8 text-white">
                 <div>
-                  <h1 className="text-base font-bold">Administrator Sign In</h1>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Argon2id authenticated control plane
+                  <div className="flex items-center gap-3">
+                    <img
+                      src="/logo.png"
+                      alt="PingMail"
+                      className="h-9 w-9 object-contain"
+                    />
+                    <div>
+                      <div className="text-base font-bold tracking-tight text-white">
+                        PingMail Control Plane
+                      </div>
+                      <div className="text-xs text-cyan-200/75">
+                        Self-Hosted Mail Infrastructure
+                      </div>
+                    </div>
+                  </div>
+
+                  <h2 className="mt-7 text-xl font-bold leading-snug text-white">
+                    Unified Admin, Webmail &amp; Rust Mail Engine
+                  </h2>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-300">
+                    Manage domains, DKIM keys, mailboxes, quotas, backups, and live SMTP/IMAP/POP3 delivery from one secure dashboard.
                   </p>
+
+                  <ul className="mt-6 space-y-3 text-xs text-slate-200">
+                    <li className="flex items-center gap-2.5">
+                      <Shield className="h-4 w-4 shrink-0 text-[#67F5FF]" />
+                      <span>Argon2id authentication &amp; role-based access control</span>
+                    </li>
+                    <li className="flex items-center gap-2.5">
+                      <Server className="h-4 w-4 shrink-0 text-[#67F5FF]" />
+                      <span>Rust Mail Engine (:8080) for SMTP, IMAP &amp; POP3</span>
+                    </li>
+                    <li className="flex items-center gap-2.5">
+                      <Globe className="h-4 w-4 shrink-0 text-[#67F5FF]" />
+                      <span>Automated DNS records, DKIM signing &amp; live diagnostics</span>
+                    </li>
+                    <li className="flex items-center gap-2.5">
+                      <Database className="h-4 w-4 shrink-0 text-[#67F5FF]" />
+                      <span>MySQL 8 (local/remote) or zero-config SQLite fallback</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="mt-8 flex items-center justify-between border-t border-white/10 pt-4 text-[11px] text-cyan-200/80">
+                  <span>
+                    DB Mode:{" "}
+                    <strong className="text-[#67F5FF]">
+                      {health?.database_engine === "sqlite" ? "SQLite" : "MySQL 8"}
+                    </strong>
+                  </span>
+                  <span className="font-mono">v{health?.version ?? "0.1.0"}</span>
                 </div>
               </div>
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  setLoginError(null);
-                  const res = await fetch("/api/v1/auth/login", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(loginForm),
-                  });
-                  const data = await res.json();
-                  if (data.success) {
-                    setLoginForm({ email: "", password: "" });
-                    await loadProtectedData();
-                  } else {
-                    setLoginError(data.error?.message ?? "Login failed.");
-                  }
-                }}
-                className="mt-5 space-y-3"
-              >
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Email
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={loginForm.email}
-                    onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
-                    placeholder="admin@company.com"
-                    className="w-full rounded-[5px] border border-slate-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-                  />
+
+              {/* Right Side: Administrator Login Form */}
+              <div className="flex flex-col justify-center p-8">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-cyan-50 text-[#06122E] dark:bg-cyan-500/15 dark:text-[#67F5FF]">
+                    <Lock className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h1 className="text-base font-bold text-slate-900 dark:text-white">
+                      Administrator Sign In
+                    </h1>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Argon2id authenticated control plane
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Password
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    value={loginForm.password}
-                    onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
-                    placeholder="••••••••••••"
-                    className="w-full rounded-[5px] border border-slate-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-                  />
-                </div>
-                {loginError && <p className="text-xs text-rose-600 dark:text-rose-400">{loginError}</p>}
-                <button
-                  type="submit"
-                  className="flex w-full items-center justify-center gap-2 rounded-[5px] bg-[#06122E] px-4 py-2.5 text-sm font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setLoginError(null);
+                    const res = await fetch("/api/v1/auth/login", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(loginForm),
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                      setLoginForm({ email: "", password: "" });
+                      await loadProtectedData();
+                    } else {
+                      setLoginError(data.error?.message ?? "Login failed.");
+                    }
+                  }}
+                  className="mt-6 space-y-4"
                 >
-                  Sign In <ArrowRight className="h-4 w-4" />
-                </button>
-              </form>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Email
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={loginForm.email}
+                      onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
+                      placeholder="admin@company.com"
+                      className="w-full border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        required
+                        value={loginForm.password}
+                        onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                        placeholder="••••••••••••"
+                        className="w-full border border-slate-200 bg-white pl-3.5 pr-10 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                      />
+                      <button
+                        type="button"
+                        data-icon-btn
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+                  {loginError && <p className="text-xs text-rose-600 dark:text-rose-400">{loginError}</p>}
+                  <button
+                    type="submit"
+                    className="flex w-full items-center justify-center gap-2 bg-[#06122E] px-4 py-2.5 text-sm font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                  >
+                    Sign In <ArrowRight className="h-4 w-4" />
+                  </button>
+                </form>
+
+                {setupCompleted === false && (
+                  <div className="mt-5 border-t border-slate-100 pt-4 text-center dark:border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => setMode("setup")}
+                      className="text-xs font-medium text-[#06122E] underline-offset-4 hover:underline dark:text-[#67F5FF]"
+                    >
+                      Initial setup not completed — Open Setup Wizard
+                    </button>
+                  </div>
+                )}
+              </div>
             </section>
           ) : (
             <section className="space-y-6">
