@@ -1589,7 +1589,7 @@ return (
                       return (
                         <li key={d.id}>
                           <div
-                            className={`flex items-start justify-between gap-2.5 border-l-2 px-4 py-3 text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/70 ${isSelected
+                            className={`group flex items-start justify-between gap-2.5 border-l-2 px-4 py-3 text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/70 ${isSelected
                               ? "border-l-[#06122E] bg-slate-50/90 dark:border-l-[#67F5FF] dark:bg-slate-900/90"
                               : "border-l-transparent"
                               }`}
@@ -1602,7 +1602,11 @@ return (
                                   prev.includes(d.id) ? prev.filter((x) => x !== d.id) : [...prev, d.id]
                                 )
                               }
-                              className="mt-1 h-3.5 w-3.5 shrink-0 rounded accent-[#0891b2]"
+                              className={`mt-1 shrink-0 rounded accent-[#0891b2] transition-all ${
+                                selectedIds.length > 0
+                                  ? "h-3.5 w-3.5 opacity-100"
+                                  : "h-3.5 w-0 overflow-hidden opacity-0 group-hover:w-3.5 group-hover:opacity-100"
+                              }`}
                             />
                             <button
                               type="button"
@@ -1697,7 +1701,7 @@ return (
                     return (
                       <li key={m.id}>
                         <div
-                          className={`flex w-full items-start gap-2.5 border-l-2 px-4 py-3 text-left text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/70 ${isSelected
+                          className={`group flex w-full items-start gap-2.5 border-l-2 px-4 py-3 text-left text-xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/70 ${isSelected
                             ? "border-l-[#06122E] bg-slate-50/90 dark:border-l-[#67F5FF] dark:bg-slate-900/90"
                             : "border-l-transparent"
                             }`}
@@ -1710,7 +1714,11 @@ return (
                                 prev.includes(m.id) ? prev.filter((x) => x !== m.id) : [...prev, m.id]
                               )
                             }
-                            className="mt-2 h-3.5 w-3.5 shrink-0 rounded accent-[#0891b2]"
+                            className={`mt-2 shrink-0 rounded accent-[#0891b2] transition-all ${
+                              selectedIds.length > 0
+                                ? "h-3.5 w-3.5 opacity-100"
+                                : "h-3.5 w-0 overflow-hidden opacity-0 group-hover:w-3.5 group-hover:opacity-100"
+                            }`}
                           />
                           <button
                             type="button"
