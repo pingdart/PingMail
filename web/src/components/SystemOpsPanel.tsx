@@ -28,7 +28,7 @@ export function SystemOpsPanel() {
     <section className="space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          <ArchiveRestore className="h-3.5 w-3.5 text-cyan-600 dark:text-[#00d2e6]" />
+          <ArchiveRestore className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400" />
           Coordinated Backups & Recovery
         </div>
         <button
@@ -41,7 +41,7 @@ export function SystemOpsPanel() {
               await loadBackups();
             }
           }}
-          className="flex items-center gap-1 rounded-lg bg-cyan-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-cyan-700 dark:bg-[#00d2e6] dark:text-[#04151f]"
+          className="flex items-center gap-1 rounded-lg bg-[#1d4ed8] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1e40af]"
         >
           <RefreshCw className="h-3.5 w-3.5" /> Create Coordinated Backup
         </button>

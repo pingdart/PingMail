@@ -134,7 +134,7 @@ export function WebmailClient() {
     return (
       <main className="mx-auto mt-10 w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-50 text-cyan-600 dark:bg-cyan-500/15 dark:text-[#00d2e6]">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-[#1d4ed8] dark:bg-blue-500/15 dark:text-blue-400">
             <Mail className="h-4 w-4" />
           </div>
           <div>
@@ -182,7 +182,7 @@ export function WebmailClient() {
           {loginError && <p className="text-xs text-rose-600 dark:text-rose-400">{loginError}</p>}
           <button
             type="submit"
-            className="w-full rounded-lg bg-cyan-600 px-4 py-2 text-sm font-medium text-white hover:bg-cyan-700 dark:bg-[#00d2e6] dark:text-[#04151f]"
+            className="w-full rounded-xl bg-[#1d4ed8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1e40af]"
           >
             Open Webmail
           </button>
@@ -345,7 +345,7 @@ export function WebmailClient() {
                 setComposeOpen(true);
                 setDraftState(null);
               }}
-              className="mb-4 flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-600 px-3 py-2 text-xs font-medium text-white hover:bg-cyan-700 dark:bg-[#00d2e6] dark:text-[#04151f]"
+              className="mb-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1d4ed8] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1e40af]"
             >
               <Plus className="h-4 w-4" /> Compose
             </button>

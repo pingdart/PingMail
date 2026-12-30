@@ -40,7 +40,7 @@ export function MailboxQuotaPanel() {
   return (
     <section className="space-y-3">
       <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-        <HardDrive className="h-3.5 w-3.5 text-cyan-600 dark:text-[#00d2e6]" />
+        <HardDrive className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400" />
         Mailbox Storage & Quota Usage
       </div>
 
@@ -112,7 +112,7 @@ export function MailboxQuotaPanel() {
                   </div>
                   <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
                     <div
-                      className={`h-full ${exceeded ? "bg-rose-500" : "bg-cyan-600 dark:bg-[#00d2e6]"}`}
+                      className={`h-full ${exceeded ? "bg-rose-500" : "bg-[#1d4ed8]"}`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>

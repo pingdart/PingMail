@@ -13,6 +13,15 @@ import {
   ArrowRight,
   Sun,
   Moon,
+  User,
+  Users,
+  Settings,
+  Eye,
+  EyeOff,
+  Wifi,
+  Shield,
+  Play,
+  Rocket,
 } from "lucide-react";
 import { DomainManager } from "@/components/DomainManager";
 import { LicensePanel } from "@/components/LicensePanel";
@@ -52,6 +61,39 @@ interface AuthUser {
   roles: string[];
 }
 
+const SETUP_STEPS = [
+  {
+    short: "Environment & Port 25",
+    full: "Environment & Outbound Port 25 Validation",
+    icon: Wifi,
+  },
+  {
+    short: "Server & Hostname",
+    full: "Server & Mail Hostname Configuration",
+    icon: Server,
+  },
+  {
+    short: "Secret Generation",
+    full: "Secret Generation (.env & Internal HMAC)",
+    icon: Shield,
+  },
+  {
+    short: "MySQL Initialization",
+    full: "Forward-Only MySQL 8 Schema Initialization",
+    icon: Database,
+  },
+  {
+    short: "Start Services",
+    full: "Start & Verify Rust + Next.js Services",
+    icon: Play,
+  },
+  {
+    short: "DNS & Admin Login",
+    full: "DNS Setup & Admin Login",
+    icon: Globe,
+  },
+] as const;
+
 function StatusBadge({ value }: { value?: string }) {
   const isHealthy = value === "healthy";
   return (
@@ -59,12 +101,12 @@ function StatusBadge({ value }: { value?: string }) {
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize ${
         isHealthy
           ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
-          : "border-slate-200 bg-slate-100 text-slate-600 dark:border-cyan-500/25 dark:bg-cyan-500/10 dark:text-cyan-300"
+          : "border-slate-200 bg-slate-100 text-slate-600 dark:border-blue-500/25 dark:bg-blue-500/10 dark:text-blue-300"
       }`}
     >
       <span
         className={`h-1.5 w-1.5 rounded-full ${
-          isHealthy ? "bg-emerald-500" : "bg-slate-400 dark:bg-cyan-400"
+          isHealthy ? "bg-emerald-500" : "bg-slate-400 dark:bg-blue-400"
         }`}
       />
       {value ?? "checking..."}
@@ -75,6 +117,9 @@ function StatusBadge({ value }: { value?: string }) {
 export default function HomePage() {
   const [mode, setMode] = useState<WorkspaceMode>("admin");
   const [darkMode, setDarkMode] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [activeStep, setActiveStep] = useState(0);
+
   const [health, setHealth] = useState<HealthData | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [overview, setOverview] = useState<OverviewData | null>(null);
@@ -152,39 +197,40 @@ export default function HomePage() {
   }, [loadProtectedData]);
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-[#f1f5f9] dark:bg-[#06131c]">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-5 dark:border-white/10 dark:bg-[#06131c]/90 dark:backdrop-blur-md">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-600 text-white dark:bg-[#00d2e6] dark:text-[#04151f]">
-            <Mail className="h-4 w-4" />
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-2xs dark:border-white/10 dark:bg-[#06131c]/95">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1d4ed8] text-white shadow-sm shadow-blue-600/25">
+            <Mail className="h-4.5 w-4.5" />
           </div>
-          <span className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white">
-            PingDart Mail
+          <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+            PingMail
           </span>
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-cyan-500/10 dark:text-[#00d2e6]">
+          <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-600 dark:bg-white/10 dark:text-slate-300">
             v{health?.version ?? "0.1.0"}
           </span>
         </div>
 
         <div className="flex items-center gap-2.5">
-          <nav className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-[#0b1d29]">
+          <nav className="flex items-center gap-1.5">
             {(
               [
-                ["admin", "Admin"],
-                ["webmail", "Webmail"],
-                ["setup", "Setup"],
+                ["admin", "Admin", User],
+                ["webmail", "Webmail", Mail],
+                ["setup", "Setup", Settings],
               ] as const
-            ).map(([key, label]) => (
+            ).map(([key, label, Icon]) => (
               <button
                 key={key}
                 onClick={() => setMode(key)}
-                className={`rounded-md px-3 py-1 text-xs font-medium transition ${
+                className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
                   mode === key
-                    ? "bg-white text-slate-900 shadow-sm dark:bg-[#00d2e6] dark:text-[#04151f]"
-                    : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                    ? "bg-[#1d4ed8] text-white shadow-sm shadow-blue-600/25"
+                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-300"
                 }`}
               >
+                <Icon className="h-3.5 w-3.5" />
                 {label}
               </button>
             ))}
@@ -193,7 +239,7 @@ export default function HomePage() {
           <button
             onClick={toggleTheme}
             title={darkMode ? "Switch to Light theme" : "Switch to Dark theme"}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-300"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-300"
           >
             {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
@@ -206,7 +252,7 @@ export default function HomePage() {
                 setOverview(null);
                 setUpdates(null);
               }}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200"
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200"
             >
               <LogOut className="h-3.5 w-3.5" />
               Logout
@@ -231,10 +277,10 @@ export default function HomePage() {
               ].map(({ label, value, icon: Icon }) => (
                 <div
                   key={label}
-                  className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]"
+                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]"
                 >
                   <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-                    <Icon className="h-4 w-4 text-cyan-600 dark:text-[#00d2e6]" />
+                    <Icon className="h-4 w-4 text-[#1d4ed8] dark:text-blue-400" />
                     {label}
                   </div>
                   <div className="mt-2.5">
@@ -246,13 +292,13 @@ export default function HomePage() {
           </section>
 
           {!user ? (
-            <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+            <section className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#0b1d29]">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-50 text-cyan-600 dark:bg-cyan-500/15 dark:text-[#00d2e6]">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-[#1d4ed8] dark:bg-blue-500/15 dark:text-blue-400">
                   <Lock className="h-4 w-4" />
                 </div>
                 <div>
-                  <h1 className="text-base font-semibold">Administrator Sign In</h1>
+                  <h1 className="text-base font-bold">Administrator Sign In</h1>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     Argon2id authenticated control plane
                   </p>
@@ -287,7 +333,7 @@ export default function HomePage() {
                     value={loginForm.email}
                     onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
                     placeholder="admin@company.com"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-600 dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
                   />
                 </div>
                 <div>
@@ -300,13 +346,13 @@ export default function HomePage() {
                     value={loginForm.password}
                     onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
                     placeholder="••••••••••••"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-600 dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
                   />
                 </div>
                 {loginError && <p className="text-xs text-rose-600 dark:text-rose-400">{loginError}</p>}
                 <button
                   type="submit"
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-medium text-white hover:bg-cyan-700 dark:bg-[#00d2e6] dark:text-[#04151f]"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1d4ed8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1e40af]"
                 >
                   Sign In <ArrowRight className="h-4 w-4" />
                 </button>
@@ -315,31 +361,31 @@ export default function HomePage() {
           ) : (
             <section className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-3">
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Domains & Mailboxes
                   </div>
-                  <div className="mt-2 text-lg font-semibold text-cyan-700 dark:text-[#00d2e6]">
+                  <div className="mt-2 text-lg font-bold text-[#1d4ed8] dark:text-blue-400">
                     {overview
                       ? `${overview.domains_total} domains · ${overview.mailboxes_active}/${overview.mailboxes_total} active`
                       : "Loading..."}
                   </div>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Mail Queue (:8080)
                   </div>
-                  <div className="mt-2 text-lg font-semibold">
+                  <div className="mt-2 text-lg font-bold">
                     {overview?.queue
                       ? `Pending ${overview.queue.pending ?? 0} · DLQ ${overview.queue.dlq ?? 0}`
                       : "Engine unreachable"}
                   </div>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Schema & Updates
                   </div>
-                  <div className="mt-2 font-mono text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                  <div className="mt-2 font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-300">
                     {updates?.current_migration ?? "0001_initial_baseline"} ·{" "}
                     {updates?.active_update ? updates.active_update.state : "Idle"}
                   </div>
@@ -360,137 +406,248 @@ export default function HomePage() {
 
       {/* Setup Wizard View */}
       {mode === "setup" && (
-        <main className="mx-auto w-full max-w-3xl flex-1 p-6">
-          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-lg font-semibold">Setup Wizard — P0 Bootstrap</h1>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Forward-only MySQL 8 migrations, Argon2id admin creation, and irreversible setup lock.
-                </p>
-              </div>
-              {setupCompleted && (
-                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                  Setup Locked
-                </span>
-              )}
-            </div>
+        <div className="flex flex-1 flex-col md:flex-row">
+          {/* Deep Navy Left Sidebar */}
+          <aside className="w-full shrink-0 bg-gradient-to-b from-[#06183d] via-[#0b2a6b] to-[#1245a8] p-6 text-white md:w-72">
+            <h2 className="text-base font-bold">PingMail Setup</h2>
+            <p className="mt-0.5 text-xs text-blue-200/80">Initial server configuration</p>
 
-            {!setupCompleted ? (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  setSetupMsg(null);
-                  const res = await fetch("/api/v1/setup", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(setupForm),
-                  });
-                  const data = await res.json();
-                  if (data.success) {
-                    setSetupCompleted(true);
-                    setSetupMsg("Installation completed and locked.");
-                  } else {
-                    setSetupMsg(data.error?.message ?? "Setup failed.");
-                  }
-                }}
-                className="mt-5 grid gap-3 sm:grid-cols-2"
-              >
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Mail Hostname
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={setupForm.mail_hostname}
-                    onChange={(e) => setSetupForm({ ...setupForm, mail_hostname: e.target.value })}
-                    placeholder="mail.company.com"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-600 dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Administrator Email
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={setupForm.admin_email}
-                    onChange={(e) => setSetupForm({ ...setupForm, admin_email: e.target.value })}
-                    placeholder="admin@company.com"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-600 dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Display Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={setupForm.admin_display_name}
-                    onChange={(e) =>
-                      setSetupForm({ ...setupForm, admin_display_name: e.target.value })
-                    }
-                    placeholder="Administrator"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-600 dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Admin Password (12+ chars)
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    minLength={12}
-                    value={setupForm.admin_password}
-                    onChange={(e) =>
-                      setSetupForm({ ...setupForm, admin_password: e.target.value })
-                    }
-                    placeholder="••••••••••••"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-600 dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-                  />
-                </div>
-                <div className="flex items-center justify-between pt-2 sm:col-span-2">
-                  <span className="text-xs text-cyan-700 dark:text-cyan-300">{setupMsg ?? ""}</span>
+            <ol className="mt-6 space-y-1.5">
+              {SETUP_STEPS.map((s, idx) => (
+                <li key={s.short}>
                   <button
-                    type="submit"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-4 py-2 text-xs font-medium text-white hover:bg-cyan-700 dark:bg-[#00d2e6] dark:text-[#04151f]"
+                    type="button"
+                    onClick={() => setActiveStep(idx)}
+                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition ${
+                      activeStep === idx
+                        ? "bg-white/15 text-white shadow-sm"
+                        : "text-blue-100/75 hover:bg-white/10 hover:text-white"
+                    }`}
                   >
-                    Initialize & Lock Setup <ArrowRight className="h-3.5 w-3.5" />
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                        activeStep === idx
+                          ? "bg-[#2563eb] text-white"
+                          : "bg-white/15 text-blue-100"
+                      }`}
+                    >
+                      {idx + 1}
+                    </span>
+                    <span className="truncate">{s.short}</span>
                   </button>
-                </div>
-              </form>
-            ) : (
-              <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
-                Setup is complete and locked. Switch to the Admin tab to sign in.
-              </p>
-            )}
-
-            <ol className="mt-6 space-y-2 text-xs">
-              {[
-                "Environment & Outbound Port 25 Validation",
-                "Server & Mail Hostname Configuration",
-                "Secure Secret Generation (.env & Internal HMAC)",
-                "Forward-Only MySQL 8 Schema Initialization",
-                "Start & Verify Rust + Next.js Services",
-                "DNS Setup & Admin Login",
-              ].map((step, i) => (
-                <li
-                  key={step}
-                  className="flex items-center gap-2.5 rounded-lg border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 dark:border-white/5 dark:bg-[#06131c]/60"
-                >
-                  <CheckCircle2 className="h-4 w-4 text-cyan-600 dark:text-[#00d2e6]" />
-                  <span className="font-medium">
-                    Step {i + 1}: {step}
-                  </span>
                 </li>
               ))}
             </ol>
-          </div>
-        </main>
+          </aside>
+
+          {/* Main Setup Card */}
+          <main className="flex-1 p-5 md:p-8">
+            <div className="mx-auto max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b1d29]">
+              {/* Soft Blue Header Banner */}
+              <div className="flex items-center justify-between gap-4 border-b border-blue-100 bg-gradient-to-r from-[#eef4ff] via-[#e6efff] to-[#dbeafe] px-7 py-6 dark:border-white/10 dark:from-[#0d2247] dark:via-[#0f2957] dark:to-[#133269]">
+                <div>
+                  <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                    Setup Wizard — P0 Bootstrap
+                  </h1>
+                  <p className="mt-1.5 text-xs text-slate-600 dark:text-blue-200/80">
+                    Forward-only MySQL 8 migrations, Argon2id admin creation, and irreversible setup lock.
+                  </p>
+                </div>
+                <div className="hidden items-center gap-2 sm:flex">
+                  {setupCompleted ? (
+                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
+                      Setup Locked
+                    </span>
+                  ) : (
+                    <div className="flex items-center gap-2 rounded-2xl bg-white/75 p-3 shadow-xs backdrop-blur-xs dark:bg-white/10">
+                      <Server className="h-8 w-8 text-[#1d4ed8] dark:text-blue-300" />
+                      <Mail className="h-7 w-7 text-[#2563eb] dark:text-blue-200" />
+                      <Shield className="h-6 w-6 text-emerald-500" />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="p-7">
+                {/* Administrator Setup Header */}
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-50 text-[#1d4ed8] dark:bg-blue-500/15 dark:text-blue-400">
+                    <Users className="h-4.5 w-4.5" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Administrator Setup
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Create the first administrator and configure your mail server.
+                    </p>
+                  </div>
+                </div>
+
+                {!setupCompleted ? (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setSetupMsg(null);
+                      const res = await fetch("/api/v1/setup", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(setupForm),
+                      });
+                      const data = await res.json();
+                      if (data.success) {
+                        setSetupCompleted(true);
+                        setSetupMsg("Installation completed and locked.");
+                      } else {
+                        setSetupMsg(data.error?.message ?? "Setup failed.");
+                      }
+                    }}
+                    className="mt-5 space-y-5"
+                  >
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Mail Hostname
+                        </label>
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#1d4ed8] dark:bg-blue-500/15 dark:text-blue-400">
+                            <Server className="h-4 w-4" />
+                          </span>
+                          <input
+                            type="text"
+                            required
+                            value={setupForm.mail_hostname}
+                            onChange={(e) =>
+                              setSetupForm({ ...setupForm, mail_hostname: e.target.value })
+                            }
+                            placeholder="mail.company.com"
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Administrator Email
+                        </label>
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#1d4ed8] dark:bg-blue-500/15 dark:text-blue-400">
+                            <Mail className="h-4 w-4" />
+                          </span>
+                          <input
+                            type="email"
+                            required
+                            value={setupForm.admin_email}
+                            onChange={(e) =>
+                              setSetupForm({ ...setupForm, admin_email: e.target.value })
+                            }
+                            placeholder="admin@company.com"
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Display Name
+                        </label>
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#1d4ed8] dark:bg-blue-500/15 dark:text-blue-400">
+                            <User className="h-4 w-4" />
+                          </span>
+                          <input
+                            type="text"
+                            required
+                            value={setupForm.admin_display_name}
+                            onChange={(e) =>
+                              setSetupForm({ ...setupForm, admin_display_name: e.target.value })
+                            }
+                            placeholder="Administrator"
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Admin Password (12+ chars)
+                        </label>
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#1d4ed8] dark:bg-blue-500/15 dark:text-blue-400">
+                            <Lock className="h-4 w-4" />
+                          </span>
+                          <div className="relative w-full">
+                            <input
+                              type={showPassword ? "text" : "password"}
+                              required
+                              minLength={12}
+                              value={setupForm.admin_password}
+                              onChange={(e) =>
+                                setSetupForm({ ...setupForm, admin_password: e.target.value })
+                              }
+                              placeholder="••••••••••••"
+                              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-3.5 pr-9 text-sm text-slate-900 outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword((v) => !v)}
+                              className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600"
+                            >
+                              {showPassword ? (
+                                <EyeOff className="h-4 w-4" />
+                              ) : (
+                                <Eye className="h-4 w-4" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 6-Step Checklist */}
+                    <ol className="space-y-2 pt-2">
+                      {SETUP_STEPS.map(({ full, icon: StepIcon }, i) => (
+                        <li
+                          key={full}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-2.5 text-xs dark:border-white/5 dark:bg-[#06131c]/60"
+                        >
+                          <div className="flex items-center gap-3">
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+                            <StepIcon className="h-3.5 w-3.5 shrink-0 text-[#1d4ed8] dark:text-blue-400" />
+                            <span className="font-medium text-slate-700 dark:text-slate-200">
+                              Step {i + 1}: {full}
+                            </span>
+                          </div>
+                          <span className="rounded-md bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                            Ready
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                      <span className="text-xs text-[#1d4ed8] dark:text-blue-300">
+                        {setupMsg ?? ""}
+                      </span>
+                      <button
+                        type="submit"
+                        className="inline-flex items-center gap-2 rounded-xl bg-[#1d4ed8] px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-blue-600/25 transition hover:bg-[#1e40af]"
+                      >
+                        <Rocket className="h-3.5 w-3.5" />
+                        Initialize & Lock Setup
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
+                    Setup is complete and locked. Switch to the Admin tab to sign in.
+                  </p>
+                )}
+              </div>
+            </div>
+          </main>
+        </div>
       )}
     </div>
   );
