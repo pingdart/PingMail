@@ -155,6 +155,19 @@ export function WebmailClient({
   const [contacts, setContacts] = useState<{ id: string; name: string; email: string }[]>([]);
   const [newContact, setNewContact] = useState({ name: "", email: "" });
   const [signature, setSignature] = useState("");
+  const [profile, setProfile] = useState<{ display_name: string; avatar_url: string | null } | null>(
+    null
+  );
+
+  const loadProfile = useCallback(async () => {
+    const res = await fetch("/api/v1/mail/profile").then((r) => r.json()).catch(() => null);
+    if (res?.success) {
+      setProfile({
+        display_name: String(res.data.profile.display_name ?? ""),
+        avatar_url: res.data.profile.avatar_url ?? null,
+      });
+    }
+  }, []);
 
   const loadFolders = useCallback(async () => {
     try {
@@ -172,6 +185,7 @@ export function WebmailClient({
         if (res.data.folders.length > 0) {
           setActiveFolderId((prev) => prev ?? res.data.folders[0].id);
         }
+        loadProfile();
       } else {
         setMailboxEmail(null);
         try {
@@ -184,7 +198,7 @@ export function WebmailClient({
     } finally {
       setAuthChecked(true);
     }
-  }, [onAuthChange]);
+  }, [onAuthChange, loadProfile]);
 
   const loadMessages = useCallback(async () => {
     if (!mailboxEmail) return;
@@ -223,7 +237,7 @@ export function WebmailClient({
       // ignore storage errors
     }
     onAuthChange?.(false);
-  }, [onAuthChange]);
+  }, [onAuthChange, loadProfile]);
 
   useEffect(() => {
     window.addEventListener("pingdart-webmail-logout", handleMailboxLogout);
@@ -549,11 +563,22 @@ export function WebmailClient({
           <div>
             <div className="rounded-[8px] border border-white/10 bg-white/5 p-3">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#67F5FF] text-xs font-bold text-[#06122E]">
-                  {mailboxEmail.slice(0, 2).toUpperCase()}
-                </div>
+                {profile?.avatar_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={profile.avatar_url}
+                    alt={profile.display_name || mailboxEmail}
+                    className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/20"
+                  />
+                ) : (
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#67F5FF] text-xs font-bold text-[#06122E]">
+                    {(profile?.display_name || mailboxEmail).slice(0, 2).toUpperCase()}
+                  </div>
+                )}
                 <div className="min-w-0">
-                  <div className="truncate text-xs font-bold text-white">Mailbox</div>
+                  <div className="truncate text-xs font-bold text-white">
+                    {profile?.display_name || "Mailbox"}
+                  </div>
                   <div className="truncate text-[11px] text-cyan-200/75">{mailboxEmail}</div>
                 </div>
               </div>
@@ -704,6 +729,7 @@ export function WebmailClient({
               <WorkspaceSettingsApp
                 mailboxEmail={mailboxEmail}
                 onBackToMail={() => setSubView("mail")}
+                onProfileUpdated={loadProfile}
               />
             </div>
           )}

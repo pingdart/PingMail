@@ -10,8 +10,10 @@ import {
   Mail,
   Server,
   Shield,
+  Trash2,
   Upload,
   User,
+  Camera,
 } from "lucide-react";
 
 interface MigrationProvider {
@@ -26,13 +28,26 @@ interface MigrationProvider {
 export function WorkspaceSettingsApp({
   mailboxEmail,
   onBackToMail,
+  onProfileUpdated,
 }: {
   mailboxEmail: string;
   onBackToMail?: () => void;
+  onProfileUpdated?: () => void;
 }) {
   const [tab, setTab] = useState<"profile" | "backup" | "migrate" | "security">("profile");
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const [displayName, setDisplayName] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({
+    current_password: "",
+    new_password: "",
+    confirm_password: "",
+  });
+  const [savingPassword, setSavingPassword] = useState(false);
 
   const [prefs, setPrefs] = useState({
     signature_html: "",
@@ -110,9 +125,10 @@ export function WorkspaceSettingsApp({
   };
 
   const load = useCallback(async () => {
-    const [prefRes, migRes] = await Promise.all([
+    const [prefRes, migRes, profRes] = await Promise.all([
       fetch("/api/v1/mail/settings").then((r) => r.json()).catch(() => null),
       fetch("/api/v1/mail/migrate").then((r) => r.json()).catch(() => null),
+      fetch("/api/v1/mail/profile").then((r) => r.json()).catch(() => null),
     ]);
     if (prefRes?.success) {
       setPrefs({
@@ -125,6 +141,10 @@ export function WorkspaceSettingsApp({
     if (migRes?.success) {
       setProviders(migRes.data.providers);
       setSessions(migRes.data.sessions);
+    }
+    if (profRes?.success) {
+      setDisplayName(String(profRes.data.profile.display_name ?? ""));
+      setAvatarUrl(profRes.data.profile.avatar_url ?? null);
     }
   }, []);
 
@@ -182,7 +202,7 @@ export function WorkspaceSettingsApp({
       <div className="flex w-fit flex-wrap gap-1 rounded-full border border-slate-200 bg-white p-1 dark:border-white/10 dark:bg-[#0b1d29]">
         {(
           [
-            ["profile", "Signature & Reading", User],
+            ["profile", "Profile & Preferences", User],
             ["backup", "Backup & Restore", Download],
             ["migrate", "Mail Migration", CloudDownload],
             ["security", "Sessions & Privacy", Shield],
@@ -208,72 +228,336 @@ export function WorkspaceSettingsApp({
       </div>
 
       {tab === "profile" && (
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setError(null);
-            const res = await fetch("/api/v1/mail/settings", {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(prefs),
-            }).then((r) => r.json());
-            if (res?.success) setStatus("Preferences saved.");
-            else setError(res?.error?.message ?? "Failed to save preferences.");
-          }}
-          className="space-y-4 rounded-[10px] border border-slate-200 bg-white p-6 shadow-2xs dark:border-white/10 dark:bg-[#0b1d29]"
-        >
-          <div>
-            <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
-              Email Signature ({mailboxEmail})
-            </label>
-            <textarea
-              rows={5}
-              value={prefs.signature_html}
-              onChange={(e) => setPrefs({ ...prefs, signature_html: e.target.value })}
-              placeholder="Best regards,&#10;Your Name · Company"
-              className="w-full rounded-[8px] border border-slate-200 bg-slate-50 p-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-            />
+        <div className="space-y-6">
+          {/* Profile & Display Picture (DP) */}
+          <div className="grid gap-6 lg:grid-cols-2">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setError(null);
+                setStatus(null);
+                setSavingProfile(true);
+                try {
+                  const res = await fetch("/api/v1/mail/profile", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ display_name: displayName }),
+                  }).then((r) => r.json());
+                  if (res?.success) {
+                    setStatus("Profile updated.");
+                    onProfileUpdated?.();
+                  } else {
+                    setError(res?.error?.message ?? "Failed to update profile.");
+                  }
+                } finally {
+                  setSavingProfile(false);
+                }
+              }}
+              className="space-y-4 rounded-[5px] border border-slate-200 bg-white p-6 shadow-2xs dark:border-white/10 dark:bg-[#0b1d29]"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-white/10">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                    User Profile &amp; Display Picture
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Update your profile photo and display name.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-[#06122E] text-base font-bold text-[#67F5FF] dark:border-white/10">
+                  {avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={avatarUrl}
+                      alt={displayName || mailboxEmail}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    (displayName || mailboxEmail).slice(0, 2).toUpperCase()
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[5px] border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-200">
+                    <Camera className="h-3.5 w-3.5" />
+                    <span>{uploadingAvatar ? "Uploading..." : "Change Photo"}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      className="hidden"
+                      disabled={uploadingAvatar}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        setError(null);
+                        setStatus(null);
+                        setUploadingAvatar(true);
+                        try {
+                          const fd = new FormData();
+                          fd.append("avatar", file);
+                          const res = await fetch("/api/v1/mail/profile/avatar", {
+                            method: "POST",
+                            body: fd,
+                          }).then((r) => r.json());
+                          if (res?.success) {
+                            setAvatarUrl(res.data.avatar_url);
+                            setStatus("Profile picture updated.");
+                            onProfileUpdated?.();
+                          } else {
+                            setError(res?.error?.message ?? "Failed to upload photo.");
+                          }
+                        } finally {
+                          setUploadingAvatar(false);
+                        }
+                      }}
+                    />
+                  </label>
+                  {avatarUrl && (
+                    <button
+                      type="button"
+                      data-card-btn="true"
+                      onClick={async () => {
+                        setError(null);
+                        setStatus(null);
+                        const res = await fetch("/api/v1/mail/profile/avatar", {
+                          method: "DELETE",
+                        }).then((r) => r.json());
+                        if (res?.success) {
+                          setAvatarUrl(null);
+                          setStatus("Profile picture removed.");
+                          onProfileUpdated?.();
+                        } else {
+                          setError(res?.error?.message ?? "Failed to remove photo.");
+                        }
+                      }}
+                      className="inline-flex !h-8 !min-h-0 items-center gap-1.5 !rounded-[5px] border border-rose-200 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/40"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                    Display Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Your Name"
+                    className="w-full rounded-[5px] border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                    Email Address
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={mailboxEmail}
+                    className="w-full rounded-[5px] border border-slate-200 bg-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-white/10 dark:bg-[#06131c]/60 dark:text-slate-400"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                data-card-btn="true"
+                disabled={savingProfile}
+                className="!h-9 !min-h-0 !rounded-[5px] bg-[#06122E] px-5 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] disabled:opacity-60"
+              >
+                {savingProfile ? "Saving..." : "Update Profile"}
+              </button>
+            </form>
+
+            {/* Change Password */}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setError(null);
+                setStatus(null);
+                if (passwordForm.new_password !== passwordForm.confirm_password) {
+                  setError("New password and confirmation do not match.");
+                  return;
+                }
+                setSavingPassword(true);
+                try {
+                  const res = await fetch("/api/v1/mail/profile/password", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      current_password: passwordForm.current_password,
+                      new_password: passwordForm.new_password,
+                    }),
+                  }).then((r) => r.json());
+                  if (res?.success) {
+                    setPasswordForm({
+                      current_password: "",
+                      new_password: "",
+                      confirm_password: "",
+                    });
+                    setStatus("Password updated successfully.");
+                  } else {
+                    setError(res?.error?.message ?? "Failed to update password.");
+                  }
+                } finally {
+                  setSavingPassword(false);
+                }
+              }}
+              className="space-y-4 rounded-[5px] border border-slate-200 bg-white p-6 shadow-2xs dark:border-white/10 dark:bg-[#0b1d29]"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-white/10">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Change Password
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Update your mailbox login password (minimum 8 characters).
+                  </p>
+                </div>
+                <KeyRound className="h-4 w-4 text-slate-400" />
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                    Current Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={passwordForm.current_password}
+                    onChange={(e) =>
+                      setPasswordForm({ ...passwordForm, current_password: e.target.value })
+                    }
+                    placeholder="Enter current password"
+                    className="w-full rounded-[5px] border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                  />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                      New Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      value={passwordForm.new_password}
+                      onChange={(e) =>
+                        setPasswordForm({ ...passwordForm, new_password: e.target.value })
+                      }
+                      placeholder="Min 8 characters"
+                      className="w-full rounded-[5px] border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                      Confirm New Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      value={passwordForm.confirm_password}
+                      onChange={(e) =>
+                        setPasswordForm({ ...passwordForm, confirm_password: e.target.value })
+                      }
+                      placeholder="Re-enter new password"
+                      className="w-full rounded-[5px] border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                data-card-btn="true"
+                disabled={savingPassword}
+                className="!h-9 !min-h-0 !rounded-[5px] bg-[#06122E] px-5 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] disabled:opacity-60"
+              >
+                {savingPassword ? "Updating..." : "Change Password"}
+              </button>
+            </form>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setError(null);
+              const res = await fetch("/api/v1/mail/settings", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(prefs),
+              }).then((r) => r.json());
+              if (res?.success) setStatus("Preferences saved.");
+              else setError(res?.error?.message ?? "Failed to save preferences.");
+            }}
+            className="space-y-4 rounded-[5px] border border-slate-200 bg-white p-6 shadow-2xs dark:border-white/10 dark:bg-[#0b1d29]"
+          >
             <div>
               <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
-                Default Reply Mode
+                Email Signature ({mailboxEmail})
               </label>
-              <select
-                value={prefs.default_reply_mode}
-                onChange={(e) =>
-                  setPrefs({
-                    ...prefs,
-                    default_reply_mode: e.target.value as "reply" | "reply_all",
-                  })
-                }
-                className="w-full border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-              >
-                <option value="reply">Reply to sender</option>
-                <option value="reply_all">Reply All</option>
-              </select>
-            </div>
-            <label className="flex cursor-pointer items-center justify-between rounded-[8px] border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold dark:border-white/10 dark:bg-[#06131c]">
-              <span>Block remote tracking images by default</span>
-              <input
-                type="checkbox"
-                checked={prefs.block_remote_images}
-                onChange={(e) =>
-                  setPrefs({ ...prefs, block_remote_images: e.target.checked })
-                }
-                className="h-4 w-4 accent-[#0891b2]"
+              <textarea
+                rows={4}
+                value={prefs.signature_html}
+                onChange={(e) => setPrefs({ ...prefs, signature_html: e.target.value })}
+                placeholder="Best regards,&#10;Your Name · Company"
+                className="w-full rounded-[5px] border border-slate-200 bg-slate-50 p-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
               />
-            </label>
-          </div>
+            </div>
 
-          <button
-            type="submit"
-            className="bg-[#06122E] px-5 py-2.5 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e]"
-          >
-            Save Preferences
-          </button>
-        </form>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  Default Reply Mode
+                </label>
+                <select
+                  value={prefs.default_reply_mode}
+                  onChange={(e) =>
+                    setPrefs({
+                      ...prefs,
+                      default_reply_mode: e.target.value as "reply" | "reply_all",
+                    })
+                  }
+                  className="w-full rounded-[5px] border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                >
+                  <option value="reply">Reply to sender</option>
+                  <option value="reply_all">Reply All</option>
+                </select>
+              </div>
+              <label className="flex cursor-pointer items-center justify-between rounded-[5px] border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold dark:border-white/10 dark:bg-[#06131c]">
+                <span>Block remote tracking images by default</span>
+                <input
+                  type="checkbox"
+                  checked={prefs.block_remote_images}
+                  onChange={(e) =>
+                    setPrefs({ ...prefs, block_remote_images: e.target.checked })
+                  }
+                  className="h-4 w-4 accent-[#0891b2]"
+                />
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              data-card-btn="true"
+              className="!h-9 !min-h-0 !rounded-[5px] bg-[#06122E] px-5 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e]"
+            >
+              Save Preferences
+            </button>
+          </form>
+        </div>
       )}
 
       {tab === "backup" && (
