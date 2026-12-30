@@ -29,12 +29,17 @@ export function WorkspaceSettingsApp({
   mailboxEmail,
   onBackToMail,
   onProfileUpdated,
+  initialTab = "profile",
 }: {
   mailboxEmail: string;
   onBackToMail?: () => void;
   onProfileUpdated?: () => void;
+  initialTab?: "profile" | "backup" | "migrate" | "security";
 }) {
-  const [tab, setTab] = useState<"profile" | "backup" | "migrate" | "security">("profile");
+  const [tab, setTab] = useState<"profile" | "backup" | "migrate" | "security">(initialTab);
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 

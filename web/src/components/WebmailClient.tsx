@@ -353,7 +353,7 @@ export function WebmailClient({
 
   const [searchQuery, setSearchQuery] = useState("");
   const [subView, setSubView] = useState<
-    "mail" | "contacts" | "calendar" | "tasks" | "drive" | "notifications" | "settings"
+    "mail" | "contacts" | "calendar" | "tasks" | "drive" | "notifications" | "profile" | "settings"
   >("mail");
 
   const [composeOpen, setComposeOpen] = useState(false);
@@ -886,7 +886,7 @@ export function WebmailClient({
             <button
               type="button"
               data-card-btn="true"
-              onClick={() => setSubView("settings")}
+              onClick={() => setSubView("profile")}
               title="Update Profile, Display Picture & Password"
               className="w-full !rounded-[8px] border border-white/10 bg-white/5 p-3 text-left transition hover:border-[#67F5FF]/40 hover:bg-white/10"
             >
@@ -984,9 +984,9 @@ export function WebmailClient({
                   key={key}
                   type="button"
                   onClick={() => setSubView(key)}
-                  className={`flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-xs font-semibold transition ${subView === key
-                      ? "bg-white/12 text-[#67F5FF] shadow-sm"
-                      : "text-slate-200/80 hover:bg-white/5 hover:text-white"
+                  className={`flex w-full items-center gap-2.5 !rounded-[8px] px-3 py-2 text-xs font-semibold transition ${subView === key
+                      ? "bg-white/15 text-[#67F5FF] shadow-sm"
+                      : "bg-transparent text-slate-200/80 hover:bg-white/5 hover:text-white"
                     }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" /> {label}
@@ -994,23 +994,28 @@ export function WebmailClient({
               ))}
               <button
                 type="button"
-                onClick={() => setSubView("settings")}
-                className={`flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-xs font-semibold transition ${subView === "settings"
-                    ? "bg-white/12 text-[#67F5FF] shadow-sm"
-                    : "text-slate-200/80 hover:bg-white/5 hover:text-white"
+                data-card-btn="true"
+                onClick={() => setSubView("profile")}
+                className={`flex w-full items-center gap-2.5 !rounded-[8px] px-3 py-2 text-xs font-semibold transition ${subView === "profile"
+                    ? "bg-white/15 text-[#67F5FF] shadow-sm"
+                    : "bg-transparent text-slate-200/80 hover:bg-white/5 hover:text-white"
                   }`}
               >
                 <User className="h-4 w-4 shrink-0" /> Profile &amp; Password
               </button>
               <button
                 type="button"
+                data-card-btn="true"
                 onClick={() => {
                   setSubView("settings");
                   fetch("/api/v1/mail/settings")
                     .then((r) => r.json())
                     .then((d) => d.success && setSignature(d.data.preferences.signature_html ?? ""));
                 }}
-                className="flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-xs font-semibold text-slate-200/80 transition hover:bg-white/5 hover:text-white"
+                className={`flex w-full items-center gap-2.5 !rounded-[8px] px-3 py-2 text-xs font-semibold transition ${subView === "settings"
+                    ? "bg-white/15 text-[#67F5FF] shadow-sm"
+                    : "bg-transparent text-slate-200/80 hover:bg-white/5 hover:text-white"
+                  }`}
               >
                 <Settings className="h-4 w-4 shrink-0" /> Preferences
               </button>
@@ -1064,10 +1069,11 @@ export function WebmailClient({
             </div>
           )}
 
-          {subView === "settings" && (
+          {(subView === "settings" || subView === "profile") && (
             <div className="min-h-0 flex-1 overflow-y-auto">
               <WorkspaceSettingsApp
                 mailboxEmail={mailboxEmail}
+                initialTab={subView === "profile" ? "profile" : "backup"}
                 onBackToMail={() => setSubView("mail")}
                 onProfileUpdated={() => {
                   loadProfile();
