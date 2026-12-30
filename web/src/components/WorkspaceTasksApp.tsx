@@ -40,6 +40,7 @@ export function WorkspaceTasksApp() {
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [blockedMsg, setBlockedMsg] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [view, setView] = useState<"kanban" | "list">("kanban");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
@@ -52,18 +53,22 @@ export function WorkspaceTasksApp() {
   });
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/v1/workspace/tasks").then((r) => r.json());
-    if (res?.success) {
-      setBlockedMsg(null);
-      setLists(res.data.lists);
-      setTasks(res.data.tasks);
-      setMembers(res.data.team_members);
-      setForm((prev) => ({
-        ...prev,
-        list_id: prev.list_id || res.data.lists[0]?.id || "",
-      }));
-    } else if (res?.error?.code === "PLAN_ENTITLEMENT_REQUIRED" || res?.error?.code === "APP_DISABLED_BY_ADMIN") {
-      setBlockedMsg(res.error.message);
+    try {
+      const res = await fetch("/api/v1/workspace/tasks").then((r) => r.json());
+      if (res?.success) {
+        setBlockedMsg(null);
+        setLists(res.data.lists);
+        setTasks(res.data.tasks);
+        setMembers(res.data.team_members);
+        setForm((prev) => ({
+          ...prev,
+          list_id: prev.list_id || res.data.lists[0]?.id || "",
+        }));
+      } else if (res?.error?.code === "PLAN_ENTITLEMENT_REQUIRED" || res?.error?.code === "APP_DISABLED_BY_ADMIN") {
+        setBlockedMsg(res.error.message);
+      }
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -82,6 +87,15 @@ export function WorkspaceTasksApp() {
     }
     await load();
   };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-16 text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <span className="mr-2.5 h-4 w-4 animate-spin rounded-full border-2 border-[#0891b2] border-t-transparent" />
+        Loading Tasks...
+      </div>
+    );
+  }
 
   if (blockedMsg) {
     return (

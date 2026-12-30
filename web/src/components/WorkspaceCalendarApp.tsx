@@ -36,6 +36,7 @@ export function WorkspaceCalendarApp({
   const [calendars, setCalendars] = useState<CalendarItem[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [blockedMsg, setBlockedMsg] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<string | null>(null);
   const [view, setView] = useState<"agenda" | "week" | "ics">("agenda");
 
@@ -54,23 +55,36 @@ export function WorkspaceCalendarApp({
   });
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/v1/workspace/calendar").then((r) => r.json());
-    if (res?.success) {
-      setBlockedMsg(null);
-      setCalendars(res.data.calendars);
-      setEvents(res.data.events);
-      setEventForm((prev) => ({
-        ...prev,
-        calendar_id: prev.calendar_id || res.data.calendars[0]?.id || "",
-      }));
-    } else if (res?.error?.code === "PLAN_ENTITLEMENT_REQUIRED" || res?.error?.code === "APP_DISABLED_BY_ADMIN") {
-      setBlockedMsg(res.error.message);
+    try {
+      const res = await fetch("/api/v1/workspace/calendar").then((r) => r.json());
+      if (res?.success) {
+        setBlockedMsg(null);
+        setCalendars(res.data.calendars);
+        setEvents(res.data.events);
+        setEventForm((prev) => ({
+          ...prev,
+          calendar_id: prev.calendar_id || res.data.calendars[0]?.id || "",
+        }));
+      } else if (res?.error?.code === "PLAN_ENTITLEMENT_REQUIRED" || res?.error?.code === "APP_DISABLED_BY_ADMIN") {
+        setBlockedMsg(res.error.message);
+      }
+    } finally {
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-16 text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <span className="mr-2.5 h-4 w-4 animate-spin rounded-full border-2 border-[#0891b2] border-t-transparent" />
+        Loading Calendar...
+      </div>
+    );
+  }
 
   if (blockedMsg) {
     return (

@@ -53,34 +53,48 @@ export function WorkspaceDriveApp() {
   const [folderId, setFolderId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [blockedMsg, setBlockedMsg] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<string | null>(null);
   const [newFolderName, setNewFolderName] = useState("");
   const [previewFile, setPreviewFile] = useState<DriveFile | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const load = useCallback(async () => {
-    const params = new URLSearchParams({ view });
-    if (folderId) params.set("folder_id", folderId);
-    if (query.trim()) params.set("q", query.trim());
-    const res = await fetch(`/api/v1/workspace/drive?${params.toString()}`).then((r) =>
-      r.json()
-    );
-    if (res?.success) {
-      setBlockedMsg(null);
-      setFolders(res.data.folders);
-      setFiles(res.data.files);
-      setUsedBytes(res.data.used_bytes);
-    } else if (
-      res?.error?.code === "PLAN_ENTITLEMENT_REQUIRED" ||
-      res?.error?.code === "APP_DISABLED_BY_ADMIN"
-    ) {
-      setBlockedMsg(res.error.message);
+    try {
+      const params = new URLSearchParams({ view });
+      if (folderId) params.set("folder_id", folderId);
+      if (query.trim()) params.set("q", query.trim());
+      const res = await fetch(`/api/v1/workspace/drive?${params.toString()}`).then((r) =>
+        r.json()
+      );
+      if (res?.success) {
+        setBlockedMsg(null);
+        setFolders(res.data.folders);
+        setFiles(res.data.files);
+        setUsedBytes(res.data.used_bytes);
+      } else if (
+        res?.error?.code === "PLAN_ENTITLEMENT_REQUIRED" ||
+        res?.error?.code === "APP_DISABLED_BY_ADMIN"
+      ) {
+        setBlockedMsg(res.error.message);
+      }
+    } finally {
+      setLoading(false);
     }
   }, [view, folderId, query]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-16 text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <span className="mr-2.5 h-4 w-4 animate-spin rounded-full border-2 border-[#0891b2] border-t-transparent" />
+        Loading Drive...
+      </div>
+    );
+  }
 
   if (blockedMsg) {
     return (
