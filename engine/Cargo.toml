@@ -1,0 +1,6 @@
+[package]
+name = "pingdart-mail-engine"
+version = "0.1.0"
+edition = "2021"
+description = "PingDart Mail Rust Data Plane & Internal Service API"
+license = "MIT"
