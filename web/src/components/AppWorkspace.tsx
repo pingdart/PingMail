@@ -1135,7 +1135,7 @@ export function AppWorkspace({
           onAuthChange={setWebmailAuthenticated}
           onNavigateMode={navigateMode}
           version={health?.version ?? "0.1.0"}
-          setupCompleted={Boolean(setupCompleted)}
+          setupCompleted={setupCompleted !== false}
         />
       )}
 
