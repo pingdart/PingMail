@@ -15,7 +15,15 @@ export async function GET() {
      LEFT JOIN messages m ON m.folder_id = f.id
      WHERE f.mailbox_id = ?
      GROUP BY f.id, f.name, f.uid_validity, f.uid_next, f.sync_cursor
-     ORDER BY FIELD(f.name, 'INBOX', 'Sent', 'Drafts', 'Archive', 'Spam', 'Trash'), f.name ASC`,
+     ORDER BY CASE f.name
+       WHEN 'INBOX' THEN 1
+       WHEN 'Sent' THEN 2
+       WHEN 'Drafts' THEN 3
+       WHEN 'Archive' THEN 4
+       WHEN 'Spam' THEN 5
+       WHEN 'Trash' THEN 6
+       ELSE 7
+     END, f.name ASC`,
     [auth.mailbox.id]
   );
 

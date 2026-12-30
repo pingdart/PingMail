@@ -329,7 +329,7 @@ export function WebmailClient({
                 <div className="mt-6">
                   <div className="relative flex items-center justify-center">
                     <div className="w-full border-t border-slate-200" />
-                    <span className="bg-white px-3 text-[11px] font-medium text-slate-400">
+                    <span className="absolute bg-white px-3 text-[11px] font-medium text-slate-400">
                       Quick Access
                     </span>
                   </div>
