@@ -187,16 +187,61 @@ export async function updateDomain(
 
     if (patch.domain !== undefined) {
       const normalized = normalizeDomain(patch.domain);
-      const [dup] = await conn.query<mysql.RowDataPacket[]>(
-        "SELECT id FROM domains WHERE domain = ? AND id != ? LIMIT 1",
-        [normalized, id]
-      );
-      if (dup.length > 0) {
-        await conn.rollback();
-        throw new Error(`Domain ${normalized} already exists.`);
+      const oldDomain = String(existing.domain).toLowerCase();
+      if (normalized !== oldDomain) {
+        const [dup] = await conn.query<mysql.RowDataPacket[]>(
+          "SELECT id FROM domains WHERE domain = ? AND id != ? LIMIT 1",
+          [normalized, id]
+        );
+        if (dup.length > 0) {
+          await conn.rollback();
+          throw new Error(`Domain ${normalized} already exists.`);
+        }
+        sets.push("domain = ?", "dns_status = 'not_verified'", "status = 'pending_dns'");
+        values.push(normalized);
+
+        const [mbRows] = await conn.query<mysql.RowDataPacket[]>(
+          "SELECT id, email FROM mailboxes WHERE domain_id = ?",
+          [id]
+        );
+        for (const mb of mbRows) {
+          const localPart = String(mb.email).split("@")[0] ?? "";
+          if (localPart) {
+            await conn.query("UPDATE mailboxes SET email = ? WHERE id = ?", [
+              `${localPart}@${normalized}`,
+              mb.id,
+            ]);
+          }
+        }
+
+        const [aliasRows] = await conn.query<mysql.RowDataPacket[]>(
+          "SELECT id, alias_email FROM mailbox_aliases WHERE domain_id = ?",
+          [id]
+        );
+        for (const al of aliasRows) {
+          const localPart = String(al.alias_email).split("@")[0] ?? "";
+          if (localPart) {
+            await conn.query("UPDATE mailbox_aliases SET alias_email = ? WHERE id = ?", [
+              `${localPart}@${normalized}`,
+              al.id,
+            ]);
+          }
+        }
+
+        const [permRows] = await conn.query<mysql.RowDataPacket[]>(
+          "SELECT id, grantee_email FROM workspace_drive_permissions WHERE domain_id = ?",
+          [id]
+        );
+        for (const pm of permRows) {
+          const localPart = String(pm.grantee_email).split("@")[0] ?? "";
+          if (localPart) {
+            await conn.query(
+              "UPDATE workspace_drive_permissions SET grantee_email = ? WHERE id = ?",
+              [`${localPart}@${normalized}`, pm.id]
+            );
+          }
+        }
       }
-      sets.push("domain = ?", "dns_status = 'not_verified'", "status = 'pending_dns'");
-      values.push(normalized);
     }
 
     if (patch.status !== undefined) {
