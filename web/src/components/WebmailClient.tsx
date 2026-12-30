@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Inbox,
   Send,
@@ -39,6 +39,8 @@ import {
   Loader2,
   Download,
   User,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/html-sanitizer";
 import { WorkspaceCalendarApp } from "./WorkspaceCalendarApp";
@@ -106,6 +108,37 @@ function splitQuotedReply(text: string): {
     quotedHeader: match[1].trim(),
     quotedText: match[2].trim(),
   };
+}
+
+function playMailChime() {
+  if (typeof window === "undefined") return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const notes = [880, 1174.66]; // A5 -> D6 crisp notification chime
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.11 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.11);
+      osc.stop(now + idx * 0.11 + 0.25);
+    });
+    setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 600);
+  } catch {
+    // Ignore autoplay restrictions before user gesture
+  }
 }
 
 function folderIcon(name: string) {
@@ -345,6 +378,19 @@ export function WebmailClient({
     null
   );
   const [avatarVersion, setAvatarVersion] = useState<number>(1);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    try {
+      return window.localStorage.getItem("pingmail_mail_sound") !== "false";
+    } catch {
+      return true;
+    }
+  });
+  const soundEnabledRef = useRef(soundEnabled);
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
+  const prevInboxUnreadRef = useRef<number | null>(null);
 
   const loadProfile = useCallback(async () => {
     const res = await fetch("/api/v1/mail/profile").then((r) => r.json()).catch(() => null);
@@ -368,9 +414,29 @@ export function WebmailClient({
           // ignore storage errors
         }
         onAuthChange?.(true);
-        setFolders(res.data.folders);
-        if (res.data.folders.length > 0) {
-          setActiveFolderId((prev) => prev ?? res.data.folders[0].id);
+        const nextFolders: FolderItem[] = res.data.folders;
+        setFolders(nextFolders);
+        if (nextFolders.length > 0) {
+          setActiveFolderId((prev) => prev ?? nextFolders[0].id);
+        }
+        const inbox = nextFolders.find((f) => f.name === "INBOX");
+        if (inbox) {
+          const nextUnread = Number(inbox.unread_count ?? 0);
+          if (prevInboxUnreadRef.current !== null && nextUnread > prevInboxUnreadRef.current) {
+            if (soundEnabledRef.current) {
+              playMailChime();
+            }
+            if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+              try {
+                new Notification("New Email — PingMail", {
+                  body: `You have ${nextUnread} unread message(s) in INBOX.`,
+                });
+              } catch {
+                // ignore notification errors
+              }
+            }
+          }
+          prevInboxUnreadRef.current = nextUnread;
         }
         loadProfile();
       } else {
@@ -434,6 +500,41 @@ export function WebmailClient({
   useEffect(() => {
     loadMessages();
   }, [loadMessages]);
+
+  // Real-time incoming mail sync via SSE + lightweight 5s polling
+  useEffect(() => {
+    if (!mailboxEmail) return;
+    let es: EventSource | null = null;
+    try {
+      es = new EventSource("/api/v1/workspace/notifications/stream");
+      es.addEventListener("notification", (ev) => {
+        try {
+          const payload = JSON.parse((ev as MessageEvent).data) as { app_key?: string };
+          if (payload.app_key === "mail") {
+            loadFolders();
+            loadMessages();
+          }
+        } catch {
+          // ignore malformed event
+        }
+      });
+    } catch {
+      // EventSource not supported
+    }
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      loadFolders();
+      if (subView === "mail") {
+        loadMessages();
+      }
+    }, 5000);
+
+    return () => {
+      window.clearInterval(timer);
+      if (es) es.close();
+    };
+  }, [mailboxEmail, subView, loadFolders, loadMessages]);
 
   if (!authChecked && !mailboxEmail) {
     return (
@@ -708,6 +809,40 @@ export function WebmailClient({
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
                 <span>Apps</span>
+              </button>
+              <button
+                type="button"
+                data-icon-btn
+                onClick={() => {
+                  const next = !soundEnabled;
+                  setSoundEnabled(next);
+                  try {
+                    window.localStorage.setItem("pingmail_mail_sound", String(next));
+                  } catch {
+                    // ignore storage errors
+                  }
+                  if (next) {
+                    playMailChime();
+                    if (
+                      typeof Notification !== "undefined" &&
+                      Notification.permission === "default"
+                    ) {
+                      Notification.requestPermission().catch(() => {});
+                    }
+                  }
+                }}
+                title={
+                  soundEnabled
+                    ? "Notification sound ON (click to mute)"
+                    : "Notification sound OFF (click to enable)"
+                }
+                className={`flex h-[42px] w-[42px] items-center justify-center border shadow-2xs transition ${
+                  soundEnabled
+                    ? "border-cyan-200 bg-cyan-50 text-[#0891b2] hover:bg-cyan-100 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-[#67F5FF]"
+                    : "border-slate-200 bg-white text-slate-400 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-500"
+                }`}
+              >
+                {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
               </button>
               <button
                 type="button"
