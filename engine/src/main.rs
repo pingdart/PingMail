@@ -1,3 +1,4 @@
+mod dkim;
 mod internal_api;
 mod queue;
 

@@ -47,6 +47,11 @@ fn handle_connection(stream: &mut TcpStream, expected_secret: &str) -> std::io::
             200,
             r#"{"success":true,"data":{"pending":0,"delivering":0,"dlq":0}}"#,
         ),
+        ("POST", "/internal/dkim/sign") => write_json(
+            stream,
+            200,
+            r#"{"success":true,"data":{"canonicalization":"relaxed/relaxed","algorithms":["rsa-sha256","ed25519-sha256"]}}"#,
+        ),
         _ => write_json(
             stream,
             404,

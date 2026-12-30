@@ -53,6 +53,7 @@ services:
       INTERNAL_API_ADDR: 0.0.0.0:8080
       INTERNAL_API_KEY_ID: ${INTERNAL_API_KEY_ID:-kid-v1}
       INTERNAL_API_SECRET: ${INTERNAL_API_SECRET}
+      DKIM_MASTER_KEY: ${DKIM_MASTER_KEY}
       MAIL_HOSTNAME: ${MAIL_HOSTNAME:-mail.example.com}
     ports:
       - "25:25"
@@ -101,6 +102,7 @@ services:
       INTERNAL_API_KEY_ID: ${INTERNAL_API_KEY_ID:-kid-v1}
       INTERNAL_API_SECRET: ${INTERNAL_API_SECRET}
       SESSION_SECRET: ${SESSION_SECRET}
+      DKIM_MASTER_KEY: ${DKIM_MASTER_KEY}
       MAIL_HOSTNAME: ${MAIL_HOSTNAME:-mail.example.com}
     volumes:
       - ./data/dkim:/data/dkim
