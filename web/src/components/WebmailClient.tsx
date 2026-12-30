@@ -1419,9 +1419,9 @@ return (
                     }
 
                     if (action === "delete") {
-                      await Promise.all(
-                        selectedIds.map((id) => fetch(`/api/v1/mail/messages/${id}`, { method: "DELETE" }))
-                      );
+                      for (const id of selectedIds) {
+                        await fetch(`/api/v1/mail/messages/${id}`, { method: "DELETE" });
+                      }
                       if (selectedMsg && selectedIds.includes(selectedMsg.id)) {
                         setSelectedMsg(null);
                         setSelectedBody(null);
@@ -1450,19 +1450,17 @@ return (
                           : action === "spam"
                             ? folders.find((f) => f.name === "Spam")
                             : null;
-                      await Promise.all(
-                        selectedIds.map((id) =>
-                          fetch(`/api/v1/mail/messages/${id}/move`, {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify(
-                              action === "restore"
-                                ? { restore: true }
-                                : { target_folder_id: targetFolder?.id ?? "" }
-                            ),
-                          })
-                        )
-                      );
+                      for (const id of selectedIds) {
+                        await fetch(`/api/v1/mail/messages/${id}/move`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify(
+                            action === "restore"
+                              ? { restore: true }
+                              : { target_folder_id: targetFolder?.id ?? "" }
+                          ),
+                        });
+                      }
                       if (selectedMsg && selectedIds.includes(selectedMsg.id)) {
                         setSelectedMsg(null);
                         setSelectedBody(null);

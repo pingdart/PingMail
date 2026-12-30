@@ -253,18 +253,42 @@ export async function DELETE(
     return ok({ deleted: true, permanent: true });
   }
 
-  const [[trashFolder]] = await pool.query<mysql.RowDataPacket[]>(
-    "SELECT id FROM mail_folders WHERE mailbox_id = ? AND name = 'Trash' LIMIT 1",
-    [auth.mailbox.id]
-  );
-  if (!trashFolder) {
-    return fail("TRASH_MISSING", "Trash folder not found.", 500);
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    const [[trashFolder]] = await conn.query<mysql.RowDataPacket[]>(
+      "SELECT id, uid_next FROM mail_folders WHERE mailbox_id = ? AND name = 'Trash' LIMIT 1 FOR UPDATE",
+      [auth.mailbox.id]
+    );
+    if (!trashFolder) {
+      await conn.rollback();
+      return fail("TRASH_MISSING", "Trash folder not found.", 500);
+    }
+
+    const [[maxRow]] = await conn.query<mysql.RowDataPacket[]>(
+      "SELECT COALESCE(MAX(imap_uid), 0) AS max_uid FROM messages WHERE folder_id = ?",
+      [trashFolder.id]
+    );
+    const nextUid = Math.max(Number(trashFolder.uid_next ?? 1), Number(maxRow?.max_uid ?? 0) + 1);
+
+    await conn.query(
+      "UPDATE mail_folders SET uid_next = ?, sync_cursor = sync_cursor + 1 WHERE id = ?",
+      [nextUid + 1, trashFolder.id]
+    );
+
+    await conn.query(
+      "UPDATE messages SET original_folder_id = folder_id, folder_id = ?, imap_uid = ? WHERE id = ? AND mailbox_id = ?",
+      [trashFolder.id, nextUid, id, auth.mailbox.id]
+    );
+
+    await conn.commit();
+    return ok({ deleted: true, permanent: false, moved_to: "Trash", imap_uid: nextUid });
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    const message = err instanceof Error ? err.message : "Failed to delete message";
+    return fail("DELETE_FAILED", message, 500);
+  } finally {
+    conn.release();
   }
-
-  await pool.query(
-    "UPDATE messages SET original_folder_id = folder_id, folder_id = ? WHERE id = ? AND mailbox_id = ?",
-    [trashFolder.id, id, auth.mailbox.id]
-  );
-
-  return ok({ deleted: true, permanent: false, moved_to: "Trash" });
 }
