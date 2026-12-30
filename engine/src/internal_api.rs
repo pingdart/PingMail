@@ -52,6 +52,11 @@ fn handle_connection(stream: &mut TcpStream, expected_secret: &str) -> std::io::
             200,
             r#"{"success":true,"data":{"canonicalization":"relaxed/relaxed","algorithms":["rsa-sha256","ed25519-sha256"]}}"#,
         ),
+        ("POST", "/internal/auth/invalidate") => write_json(
+            stream,
+            200,
+            r#"{"success":true,"data":{"invalidated":true}}"#,
+        ),
         _ => write_json(
             stream,
             404,

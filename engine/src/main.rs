@@ -1,6 +1,4 @@
-mod dkim;
-mod internal_api;
-mod queue;
+use pingdart_mail_engine::internal_api;
 
 use std::env;
 use std::sync::atomic::{AtomicBool, Ordering};
