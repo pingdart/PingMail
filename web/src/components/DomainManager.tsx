@@ -681,12 +681,21 @@ export function DomainManager() {
                         onClick={async () => {
                           setDkimBusy(true);
                           setError(null);
+                          setNotice(null);
                           try {
-                            await fetch(`/api/v1/domains/${selectedDomain.id}/dkim/generate`, {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ algorithm }),
-                            });
+                            const res = await fetch(
+                              `/api/v1/domains/${selectedDomain.id}/dkim/generate`,
+                              {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ algorithm }),
+                              }
+                            );
+                            const data = await res.json();
+                            if (!res.ok || !data.success) {
+                              setError(data.error?.message ?? "Failed to generate DKIM key.");
+                              return;
+                            }
                             setNotice(`Generated ${algorithm.toUpperCase()} DKIM key.`);
                             await loadDomainDetails(selectedDomain.id);
                           } finally {
@@ -703,12 +712,21 @@ export function DomainManager() {
                         onClick={async () => {
                           setDkimBusy(true);
                           setError(null);
+                          setNotice(null);
                           try {
-                            await fetch(`/api/v1/domains/${selectedDomain.id}/dkim/rotate`, {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ algorithm }),
-                            });
+                            const res = await fetch(
+                              `/api/v1/domains/${selectedDomain.id}/dkim/rotate`,
+                              {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ algorithm }),
+                              }
+                            );
+                            const data = await res.json();
+                            if (!res.ok || !data.success) {
+                              setError(data.error?.message ?? "Failed to rotate DKIM selector.");
+                              return;
+                            }
                             setNotice("Rotated DKIM selector.");
                             await loadDomainDetails(selectedDomain.id);
                           } finally {
