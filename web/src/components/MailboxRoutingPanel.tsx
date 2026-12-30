@@ -174,7 +174,7 @@ export function MailboxRoutingPanel() {
         />
         <button
           type="submit"
-          className="flex items-center justify-center gap-1 rounded-xl bg-[#1d4ed8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1e40af]"
+          className="flex items-center justify-center gap-1 rounded-xl bg-[#06122E] px-3 py-1.5 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
         >
           <Plus className="h-3.5 w-3.5" /> Create Mailbox
         </button>

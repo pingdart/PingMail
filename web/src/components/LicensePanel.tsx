@@ -29,7 +29,7 @@ export function LicensePanel() {
   return (
     <section className="space-y-3">
       <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-        <Award className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400" />
+        <Award className="h-3.5 w-3.5 text-cyan-700 dark:text-[#67F5FF]" />
         Edition & Offline License
       </div>
       <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs shadow-xs dark:border-white/10 dark:bg-[#0b1d29]">
@@ -84,7 +84,7 @@ export function LicensePanel() {
             placeholder="Paste signed Ed25519 license token..."
             className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-[11px] text-slate-900 outline-none focus:border-cyan-600 dark:border-white/10 dark:bg-[#06131c] dark:text-white"
           />
-          <button type="submit" className="rounded-lg bg-[#1d4ed8] px-3.5 py-1.5 font-medium text-white hover:bg-[#1e40af]">
+          <button type="submit" className="rounded-lg bg-[#06122E] px-3.5 py-1.5 font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]">
             Activate
           </button>
         </form>

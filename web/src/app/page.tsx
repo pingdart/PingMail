@@ -27,6 +27,7 @@ import { DomainManager } from "@/components/DomainManager";
 import { LicensePanel } from "@/components/LicensePanel";
 import { MailboxQuotaPanel } from "@/components/MailboxQuotaPanel";
 import { MailboxRoutingPanel } from "@/components/MailboxRoutingPanel";
+import { PingMailLogo } from "@/components/PingMailLogo";
 import { SystemOpsPanel } from "@/components/SystemOpsPanel";
 import { WebmailClient } from "@/components/WebmailClient";
 
@@ -201,13 +202,11 @@ export default function HomePage() {
       {/* Top Bar */}
       <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-2xs dark:border-white/10 dark:bg-[#06131c]/95">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1d4ed8] text-white shadow-sm shadow-blue-600/25">
-            <Mail className="h-4.5 w-4.5" />
-          </div>
-          <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+          <PingMailLogo className="h-9 w-9 shadow-sm" />
+          <span className="text-base font-bold tracking-tight text-[#06122E] dark:text-white">
             PingMail
           </span>
-          <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-600 dark:bg-white/10 dark:text-slate-300">
+          <span className="rounded-md bg-cyan-50 px-2 py-0.5 font-mono text-xs font-medium text-cyan-800 dark:bg-cyan-500/15 dark:text-[#67F5FF]">
             v{health?.version ?? "0.1.0"}
           </span>
         </div>
@@ -226,7 +225,7 @@ export default function HomePage() {
                 onClick={() => setMode(key)}
                 className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
                   mode === key
-                    ? "bg-[#1d4ed8] text-white shadow-sm shadow-blue-600/25"
+                    ? "bg-[#06122E] text-[#67F5FF] shadow-sm dark:bg-[#67F5FF] dark:text-[#06122E]"
                     : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-300"
                 }`}
               >
@@ -352,7 +351,7 @@ export default function HomePage() {
                 {loginError && <p className="text-xs text-rose-600 dark:text-rose-400">{loginError}</p>}
                 <button
                   type="submit"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1d4ed8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1e40af]"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#06122E] px-4 py-2.5 text-sm font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
                 >
                   Sign In <ArrowRight className="h-4 w-4" />
                 </button>
@@ -407,10 +406,10 @@ export default function HomePage() {
       {/* Setup Wizard View */}
       {mode === "setup" && (
         <div className="flex flex-1 flex-col md:flex-row">
-          {/* Deep Navy Left Sidebar */}
-          <aside className="w-full shrink-0 bg-gradient-to-b from-[#06183d] via-[#0b2a6b] to-[#1245a8] p-6 text-white md:w-72">
-            <h2 className="text-base font-bold">PingMail Setup</h2>
-            <p className="mt-0.5 text-xs text-blue-200/80">Initial server configuration</p>
+          {/* Deep Midnight Navy Left Sidebar matching Logo */}
+          <aside className="w-full shrink-0 bg-gradient-to-b from-[#06122E] via-[#091c47] to-[#0e2a66] p-6 text-white md:w-72">
+            <h2 className="text-base font-bold text-white">PingMail Setup</h2>
+            <p className="mt-0.5 text-xs text-cyan-200/75">Initial server configuration</p>
 
             <ol className="mt-6 space-y-1.5">
               {SETUP_STEPS.map((s, idx) => (
@@ -420,15 +419,15 @@ export default function HomePage() {
                     onClick={() => setActiveStep(idx)}
                     className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition ${
                       activeStep === idx
-                        ? "bg-white/15 text-white shadow-sm"
-                        : "text-blue-100/75 hover:bg-white/10 hover:text-white"
+                        ? "bg-white/10 text-[#67F5FF] shadow-sm"
+                        : "text-slate-200/80 hover:bg-white/5 hover:text-white"
                     }`}
                   >
                     <span
                       className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
                         activeStep === idx
-                          ? "bg-[#2563eb] text-white"
-                          : "bg-white/15 text-blue-100"
+                          ? "bg-[#67F5FF] text-[#06122E]"
+                          : "bg-white/15 text-slate-200"
                       }`}
                     >
                       {idx + 1}
@@ -443,13 +442,13 @@ export default function HomePage() {
           {/* Main Setup Card */}
           <main className="flex-1 p-5 md:p-8">
             <div className="mx-auto max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#0b1d29]">
-              {/* Soft Blue Header Banner */}
-              <div className="flex items-center justify-between gap-4 border-b border-blue-100 bg-gradient-to-r from-[#eef4ff] via-[#e6efff] to-[#dbeafe] px-7 py-6 dark:border-white/10 dark:from-[#0d2247] dark:via-[#0f2957] dark:to-[#133269]">
+              {/* Soft Aqua-Navy Header Banner */}
+              <div className="flex items-center justify-between gap-4 border-b border-cyan-100 bg-gradient-to-r from-[#ecfeff] via-[#f0fdfa] to-[#e0f2fe] px-7 py-6 dark:border-white/10 dark:from-[#06122E] dark:via-[#091c47] dark:to-[#0e2a66]">
                 <div>
-                  <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                  <h1 className="text-2xl font-bold tracking-tight text-[#06122E] dark:text-white">
                     Setup Wizard — P0 Bootstrap
                   </h1>
-                  <p className="mt-1.5 text-xs text-slate-600 dark:text-blue-200/80">
+                  <p className="mt-1.5 text-xs text-slate-600 dark:text-cyan-200/80">
                     Forward-only MySQL 8 migrations, Argon2id admin creation, and irreversible setup lock.
                   </p>
                 </div>
@@ -459,11 +458,7 @@ export default function HomePage() {
                       Setup Locked
                     </span>
                   ) : (
-                    <div className="flex items-center gap-2 rounded-2xl bg-white/75 p-3 shadow-xs backdrop-blur-xs dark:bg-white/10">
-                      <Server className="h-8 w-8 text-[#1d4ed8] dark:text-blue-300" />
-                      <Mail className="h-7 w-7 text-[#2563eb] dark:text-blue-200" />
-                      <Shield className="h-6 w-6 text-emerald-500" />
-                    </div>
+                    <PingMailLogo className="h-14 w-14 shadow-md" />
                   )}
                 </div>
               </div>
@@ -631,7 +626,7 @@ export default function HomePage() {
                       </span>
                       <button
                         type="submit"
-                        className="inline-flex items-center gap-2 rounded-xl bg-[#1d4ed8] px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-blue-600/25 transition hover:bg-[#1e40af]"
+                        className="inline-flex items-center gap-2 rounded-xl bg-[#06122E] px-5 py-2.5 text-xs font-semibold text-[#67F5FF] shadow-md transition hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
                       >
                         <Rocket className="h-3.5 w-3.5" />
                         Initialize & Lock Setup
