@@ -15,9 +15,18 @@ body {
   textarea {
     border-radius: 8px;
   }
+}
 
-  button:not([data-icon-btn]) {
-    min-height: 42px;
-    border-radius: 50px;
-  }
+button,
+[role="button"] {
+  cursor: pointer;
+  border-radius: 50px !important;
+}
+
+button:not([data-icon-btn]) {
+  min-height: 42px;
+}
+
+button:disabled {
+  cursor: not-allowed;
 }
