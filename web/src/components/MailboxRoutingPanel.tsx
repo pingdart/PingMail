@@ -64,6 +64,7 @@ export function MailboxRoutingPanel() {
     email: "",
     display_name: "",
     password: "",
+    quota_mb: 5120,
   });
 
   const [aliases, setAliases] = useState<AliasItem[]>([]);
@@ -173,7 +174,10 @@ export function MailboxRoutingPanel() {
                 const res = await fetch("/api/v1/mailboxes", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify(createForm),
+                  body: JSON.stringify({
+                    ...createForm,
+                    quota_mb: Number(createForm.quota_mb) || 5120,
+                  }),
                 });
                 const data = await res.json();
                 if (data.success) {
@@ -182,6 +186,7 @@ export function MailboxRoutingPanel() {
                     email: "",
                     display_name: "",
                     password: "",
+                    quota_mb: 5120,
                   }));
                   setSelectedId(data.data.mailbox.id);
                   setNotice(`Created mailbox ${data.data.mailbox.email}.`);
@@ -193,7 +198,7 @@ export function MailboxRoutingPanel() {
                 setCreating(false);
               }
             }}
-            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6"
           >
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
@@ -248,6 +253,22 @@ export function MailboxRoutingPanel() {
                 value={createForm.password}
                 onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
                 placeholder="••••••••••"
+                className="w-full border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#0891b2] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Quota (MB)
+              </label>
+              <input
+                type="number"
+                min={50}
+                required
+                value={createForm.quota_mb}
+                onChange={(e) =>
+                  setCreateForm({ ...createForm, quota_mb: Number(e.target.value) })
+                }
+                placeholder="5120"
                 className="w-full border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#0891b2] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
               />
             </div>
