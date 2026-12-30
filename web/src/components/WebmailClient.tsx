@@ -367,6 +367,24 @@ function EmailTagInput({
   );
 }
 
+const AVATAR_COLORS = [
+  "#0f172a",
+  "#0369a1",
+  "#0f766e",
+  "#4338ca",
+  "#7c3aed",
+  "#be123c",
+  "#b45309",
+];
+
+function avatarBgForEmail(email: string): string {
+  let hash = 0;
+  for (let i = 0; i < email.length; i += 1) {
+    hash = (hash * 31 + email.charCodeAt(i)) >>> 0;
+  }
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+}
+
 function SenderAvatar({
   email,
   messageId,
@@ -379,34 +397,39 @@ function SenderAvatar({
   size?: "sm" | "md";
 }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const cleanEmail = (email || "?").trim();
   const initial = cleanEmail.charAt(0).toUpperCase();
   const dim = size === "md" ? "h-9 w-9 text-xs" : "h-8 w-8 text-[11px]";
+  const isLocal = cleanEmail.toLowerCase().endsWith(".local");
+  const shouldFetchImg = cleanEmail.includes("@") && (!isLocal || version > 1);
   const src = `/api/v1/mail/avatar?email=${encodeURIComponent(cleanEmail)}${messageId ? `&message_id=${encodeURIComponent(messageId)}` : ""
     }&v=${version}`;
 
   useEffect(() => {
     setFailed(false);
+    setLoaded(false);
   }, [cleanEmail, version]);
 
-  if (failed || !cleanEmail.includes("@")) {
-    return (
-      <div
-        className={`flex shrink-0 items-center justify-center rounded-[5px] bg-slate-100 font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200 ${dim}`}
-      >
-        {initial}
-      </div>
-    );
-  }
-
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={src}
-      alt={cleanEmail}
-      onError={() => setFailed(true)}
-      className={`shrink-0 rounded-[5px] object-cover ring-1 ring-slate-200 dark:ring-slate-700 ${dim}`}
-    />
+    <div
+      style={{ backgroundColor: avatarBgForEmail(cleanEmail.toLowerCase()) }}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-[5px] font-bold text-white ring-1 ring-slate-200/60 dark:ring-slate-700 ${dim}`}
+    >
+      <span>{initial}</span>
+      {shouldFetchImg && !failed && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt={cleanEmail}
+          onLoad={() => setLoaded(true)}
+          onError={() => setFailed(true)}
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-150 ${
+            loaded ? "opacity-100" : "opacity-0"
+          }`}
+        />
+      )}
+    </div>
   );
 }
 

@@ -132,7 +132,7 @@ export async function GET(req: Request) {
         to_addrs: emlHeaders?.to || queueList,
         cc_addrs: emlHeaders?.cc || "",
         attachment_count: attachCountMap.get(String(r.id)) ?? 0,
-        avatar_v: emailAvatarVersionMap.get(fromLower) ?? 1,
+        avatar_v: emailAvatarVersionMap.get(fromLower) ?? 0,
       };
     })
   );
