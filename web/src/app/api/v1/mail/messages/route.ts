@@ -25,7 +25,7 @@ export async function GET(req: Request) {
   args.push(limit);
 
   const [rows] = await getPool().query<mysql.RowDataPacket[]>(
-    `SELECT id, folder_id, imap_uid, message_id_header, in_reply_to, thread_id,
+    `SELECT id, folder_id, imap_uid, message_id_header, in_reply_to, thread_id, trace_id,
             from_addr, subject, snippet, size_bytes, is_read, is_starred, received_at
      FROM messages
      WHERE mailbox_id = ? AND folder_id = ? ${cursorSql}
@@ -34,11 +34,36 @@ export async function GET(req: Request) {
     args
   );
 
+  const traceIds = Array.from(
+    new Set(rows.map((r) => String(r.trace_id ?? "")).filter(Boolean))
+  );
+  const rcptMap = new Map<string, string[]>();
+  if (traceIds.length > 0) {
+    const placeholders = traceIds.map(() => "?").join(", ");
+    const [qRows] = await getPool().query<mysql.RowDataPacket[]>(
+      `SELECT trace_id, recipient FROM mail_queue WHERE trace_id IN (${placeholders})`,
+      traceIds
+    );
+    for (const q of qRows) {
+      const tid = String(q.trace_id ?? "");
+      const rec = String(q.recipient ?? "").trim();
+      if (!tid || !rec) continue;
+      const list = rcptMap.get(tid) ?? [];
+      if (!list.includes(rec)) list.push(rec);
+      rcptMap.set(tid, list);
+    }
+  }
+
+  const enriched = rows.map((r) => ({
+    ...r,
+    to_addrs: (rcptMap.get(String(r.trace_id ?? "")) ?? []).join(", "),
+  }));
+
   const nextCursor =
     rows.length === limit ? Number(rows[rows.length - 1].imap_uid) : null;
 
   return ok({
-    messages: rows,
+    messages: enriched,
     next_cursor: nextCursor,
   });
 }

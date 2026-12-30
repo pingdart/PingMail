@@ -58,6 +58,8 @@ interface MessageSummary {
   folder_id: string;
   imap_uid: number;
   from_addr: string;
+  to_addrs?: string;
+  cc_addrs?: string;
   subject: string;
   snippet: string;
   is_read: boolean;
@@ -120,7 +122,12 @@ export function WebmailClient({
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
   const [messages, setMessages] = useState<MessageSummary[]>([]);
   const [selectedMsg, setSelectedMsg] = useState<MessageSummary | null>(null);
-  const [selectedBody, setSelectedBody] = useState<{ text_body: string; html_body: string } | null>(null);
+  const [selectedBody, setSelectedBody] = useState<{
+    text_body: string;
+    html_body: string;
+    to_addrs: string;
+    cc_addrs: string;
+  } | null>(null);
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [allowRemoteImages, setAllowRemoteImages] = useState(false);
 
@@ -739,6 +746,8 @@ export function WebmailClient({
                                 setSelectedBody({
                                   text_body: String(detail.data.message?.text_body ?? m.snippet ?? ""),
                                   html_body: String(detail.data.message?.html_body ?? ""),
+                                  to_addrs: String(detail.data.message?.to_addrs ?? m.to_addrs ?? ""),
+                                  cc_addrs: String(detail.data.message?.cc_addrs ?? m.cc_addrs ?? ""),
                                 });
                               }
                               if (!m.is_read) {
@@ -772,7 +781,11 @@ export function WebmailClient({
                                   {!m.is_read && (
                                     <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-cyan-500 align-middle" />
                                   )}
-                                  {m.from_addr}
+                                  {activeFolder?.name === "Sent" ||
+                                  (mailboxEmail &&
+                                    m.from_addr.toLowerCase() === mailboxEmail.toLowerCase())
+                                    ? `To: ${m.to_addrs || "(unknown)"}`
+                                    : m.from_addr}
                                 </span>
                                 <div className="flex shrink-0 items-center gap-1.5">
                                   <span className="text-[11px] text-slate-400">{formattedTime}</span>
@@ -822,6 +835,22 @@ export function WebmailClient({
                           <span>
                             From: <strong className="font-medium text-slate-700 dark:text-slate-300">{selectedMsg.from_addr}</strong>
                           </span>
+                          {(selectedBody?.to_addrs || selectedMsg.to_addrs || mailboxEmail) && (
+                            <span>
+                              To:{" "}
+                              <strong className="font-medium text-slate-700 dark:text-slate-300">
+                                {selectedBody?.to_addrs || selectedMsg.to_addrs || mailboxEmail}
+                              </strong>
+                            </span>
+                          )}
+                          {(selectedBody?.cc_addrs || selectedMsg.cc_addrs) && (
+                            <span>
+                              Cc:{" "}
+                              <strong className="font-medium text-slate-700 dark:text-slate-300">
+                                {selectedBody?.cc_addrs || selectedMsg.cc_addrs}
+                              </strong>
+                            </span>
+                          )}
                           {selectedMsg.received_at && (
                             <span>· {new Date(selectedMsg.received_at).toLocaleString()}</span>
                           )}

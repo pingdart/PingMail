@@ -10,15 +10,24 @@ const MAIL_DATA_ROOT = path.resolve(
   process.env.MAIL_DATA_DIR ?? path.join(process.cwd(), "data", "mail")
 );
 
-function parseEmlBody(raw: string): { text_body: string; html_body: string } {
+function parseEmlBody(raw: string): {
+  text_body: string;
+  html_body: string;
+  to_addrs: string;
+  cc_addrs: string;
+} {
   const sepIdx = raw.search(/\r?\n\r?\n/);
-  if (sepIdx === -1) return { text_body: raw, html_body: "" };
+  if (sepIdx === -1) return { text_body: raw, html_body: "", to_addrs: "", cc_addrs: "" };
   const headers = raw.slice(0, sepIdx);
   const body = raw.slice(sepIdx).replace(/^\r?\n\r?\n/, "");
+  const toMatch = headers.match(/^To:\s*(.+)$/im);
+  const ccMatch = headers.match(/^Cc:\s*(.+)$/im);
+  const to_addrs = toMatch ? toMatch[1].trim() : "";
+  const cc_addrs = ccMatch ? ccMatch[1].trim() : "";
   if (/content-type:\s*text\/html/i.test(headers)) {
-    return { text_body: "", html_body: body };
+    return { text_body: "", html_body: body, to_addrs, cc_addrs };
   }
-  return { text_body: body, html_body: "" };
+  return { text_body: body, html_body: "", to_addrs, cc_addrs };
 }
 
 export async function GET(
@@ -54,6 +63,8 @@ export async function GET(
 
   let textBody = String(message.snippet ?? "");
   let htmlBody = "";
+  let toAddrs = "";
+  let ccAddrs = "";
   const blobPath = message.blob_path ? path.resolve(String(message.blob_path)) : "";
   if (blobPath && blobPath.startsWith(`${MAIL_DATA_ROOT}${path.sep}`)) {
     try {
@@ -63,9 +74,22 @@ export async function GET(
         textBody = parsed.text_body;
         htmlBody = parsed.html_body;
       }
+      toAddrs = parsed.to_addrs;
+      ccAddrs = parsed.cc_addrs;
     } catch {
       // Fall back to snippet when .eml file is not on local disk.
     }
+  }
+
+  if (!toAddrs && message.trace_id) {
+    const [qRows] = await pool.query<mysql.RowDataPacket[]>(
+      "SELECT recipient FROM mail_queue WHERE trace_id = ? OR message_id = ?",
+      [message.trace_id, id]
+    );
+    const list = Array.from(
+      new Set(qRows.map((q) => String(q.recipient ?? "").trim()).filter(Boolean))
+    );
+    toAddrs = list.join(", ");
   }
 
   return ok({
@@ -73,6 +97,8 @@ export async function GET(
       ...message,
       text_body: textBody,
       html_body: htmlBody,
+      to_addrs: toAddrs,
+      cc_addrs: ccAddrs,
     },
     attachments,
   });
