@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type mysql from "mysql2/promise";
 import { getPool } from "./db.ts";
+import { publishMailboxEvent } from "./realtime-bus.ts";
 
 export interface EmitNotificationInput {
   mailboxId: string;
@@ -47,6 +48,16 @@ export async function emitWorkspaceNotification(
         input.linkUrl ?? null,
       ]
     );
+    publishMailboxEvent(input.mailboxId, {
+      type: input.appKey === "mail" ? "new_mail" : "notification",
+      app_key: input.appKey,
+      data: {
+        id,
+        event_type: input.eventType,
+        title: input.title,
+        body: input.body,
+      },
+    });
     return id;
   } catch {
     return null;

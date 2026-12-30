@@ -5,6 +5,7 @@ import { fail, ok } from "@/lib/api-response";
 import { isSameOriginRequest } from "@/lib/csrf";
 import { getPool } from "@/lib/db";
 import { requireMailbox } from "@/lib/mailbox-auth";
+import { publishDomainEvent } from "@/lib/realtime-bus";
 
 const AVATARS_ROOT = path.resolve(
   process.env.AVATARS_DIR ?? path.join(process.cwd(), "data", "avatars")
@@ -99,6 +100,12 @@ export async function POST(req: Request) {
     [`mailbox_avatar:${auth.mailbox.id}`, metaValue]
   );
 
+  publishDomainEvent(auth.mailbox.domain_id, {
+    type: "profile_updated",
+    app_key: "mail",
+    data: { email: auth.mailbox.email, updatedAt },
+  });
+
   return ok({
     avatar_url: `/api/v1/mail/profile/avatar?v=${updatedAt}`,
   });
@@ -134,6 +141,12 @@ export async function DELETE(req: Request) {
   await pool.query("DELETE FROM server_settings WHERE setting_key = ?", [
     `mailbox_avatar:${auth.mailbox.id}`,
   ]);
+
+  publishDomainEvent(auth.mailbox.domain_id, {
+    type: "profile_updated",
+    app_key: "mail",
+    data: { email: auth.mailbox.email, updatedAt: Date.now() },
+  });
 
   return ok({ deleted: true });
 }

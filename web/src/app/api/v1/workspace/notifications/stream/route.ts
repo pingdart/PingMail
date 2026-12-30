@@ -1,6 +1,7 @@
 import type mysql from "mysql2/promise";
 import { getPool } from "@/lib/db";
 import { getAuthenticatedMailbox } from "@/lib/mailbox-auth";
+import { subscribeDomainEvents, subscribeMailboxEvents } from "@/lib/realtime-bus";
 import { requireWorkspaceAccess } from "@/lib/workspace-auth";
 
 export async function GET(req: Request) {
@@ -9,17 +10,22 @@ export async function GET(req: Request) {
   const { mailbox } = access.ctx;
 
   const encoder = new TextEncoder();
-  let timer: ReturnType<typeof setInterval> | null = null;
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  let unsubMailbox: (() => void) | null = null;
+  let unsubDomain: (() => void) | null = null;
 
   const stream = new ReadableStream({
     async start(controller) {
       const cleanup = () => {
-        if (timer) clearInterval(timer);
         if (heartbeatTimer) clearInterval(heartbeatTimer);
+        if (unsubMailbox) unsubMailbox();
+        if (unsubDomain) unsubDomain();
+        heartbeatTimer = null;
+        unsubMailbox = null;
+        unsubDomain = null;
       };
 
-      const sendSnapshot = async () => {
+      const sendInitialUnread = async () => {
         try {
           const current = await getAuthenticatedMailbox();
           if (!current || current.id !== mailbox.id || current.domain_id !== mailbox.domain_id) {
@@ -46,15 +52,26 @@ export async function GET(req: Request) {
         }
       };
 
-      await sendSnapshot();
-      timer = setInterval(sendSnapshot, 5000);
+      await sendInitialUnread();
+
+      const pushEvent = (ev: unknown) => {
+        try {
+          controller.enqueue(encoder.encode(`event: notification\ndata: ${JSON.stringify(ev)}\n\n`));
+        } catch {
+          cleanup();
+        }
+      };
+
+      unsubMailbox = subscribeMailboxEvents(mailbox.id, pushEvent);
+      unsubDomain = subscribeDomainEvents(mailbox.domain_id, pushEvent);
+
       heartbeatTimer = setInterval(() => {
         try {
           controller.enqueue(encoder.encode(": heartbeat\n\n"));
         } catch {
           cleanup();
         }
-      }, 15000);
+      }, 25000);
 
       req.signal.addEventListener("abort", () => {
         cleanup();
@@ -66,8 +83,9 @@ export async function GET(req: Request) {
       });
     },
     cancel() {
-      if (timer) clearInterval(timer);
       if (heartbeatTimer) clearInterval(heartbeatTimer);
+      if (unsubMailbox) unsubMailbox();
+      if (unsubDomain) unsubDomain();
     },
   });
 

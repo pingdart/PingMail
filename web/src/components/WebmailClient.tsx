@@ -798,7 +798,7 @@ useEffect(() => {
   loadMessages();
 }, [loadMessages]);
 
-  // Real-time incoming mail sync via SSE + lightweight 30s fallback folder check
+  // Firebase-style instant push updates via SSE (zero polling)
   useEffect(() => {
     if (!mailboxEmail) return;
     let es: EventSource | null = null;
@@ -806,7 +806,15 @@ useEffect(() => {
       es = new EventSource("/api/v1/workspace/notifications/stream");
       es.addEventListener("notification", (ev) => {
         try {
-          const payload = JSON.parse((ev as MessageEvent).data) as { app_key?: string };
+          const payload = JSON.parse((ev as MessageEvent).data) as {
+            type?: string;
+            app_key?: string;
+          };
+          if (payload.type === "profile_updated") {
+            setAvatarVersion((v) => v + 1);
+            if (subView === "mail") loadMessages();
+            return;
+          }
           if (payload.app_key === "mail") {
             loadFolders().then(() => {
               if (subView === "mail") loadMessages();
@@ -820,16 +828,7 @@ useEffect(() => {
       // EventSource not supported
     }
 
-    const timer = window.setInterval(async () => {
-      if (document.visibilityState !== "visible") return;
-      const changed = await loadFolders();
-      if (changed && subView === "mail") {
-        loadMessages();
-      }
-    }, 30000);
-
     return () => {
-      window.clearInterval(timer);
       if (es) es.close();
     };
   }, [mailboxEmail, subView, loadFolders, loadMessages]);
