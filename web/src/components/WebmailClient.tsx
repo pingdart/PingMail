@@ -126,6 +126,111 @@ function folderIcon(name: string) {
   }
 }
 
+function EmailTagInput({
+  label,
+  value,
+  onChange,
+  placeholder,
+  required = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  placeholder?: string;
+  required?: boolean;
+}) {
+  const [draft, setDraft] = useState("");
+  const tags = value
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const commitEmails = (raw: string) => {
+    const incoming = raw
+      .split(/[,;\s]+/)
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    if (incoming.length === 0) return;
+    const existingLower = new Set(tags.map((t) => t.toLowerCase()));
+    const next = [...tags];
+    for (const item of incoming) {
+      if (!existingLower.has(item)) {
+        existingLower.add(item);
+        next.push(item);
+      }
+    }
+    onChange(next.join(", "));
+    setDraft("");
+  };
+
+  const removeTag = (index: number) => {
+    const next = tags.filter((_, i) => i !== index);
+    onChange(next.join(", "));
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 rounded-[5px] border border-slate-200 bg-white px-2.5 py-1.5 focus-within:border-[#0891b2] focus-within:ring-1 focus-within:ring-[#0891b2] dark:border-slate-700 dark:bg-slate-800">
+      <span className="shrink-0 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+        {label}:
+      </span>
+      {tags.map((tag, idx) => (
+        <span
+          key={`${tag}-${idx}`}
+          className="inline-flex items-center gap-1 rounded-[4px] border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-800 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100"
+        >
+          <span>{tag}</span>
+          <button
+            type="button"
+            data-icon-btn="true"
+            onClick={() => removeTag(idx)}
+            aria-label={`Remove ${tag}`}
+            className="!h-3.5 !w-3.5 !min-h-0 !rounded-[3px] text-slate-400 hover:text-rose-500"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </span>
+      ))}
+      <input
+        type="text"
+        required={required && tags.length === 0}
+        value={draft}
+        onChange={(e) => {
+          const val = e.target.value;
+          if (val.includes(",") || val.includes(";")) {
+            commitEmails(val);
+          } else {
+            setDraft(val);
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === "Tab") {
+            if (draft.trim()) {
+              e.preventDefault();
+              commitEmails(draft);
+            }
+          } else if (e.key === "Backspace" && !draft && tags.length > 0) {
+            removeTag(tags.length - 1);
+          }
+        }}
+        onBlur={() => {
+          if (draft.trim()) {
+            commitEmails(draft);
+          }
+        }}
+        onPaste={(e) => {
+          const pasted = e.clipboardData.getData("text");
+          if (/[,;\s]/.test(pasted)) {
+            e.preventDefault();
+            commitEmails(pasted);
+          }
+        }}
+        placeholder={tags.length === 0 ? placeholder : "Add another..."}
+        className="min-w-[140px] flex-1 bg-transparent py-0.5 text-xs text-slate-900 outline-none placeholder:text-slate-400 dark:text-white"
+      />
+    </div>
+  );
+}
+
 function SenderAvatar({
   email,
   messageId,
@@ -222,6 +327,7 @@ export function WebmailClient({
   const [composeForm, setComposeForm] = useState({
     to: "",
     cc: "",
+    bcc: "",
     subject: "",
     text_body: "",
     in_reply_to: "",
@@ -678,7 +784,7 @@ export function WebmailClient({
             <button
               type="button"
               onClick={() => {
-                setComposeForm({ to: "", cc: "", subject: "", text_body: "", in_reply_to: "" });
+                setComposeForm({ to: "", cc: "", bcc: "", subject: "", text_body: "", in_reply_to: "" });
                 setComposeFiles([]);
                 setComposeOpen(true);
                 setDraftState(null);
@@ -790,7 +896,7 @@ export function WebmailClient({
             <div className="min-h-0 flex-1 overflow-y-auto">
               <WorkspaceContactsApp
                 onComposeTo={(email) => {
-                  setComposeForm({ to: email, cc: "", subject: "", text_body: "", in_reply_to: "" });
+                  setComposeForm({ to: email, cc: "", bcc: "", subject: "", text_body: "", in_reply_to: "" });
                   setComposeFiles([]);
                   setComposeOpen(true);
                 }}
@@ -986,6 +1092,7 @@ export function WebmailClient({
                             setComposeForm({
                               to: selectedMsg.from_addr,
                               cc: "",
+                              bcc: "",
                               subject: selectedMsg.subject.startsWith("Re:")
                                 ? selectedMsg.subject
                                 : `Re: ${selectedMsg.subject}`,
@@ -1007,6 +1114,7 @@ export function WebmailClient({
                             setComposeForm({
                               to: "",
                               cc: "",
+                              bcc: "",
                               subject: selectedMsg.subject.startsWith("Fwd:")
                                 ? selectedMsg.subject
                                 : `Fwd: ${selectedMsg.subject}`,
@@ -1459,6 +1567,7 @@ export function WebmailClient({
                       const fd = new FormData();
                       fd.append("to", composeForm.to);
                       fd.append("cc", composeForm.cc);
+                      fd.append("bcc", composeForm.bcc);
                       fd.append("subject", composeForm.subject);
                       fd.append("text_body", composeForm.text_body);
                       if (composeForm.in_reply_to) {
@@ -1481,7 +1590,7 @@ export function WebmailClient({
                       const data = await res.json();
                       if (data.success) {
                         setComposeOpen(false);
-                        setComposeForm({ to: "", cc: "", subject: "", text_body: "", in_reply_to: "" });
+                        setComposeForm({ to: "", cc: "", bcc: "", subject: "", text_body: "", in_reply_to: "" });
                         setComposeFiles([]);
                         const { local_delivered, queued_external, trace_id, attachments_count } = data.data;
                         const parts: string[] = [];
@@ -1500,20 +1609,24 @@ export function WebmailClient({
                   }}
                   className="mt-4 space-y-3 text-xs"
                 >
-                  <input
-                    type="text"
+                  <EmailTagInput
+                    label="To"
                     required
                     value={composeForm.to}
-                    onChange={(e) => setComposeForm({ ...composeForm, to: e.target.value })}
-                    placeholder="To (comma-separated, e.g. user@pingdart.local)"
-                    className="w-full rounded-[5px] border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                    onChange={(next) => setComposeForm({ ...composeForm, to: next })}
+                    placeholder="Type email and press Enter (e.g. user@pingdart.local)"
                   />
-                  <input
-                    type="text"
+                  <EmailTagInput
+                    label="CC"
                     value={composeForm.cc}
-                    onChange={(e) => setComposeForm({ ...composeForm, cc: e.target.value })}
-                    placeholder="CC (optional)"
-                    className="w-full rounded-[5px] border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                    onChange={(next) => setComposeForm({ ...composeForm, cc: next })}
+                    placeholder="Optional CC (press Enter for multiple)"
+                  />
+                  <EmailTagInput
+                    label="BCC"
+                    value={composeForm.bcc}
+                    onChange={(next) => setComposeForm({ ...composeForm, bcc: next })}
+                    placeholder="Optional BCC (press Enter for multiple)"
                   />
                   <input
                     type="text"
