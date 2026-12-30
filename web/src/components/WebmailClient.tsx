@@ -573,6 +573,15 @@ export function WebmailClient({
     }
   }, []);
 
+  const loadSignature = useCallback(async () => {
+    const res = await fetch("/api/v1/mail/settings").then((r) => r.json()).catch(() => null);
+    if (res?.success) {
+      setSignature(String(res.data.preferences?.signature_html ?? ""));
+    }
+  }, []);
+
+  const sigBlock = signature.trim() ? `\n\n--\n${signature.trim()}` : "";
+
   const loadFolders = useCallback(async (): Promise<boolean> => {
     let inboxChanged = false;
       try {
@@ -771,13 +780,14 @@ export function WebmailClient({
     onAuthChange?.(false);
   }, [onAuthChange]);
 
-// Load profile, drafts, and recipient suggestions once per authenticated session
+// Load profile, drafts, signature, and recipient suggestions once per authenticated session
 useEffect(() => {
   if (!mailboxEmail) return;
   loadProfile();
   loadDrafts();
   loadRecipientSuggestions();
-}, [mailboxEmail, loadProfile, loadDrafts, loadRecipientSuggestions]);
+  loadSignature();
+}, [mailboxEmail, loadProfile, loadDrafts, loadRecipientSuggestions, loadSignature]);
 
 useEffect(() => {
   window.addEventListener("pingdart-webmail-logout", handleMailboxLogout);
@@ -1210,7 +1220,7 @@ return (
           <button
             type="button"
             onClick={() => {
-              setComposeForm({ to: "", cc: "", bcc: "", subject: "", text_body: "", in_reply_to: "" });
+              setComposeForm({ to: "", cc: "", bcc: "", subject: "", text_body: sigBlock, in_reply_to: "" });
               setShowCc(false);
               setShowBcc(false);
               setComposeFiles([]);
@@ -1330,7 +1340,7 @@ return (
           <div className="min-h-0 flex-1 overflow-y-auto">
             <WorkspaceContactsApp
               onComposeTo={(email) => {
-                setComposeForm({ to: email, cc: "", bcc: "", subject: "", text_body: "", in_reply_to: "" });
+                setComposeForm({ to: email, cc: "", bcc: "", subject: "", text_body: sigBlock, in_reply_to: "" });
                 setComposeFiles([]);
                 setComposeOpen(true);
               }}
@@ -1370,6 +1380,7 @@ return (
               onBackToMail={() => navigateSubView("mail")}
               onProfileUpdated={() => {
                 loadProfile();
+                loadSignature();
                 setAvatarVersion((v) => v + 1);
               }}
             />
@@ -1699,9 +1710,11 @@ return (
                               subject: selectedMsg.subject.startsWith("Re:")
                                 ? selectedMsg.subject
                                 : `Re: ${selectedMsg.subject}`,
-                              text_body: `\n\n--- On ${new Date(selectedMsg.received_at).toLocaleString()}, ${selectedMsg.from_addr} wrote ---\n${selectedBody?.text_body || selectedMsg.snippet}`,
+                              text_body: `${sigBlock}\n\n--- On ${new Date(selectedMsg.received_at).toLocaleString()}, ${selectedMsg.from_addr} wrote ---\n${selectedBody?.text_body || selectedMsg.snippet}`,
                               in_reply_to: selectedMsg.id,
                             });
+                            setShowCc(false);
+                            setShowBcc(false);
                             setComposeFiles([]);
                             setComposeOpen(true);
                           }}
@@ -1733,9 +1746,11 @@ return (
                                   subject: selectedMsg.subject.startsWith("Re:")
                                     ? selectedMsg.subject
                                     : `Re: ${selectedMsg.subject}`,
-                                  text_body: `\n\n--- On ${new Date(selectedMsg.received_at).toLocaleString()}, ${selectedMsg.from_addr} wrote ---\n${selectedBody?.text_body || selectedMsg.snippet}`,
+                                  text_body: `${sigBlock}\n\n--- On ${new Date(selectedMsg.received_at).toLocaleString()}, ${selectedMsg.from_addr} wrote ---\n${selectedBody?.text_body || selectedMsg.snippet}`,
                                   in_reply_to: selectedMsg.id,
                                 });
+                                setShowCc(ccItems.length > 0);
+                                setShowBcc(false);
                                 setComposeFiles([]);
                                 setComposeOpen(true);
                               }}
@@ -1757,9 +1772,11 @@ return (
                               subject: selectedMsg.subject.startsWith("Fwd:")
                                 ? selectedMsg.subject
                                 : `Fwd: ${selectedMsg.subject}`,
-                              text_body: `\n\n--- Forwarded message ---\nFrom: ${selectedMsg.from_addr}\nSubject: ${selectedMsg.subject}\n\n${selectedBody?.text_body || selectedMsg.snippet}`,
+                              text_body: `${sigBlock}\n\n--- Forwarded message ---\nFrom: ${selectedMsg.from_addr}\nSubject: ${selectedMsg.subject}\n\n${selectedBody?.text_body || selectedMsg.snippet}`,
                               in_reply_to: "",
                             });
+                            setShowCc(false);
+                            setShowBcc(false);
                             setComposeFiles([]);
                             setComposeOpen(true);
                           }}

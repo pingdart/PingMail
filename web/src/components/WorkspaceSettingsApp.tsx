@@ -504,8 +504,12 @@ export function WorkspaceSettingsApp({
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(prefs),
               }).then((r) => r.json());
-              if (res?.success) setStatus("Preferences saved.");
-              else setError(res?.error?.message ?? "Failed to save preferences.");
+              if (res?.success) {
+                setStatus("Preferences saved.");
+                onProfileUpdated?.();
+              } else {
+                setError(res?.error?.message ?? "Failed to save preferences.");
+              }
             }}
             className="space-y-4 rounded-[5px] border border-slate-200 bg-white p-6 shadow-2xs dark:border-white/10 dark:bg-[#0b1d29]"
           >
