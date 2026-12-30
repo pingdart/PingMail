@@ -549,6 +549,7 @@ export function WebmailClient({
     soundEnabledRef.current = soundEnabled;
   }, [soundEnabled]);
   const prevInboxUnreadRef = useRef<number | null>(null);
+  const prevInboxTotalRef = useRef<number | null>(null);
 
   const loadProfile = useCallback(async () => {
     const res = await fetch("/api/v1/mail/profile").then((r) => r.json()).catch(() => null);
@@ -574,7 +575,8 @@ export function WebmailClient({
     }
   }, []);
 
-  const loadFolders = useCallback(async () => {
+  const loadFolders = useCallback(async (): Promise<boolean> => {
+    let inboxChanged = false;
     try {
       const res = await fetch("/api/v1/mail/folders").then((r) => r.json()).catch(() => null);
       if (res?.success) {
@@ -594,6 +596,13 @@ export function WebmailClient({
         const inbox = nextFolders.find((f) => f.name === "INBOX");
         if (inbox) {
           const nextUnread = Number(inbox.unread_count ?? 0);
+          const nextTotal = Number(inbox.total_count ?? 0);
+          if (
+            (prevInboxUnreadRef.current !== null && nextUnread !== prevInboxUnreadRef.current) ||
+            (prevInboxTotalRef.current !== null && nextTotal !== prevInboxTotalRef.current)
+          ) {
+            inboxChanged = true;
+          }
           if (prevInboxUnreadRef.current !== null && nextUnread > prevInboxUnreadRef.current) {
             if (soundEnabledRef.current) {
               playMailChime();
@@ -609,10 +618,8 @@ export function WebmailClient({
             }
           }
           prevInboxUnreadRef.current = nextUnread;
+          prevInboxTotalRef.current = nextTotal;
         }
-        loadProfile();
-        loadDrafts();
-        loadRecipientSuggestions();
       } else {
         setMailboxEmail(null);
         try {
@@ -625,7 +632,8 @@ export function WebmailClient({
     } finally {
       setAuthChecked(true);
     }
-  }, [onAuthChange, loadProfile, loadDrafts, loadRecipientSuggestions]);
+    return inboxChanged;
+  }, [onAuthChange]);
 
   const loadMessages = useCallback(async () => {
     if (!mailboxEmail) return;
@@ -760,7 +768,15 @@ export function WebmailClient({
       // ignore storage errors
     }
     onAuthChange?.(false);
-  }, [onAuthChange, loadProfile, loadDrafts, loadRecipientSuggestions]);
+  }, [onAuthChange]);
+
+  // Load profile, drafts, and recipient suggestions once per authenticated session
+  useEffect(() => {
+    if (!mailboxEmail) return;
+    loadProfile();
+    loadDrafts();
+    loadRecipientSuggestions();
+  }, [mailboxEmail, loadProfile, loadDrafts, loadRecipientSuggestions]);
 
   useEffect(() => {
     window.addEventListener("pingdart-webmail-logout", handleMailboxLogout);
@@ -771,7 +787,7 @@ export function WebmailClient({
     loadMessages();
   }, [loadMessages]);
 
-  // Real-time incoming mail sync via SSE + lightweight 5s polling
+  // Real-time incoming mail sync via SSE + lightweight 30s fallback folder check
   useEffect(() => {
     if (!mailboxEmail) return;
     let es: EventSource | null = null;
@@ -781,8 +797,9 @@ export function WebmailClient({
         try {
           const payload = JSON.parse((ev as MessageEvent).data) as { app_key?: string };
           if (payload.app_key === "mail") {
-            loadFolders();
-            loadMessages();
+            loadFolders().then(() => {
+              if (subView === "mail") loadMessages();
+            });
           }
         } catch {
           // ignore malformed event
@@ -792,13 +809,13 @@ export function WebmailClient({
       // EventSource not supported
     }
 
-    const timer = window.setInterval(() => {
+    const timer = window.setInterval(async () => {
       if (document.visibilityState !== "visible") return;
-      loadFolders();
-      if (subView === "mail") {
+      const changed = await loadFolders();
+      if (changed && subView === "mail") {
         loadMessages();
       }
-    }, 5000);
+    }, 30000);
 
     return () => {
       window.clearInterval(timer);
@@ -1120,6 +1137,8 @@ export function WebmailClient({
                   setAvatarVersion((v) => v + 1);
                   loadFolders();
                   loadMessages();
+                  loadDrafts();
+                  loadRecipientSuggestions();
                 }}
                 className="flex items-center gap-1.5 border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200 dark:hover:bg-white/5"
               >
