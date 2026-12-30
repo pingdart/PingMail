@@ -413,8 +413,8 @@ export function AppWorkspace({
         isSidebarWorkspace ? "md:h-screen md:overflow-hidden" : ""
       }`}
     >
-      {/* Top Bar (hidden on full-screen login) */}
-      {!((mode === "admin" && !user && authChecked) || (mode === "webmail" && !webmailAuthenticated)) && (
+      {/* Top Bar (hidden on full-screen login and loading screen) */}
+      {!((mode === "admin" && !user) || (mode === "webmail" && !webmailAuthenticated)) && (
         <header className="sticky top-0 z-30 flex h-16 items-stretch border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-white/10 dark:bg-[#06131c]/95">
           {/* Brand Cap aligned with Sidebar */}
           <div
@@ -518,12 +518,29 @@ export function AppWorkspace({
         </header>
       )}
 
-      {/* Admin Loading State (before initial auth check completes) */}
+      {/* Admin Loading State (full-screen branded loader before initial auth check completes) */}
       {mode === "admin" && !user && !authChecked && (
-        <div className="flex flex-1 items-center justify-center p-8">
-          <div className="flex items-center gap-2.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-            <RefreshCw className="h-4 w-4 animate-spin text-[#0891b2]" />
-            <span>Verifying session...</span>
+        <div className="relative flex min-h-screen flex-1 flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[#030b1c] via-[#06122E] to-[#0a2352] px-6 text-white">
+          <div className="pointer-events-none absolute -bottom-32 -left-24 h-96 w-96 rounded-full bg-[#67F5FF]/10 blur-3xl" />
+          <div className="pointer-events-none absolute -top-24 right-1/4 h-80 w-80 rounded-full bg-[#0891b2]/15 blur-3xl" />
+
+          <div className="relative z-10 flex flex-col items-center text-center">
+            <div className="relative flex h-20 w-20 items-center justify-center">
+              <div className="absolute inset-0 animate-spin rounded-full border-2 border-[#67F5FF]/20 border-t-[#67F5FF]" />
+              <img
+                src="/logo.png"
+                alt="PingMail"
+                className="h-11 w-11 object-contain"
+              />
+            </div>
+
+            <div className="mt-5 text-xl font-bold tracking-tight text-white">
+              PingMail
+            </div>
+            <div className="mt-1.5 flex items-center gap-2 text-xs text-cyan-200/80">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#67F5FF]" />
+              <span>Loading Control Plane...</span>
+            </div>
           </div>
         </div>
       )}
