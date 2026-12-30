@@ -24,6 +24,7 @@ import {
 import { WebmailClient } from "./WebmailClient";
 import { WorkspaceCalendarApp } from "./WorkspaceCalendarApp";
 import { WorkspaceContactsApp } from "./WorkspaceContactsApp";
+import { WorkspaceDriveApp } from "./WorkspaceDriveApp";
 import { WorkspaceNotificationsApp } from "./WorkspaceNotificationsApp";
 import { WorkspaceTasksApp } from "./WorkspaceTasksApp";
 
@@ -33,6 +34,7 @@ export type WorkspaceAppRoute =
   | "contacts"
   | "calendar"
   | "tasks"
+  | "drive"
   | "notifications";
 
 interface WorkspaceSessionData {
@@ -54,7 +56,7 @@ const LAUNCHER_APPS = [
   { key: "calendar", label: "Calendar", href: "/workspace/calendar", Icon: Calendar, phase: 1 },
   { key: "tasks", label: "Tasks", href: "/workspace/tasks", Icon: CheckSquare, phase: 1 },
   { key: "notifications", label: "Alerts", href: "/workspace/notifications", Icon: Bell, phase: 1 },
-  { key: "drive", label: "Drive", href: "#", Icon: FolderOpen, phase: 2 },
+  { key: "drive", label: "Drive", href: "/workspace/drive", Icon: FolderOpen, phase: 1 },
   { key: "chat", label: "Team Chat", href: "#", Icon: MessageSquare, phase: 2 },
   { key: "invoices", label: "Invoices", href: "#", Icon: FileText, phase: 2 },
   { key: "ai", label: "AI Assistant", href: "#", Icon: Sparkles, phase: 2 },
@@ -303,6 +305,7 @@ export function WorkspaceShell({ activeApp }: { activeApp: WorkspaceAppRoute }) 
                 ["contacts", "Contacts", "/workspace/contacts"],
                 ["calendar", "Calendar", "/workspace/calendar"],
                 ["tasks", "Tasks", "/workspace/tasks"],
+                ["drive", "Drive", "/workspace/drive"],
               ] as const
             ).map(([key, label, href]) => (
               <Link
@@ -412,6 +415,7 @@ export function WorkspaceShell({ activeApp }: { activeApp: WorkspaceAppRoute }) 
           <WorkspaceCalendarApp mailboxEmail={session.mailbox.email} />
         )}
         {activeApp === "tasks" && <WorkspaceTasksApp />}
+        {activeApp === "drive" && <WorkspaceDriveApp />}
         {activeApp === "notifications" && (
           <WorkspaceNotificationsApp onUnreadChange={setUnreadCount} />
         )}

@@ -41,6 +41,7 @@ const WORKSPACE_APPS = [
   { key: "contacts", label: "Contacts" },
   { key: "calendar", label: "Calendar" },
   { key: "tasks", label: "Tasks" },
+  { key: "drive", label: "Drive" },
   { key: "notifications", label: "Notifications" },
 ];
 

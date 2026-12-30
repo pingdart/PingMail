@@ -55,8 +55,8 @@ export const WORKSPACE_APP_REGISTRY: WorkspaceAppDefinition[] = [
   {
     key: "drive",
     label: "Drive",
-    href: "#",
-    lifecycle: "in_development",
+    href: "/workspace/drive",
+    lifecycle: "available",
     phase: 2,
     minEdition: "basic",
   },

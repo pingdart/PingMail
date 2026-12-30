@@ -1,0 +1,431 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Download,
+  Eye,
+  File,
+  Folder,
+  FolderOpen,
+  Link2,
+  Plus,
+  RotateCcw,
+  Search,
+  Star,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+
+interface DriveFolder {
+  id: string;
+  parent_id: string | null;
+  name: string;
+  is_shared: boolean;
+}
+
+interface DriveFile {
+  id: string;
+  folder_id: string | null;
+  is_owner: boolean;
+  name: string;
+  mime_type: string;
+  size_bytes: number;
+  is_shared: boolean;
+  is_starred: boolean;
+  is_trashed: boolean;
+  version: number;
+  updated_at: string;
+  shares: { id: string; share_token: string; has_password: boolean; expires_at: string | null }[];
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function WorkspaceDriveApp() {
+  const [folders, setFolders] = useState<DriveFolder[]>([]);
+  const [files, setFiles] = useState<DriveFile[]>([]);
+  const [usedBytes, setUsedBytes] = useState(0);
+  const [view, setView] = useState<"files" | "starred" | "shared" | "trash">("files");
+  const [folderId, setFolderId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [blockedMsg, setBlockedMsg] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [previewFile, setPreviewFile] = useState<DriveFile | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const load = useCallback(async () => {
+    const params = new URLSearchParams({ view });
+    if (folderId) params.set("folder_id", folderId);
+    if (query.trim()) params.set("q", query.trim());
+    const res = await fetch(`/api/v1/workspace/drive?${params.toString()}`).then((r) =>
+      r.json()
+    );
+    if (res?.success) {
+      setBlockedMsg(null);
+      setFolders(res.data.folders);
+      setFiles(res.data.files);
+      setUsedBytes(res.data.used_bytes);
+    } else if (
+      res?.error?.code === "PLAN_ENTITLEMENT_REQUIRED" ||
+      res?.error?.code === "APP_DISABLED_BY_ADMIN"
+    ) {
+      setBlockedMsg(res.error.message);
+    }
+  }, [view, folderId, query]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (blockedMsg) {
+    return (
+      <div className="mx-auto max-w-2xl p-8">
+        <div className="rounded-[10px] border border-amber-200 bg-amber-50 p-6 text-center dark:border-amber-500/30 dark:bg-amber-500/10">
+          <FolderOpen className="mx-auto h-8 w-8 text-amber-600" />
+          <h2 className="mt-3 text-base font-bold text-slate-900 dark:text-white">
+            PingMail Drive Unavailable
+          </h2>
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{blockedMsg}</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6 p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+            PingMail Drive
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Secure cloud file storage, image/PDF preview, share links, and recycle bin · Used:{" "}
+            <strong>{formatBytes(usedBytes)}</strong>
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            className="hidden"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              const fd = new FormData();
+              fd.append("file", f);
+              if (folderId) fd.append("folder_id", folderId);
+              const res = await fetch("/api/v1/workspace/drive", {
+                method: "POST",
+                body: fd,
+              }).then((r) => r.json());
+              if (res?.success) {
+                setStatus(`Uploaded ${res.data.name}.`);
+                await load();
+              } else {
+                setStatus(res?.error?.message ?? "Upload failed.");
+              }
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="flex items-center gap-1.5 bg-[#06122E] px-4 py-2 text-xs font-semibold text-[#67F5FF]"
+          >
+            <Upload className="h-3.5 w-3.5" /> Upload File
+          </button>
+        </div>
+      </div>
+
+      {status && (
+        <div className="rounded-[8px] border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+          {status}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1 rounded-full border border-slate-200 bg-white p-1 dark:border-white/10 dark:bg-[#0b1d29]">
+          {(
+            [
+              ["files", "My Files"],
+              ["starred", "Starred"],
+              ["shared", "Shared"],
+              ["trash", "Recycle Bin"],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => {
+                setView(k);
+                setFolderId(null);
+              }}
+              className={`px-3.5 py-1 text-xs font-semibold ${
+                view === k
+                  ? "bg-[#06122E] text-[#67F5FF]"
+                  : "text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="flex gap-1.5">
+            <input
+              placeholder="New folder..."
+              value={newFolderName}
+              onChange={(e) => setNewFolderName(e.target.value)}
+              className="border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#0b1d29] dark:text-white"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                if (!newFolderName.trim()) return;
+                const res = await fetch("/api/v1/workspace/drive", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    action: "create_folder",
+                    name: newFolderName,
+                    parent_id: folderId,
+                  }),
+                }).then((r) => r.json());
+                if (res?.success) {
+                  setNewFolderName("");
+                  await load();
+                }
+              }}
+              className="flex items-center gap-1 bg-[#0891b2] px-3 text-xs font-semibold text-white"
+            >
+              <Plus className="h-3.5 w-3.5" /> Folder
+            </button>
+          </div>
+          <div className="relative w-56">
+            <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search files..."
+              className="w-full border border-slate-200 bg-white pl-9 pr-3 text-xs dark:border-white/10 dark:bg-[#0b1d29] dark:text-white"
+            />
+          </div>
+        </div>
+      </div>
+
+      {folderId && (
+        <button
+          type="button"
+          onClick={() => setFolderId(null)}
+          className="text-xs font-semibold text-[#0891b2] hover:underline"
+        >
+          ← Back to Root
+        </button>
+      )}
+
+      {view === "files" && folders.length > 0 && (
+        <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {folders.map((fld) => (
+            <button
+              key={fld.id}
+              type="button"
+              onClick={() => setFolderId(fld.id)}
+              className="flex items-center gap-3 rounded-[10px] border border-slate-200 bg-white p-3.5 text-left shadow-2xs hover:border-[#0891b2] dark:border-white/10 dark:bg-[#0b1d29]"
+            >
+              <Folder className="h-5 w-5 text-[#0891b2]" />
+              <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                {fld.name}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="rounded-[10px] border border-slate-200 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-[#0b1d29]">
+        {files.length === 0 ? (
+          <p className="py-10 text-center text-xs text-slate-500">
+            No files in this view yet. Upload a file to get started.
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-100 dark:divide-white/10">
+            {files.map((f) => {
+              const canPreview =
+                f.mime_type.startsWith("image/") || f.mime_type === "application/pdf";
+              return (
+                <div
+                  key={f.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <File className="h-5 w-5 shrink-0 text-[#0891b2]" />
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                        {f.name}{" "}
+                        <span className="font-normal text-slate-400">v{f.version}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {formatBytes(f.size_bytes)} · {f.mime_type}
+                      </div>
+                      {f.shares.length > 0 && (
+                        <div className="mt-1 text-[10px] font-mono text-[#0891b2]">
+                          Share link: /api/v1/workspace/drive/share/{f.shares[0].share_token}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {canPreview && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewFile(f)}
+                        className="flex items-center gap-1 border border-slate-200 px-2.5 py-1 text-[11px] font-semibold dark:border-white/10"
+                      >
+                        <Eye className="h-3 w-3" /> Preview
+                      </button>
+                    )}
+                    <a
+                      href={`/api/v1/workspace/drive/file/${f.id}?download=1`}
+                      className="flex items-center gap-1 border border-slate-200 px-2.5 py-1 text-[11px] font-semibold dark:border-white/10"
+                    >
+                      <Download className="h-3 w-3" /> Download
+                    </a>
+                    {!f.is_trashed && f.is_owner && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await fetch("/api/v1/workspace/drive", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ id: f.id, is_starred: !f.is_starred }),
+                            });
+                            await load();
+                          }}
+                          className={`border px-2.5 py-1 text-[11px] ${
+                            f.is_starred
+                              ? "border-amber-300 bg-amber-50 text-amber-600"
+                              : "border-slate-200 text-slate-600 dark:border-white/10"
+                          }`}
+                        >
+                          <Star className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await fetch("/api/v1/workspace/drive", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                action: "create_share",
+                                file_id: f.id,
+                                expires_hours: 168,
+                              }),
+                            }).then((r) => r.json());
+                            if (res?.success) {
+                              setStatus(`Share link created for ${f.name} (expires in 7 days).`);
+                              await load();
+                            }
+                          }}
+                          className="flex items-center gap-1 border border-slate-200 px-2.5 py-1 text-[11px] font-semibold dark:border-white/10"
+                        >
+                          <Link2 className="h-3 w-3" /> Share
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await fetch("/api/v1/workspace/drive", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ id: f.id, is_trashed: true }),
+                            });
+                            await load();
+                          }}
+                          className="border border-slate-200 px-2.5 py-1 text-[11px] text-rose-600 dark:border-white/10"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </>
+                    )}
+                    {f.is_trashed && f.is_owner && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await fetch("/api/v1/workspace/drive", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ id: f.id, is_trashed: false }),
+                            });
+                            await load();
+                          }}
+                          className="flex items-center gap-1 border border-slate-200 px-2.5 py-1 text-[11px] font-semibold dark:border-white/10"
+                        >
+                          <RotateCcw className="h-3 w-3" /> Restore
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await fetch(
+                              `/api/v1/workspace/drive?id=${encodeURIComponent(f.id)}`,
+                              { method: "DELETE" }
+                            );
+                            await load();
+                          }}
+                          className="bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+                        >
+                          Delete Forever
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {previewFile && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="flex max-h-[90vh] w-full max-w-4xl flex-col rounded-[12px] bg-white p-4 dark:bg-[#0b1d29]">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-sm font-bold text-slate-900 dark:text-white">
+                {previewFile.name}
+              </span>
+              <button
+                type="button"
+                data-icon-btn
+                onClick={() => setPreviewFile(null)}
+                className="text-slate-500 hover:text-slate-900 dark:text-slate-300"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-auto rounded-[8px] bg-slate-100 p-2 dark:bg-[#06131c]">
+              {previewFile.mime_type.startsWith("image/") ? (
+                <img
+                  src={`/api/v1/workspace/drive/file/${previewFile.id}`}
+                  alt={previewFile.name}
+                  className="mx-auto max-h-[75vh] object-contain"
+                />
+              ) : (
+                <iframe
+                  src={`/api/v1/workspace/drive/file/${previewFile.id}`}
+                  title={previewFile.name}
+                  className="h-[75vh] w-full rounded"
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

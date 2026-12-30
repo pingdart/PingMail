@@ -41,10 +41,10 @@ describe("PingMail Workspace Phase 1 & 1A Hardening", () => {
     assert.equal(isAppAvailable("calendar"), true);
     assert.equal(isAppAvailable("tasks"), true);
     assert.equal(isAppAvailable("notifications"), true);
+    assert.equal(isAppAvailable("drive"), true);
 
-    assert.equal(isAppAvailable("drive"), false);
     assert.equal(isAppAvailable("chat"), false);
-    assert.equal(getAppDefinition("drive")?.lifecycle, "in_development");
+    assert.equal(getAppDefinition("drive")?.lifecycle, "available");
     assert.equal(getAppDefinition("chat")?.lifecycle, "in_development");
   });
 

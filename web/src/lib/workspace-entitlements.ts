@@ -4,7 +4,13 @@ import { getActivePlanState } from "./license-guard.ts";
 import type { ProductEdition, WorkspaceAppKey } from "./plans.ts";
 import { isAppAvailable } from "./workspace-registry.ts";
 
-export type Phase1AppKey = "mail" | "contacts" | "calendar" | "tasks" | "notifications";
+export type Phase1AppKey =
+  | "mail"
+  | "contacts"
+  | "calendar"
+  | "tasks"
+  | "drive"
+  | "notifications";
 
 export async function getWorkspaceEntitlementSummary(domainId: string): Promise<{
   edition: ProductEdition;
@@ -36,6 +42,7 @@ export async function getWorkspaceEntitlementSummary(domainId: string): Promise<
     "contacts",
     "calendar",
     "tasks",
+    "drive",
     "notifications",
   ];
   const enabledApps = candidatePhase1.filter((app) => {

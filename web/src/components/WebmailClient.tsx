@@ -468,6 +468,12 @@ export function WebmailClient({
                 {statusMsg}
               </span>
             )}
+            <a
+              href="/workspace"
+              className="flex items-center gap-1.5 border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#06122E] shadow-2xs transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-[#67F5FF] dark:hover:bg-white/5"
+            >
+              Workspace Apps
+            </a>
             <button
               type="button"
               onClick={() => {
