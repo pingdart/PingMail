@@ -14,7 +14,6 @@ import {
   Sun,
   Moon,
   User,
-  Users,
   Settings,
   Eye,
   EyeOff,
@@ -129,6 +128,7 @@ export default function HomePage() {
 
   const [setupForm, setSetupForm] = useState({
     mail_hostname: "mail.company.com",
+    timezone: "UTC",
     admin_email: "admin@company.com",
     admin_display_name: "Administrator",
     admin_password: "",
@@ -473,181 +473,300 @@ export default function HomePage() {
               </div>
 
               <div className="p-7">
-                {/* Administrator Setup Header */}
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-50 text-[#1d4ed8] dark:bg-blue-500/15 dark:text-blue-400">
-                    <Users className="h-4.5 w-4.5" />
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                      Administrator Setup
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Create the first administrator and configure your mail server.
-                    </p>
-                  </div>
-                </div>
-
-                {!setupCompleted ? (
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      setSetupMsg(null);
-                      const res = await fetch("/api/v1/setup", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify(setupForm),
-                      });
-                      const data = await res.json();
-                      if (data.success) {
-                        setSetupCompleted(true);
-                        setSetupMsg("Installation completed and locked.");
-                      } else {
-                        setSetupMsg(data.error?.message ?? "Setup failed.");
-                      }
-                    }}
-                    className="mt-5 space-y-5"
-                  >
-                    <div className="grid gap-4 sm:grid-cols-2">
+                {setupCompleted ? (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-3">
+                      <CheckCircle2 className="h-6 w-6 text-emerald-500" />
                       <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Mail Hostname
-                        </label>
-                        <div className="flex items-center gap-2.5">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#1d4ed8] dark:bg-blue-500/15 dark:text-blue-400">
-                            <Server className="h-4 w-4" />
-                          </span>
-                          <input
-                            type="text"
-                            required
-                            value={setupForm.mail_hostname}
-                            onChange={(e) =>
-                              setSetupForm({ ...setupForm, mail_hostname: e.target.value })
-                            }
-                            placeholder="mail.company.com"
-                            className="w-full rounded-[5px] border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Administrator Email
-                        </label>
-                        <div className="flex items-center gap-2.5">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#1d4ed8] dark:bg-blue-500/15 dark:text-blue-400">
-                            <Mail className="h-4 w-4" />
-                          </span>
-                          <input
-                            type="email"
-                            required
-                            value={setupForm.admin_email}
-                            onChange={(e) =>
-                              setSetupForm({ ...setupForm, admin_email: e.target.value })
-                            }
-                            placeholder="admin@company.com"
-                            className="w-full rounded-[5px] border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Display Name
-                        </label>
-                        <div className="flex items-center gap-2.5">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#1d4ed8] dark:bg-blue-500/15 dark:text-blue-400">
-                            <User className="h-4 w-4" />
-                          </span>
-                          <input
-                            type="text"
-                            required
-                            value={setupForm.admin_display_name}
-                            onChange={(e) =>
-                              setSetupForm({ ...setupForm, admin_display_name: e.target.value })
-                            }
-                            placeholder="Administrator"
-                            className="w-full rounded-[5px] border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Admin Password (12+ chars)
-                        </label>
-                        <div className="flex items-center gap-2.5">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#1d4ed8] dark:bg-blue-500/15 dark:text-blue-400">
-                            <Lock className="h-4 w-4" />
-                          </span>
-                          <div className="relative w-full">
-                            <input
-                              type={showPassword ? "text" : "password"}
-                              required
-                              minLength={12}
-                              value={setupForm.admin_password}
-                              onChange={(e) =>
-                                setSetupForm({ ...setupForm, admin_password: e.target.value })
-                              }
-                              placeholder="••••••••••••"
-                              className="w-full rounded-[5px] border border-slate-200 bg-white py-2 pl-3.5 pr-9 text-sm text-slate-900 outline-none focus:border-[#1d4ed8] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-                            />
-                            <button
-                              type="button"
-                              data-icon-btn
-                              onClick={() => setShowPassword((v) => !v)}
-                              className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
-                            >
-                              {showPassword ? (
-                                <EyeOff className="h-4 w-4" />
-                              ) : (
-                                <Eye className="h-4 w-4" />
-                              )}
-                            </button>
-                          </div>
-                        </div>
+                        <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                          Step 6: DNS Setup & Admin Login
+                        </h2>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Setup is complete and permanently locked. Sign in to connect your domain and verify DNS.
+                        </p>
                       </div>
                     </div>
-
-                    {/* 6-Step Checklist */}
-                    <ol className="space-y-2 pt-2">
-                      {SETUP_STEPS.map(({ full, icon: StepIcon }, i) => (
-                        <li
-                          key={full}
-                          className="flex items-center justify-between gap-3 rounded-[8px] border border-slate-100 bg-slate-50/70 px-4 py-2.5 text-xs dark:border-white/5 dark:bg-[#06131c]/60"
-                        >
-                          <div className="flex items-center gap-3">
-                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
-                            <StepIcon className="h-3.5 w-3.5 shrink-0 text-[#1d4ed8] dark:text-blue-400" />
-                            <span className="font-medium text-slate-700 dark:text-slate-200">
-                              Step {i + 1}: {full}
-                            </span>
-                          </div>
-                          <span className="rounded-md bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                            Ready
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                      <span className="text-xs text-[#1d4ed8] dark:text-blue-300">
-                        {setupMsg ?? ""}
-                      </span>
-                      <button
-                        type="submit"
-                        className="inline-flex items-center gap-2 rounded-[5px] bg-[#06122E] px-5 py-2.5 text-xs font-semibold text-[#67F5FF] shadow-md transition hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
-                      >
-                        <Rocket className="h-3.5 w-3.5" />
-                        Initialize & Lock Setup
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </form>
+                    <button
+                      type="button"
+                      onClick={() => setMode("admin")}
+                      className="inline-flex items-center gap-2 bg-[#06122E] px-5 py-2.5 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                    >
+                      Go to Admin Sign In <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 ) : (
-                  <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
-                    Setup is complete and locked. Switch to the Admin tab to sign in.
-                  </p>
+                  <div className="space-y-6">
+                    {/* Active Step Header */}
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-white/10">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-cyan-50 text-[#06122E] dark:bg-cyan-500/15 dark:text-[#67F5FF]">
+                          {(() => {
+                            const StepIcon = SETUP_STEPS[activeStep].icon;
+                            return <StepIcon className="h-4.5 w-4.5" />;
+                          })()}
+                        </div>
+                        <div>
+                          <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                            Step {activeStep + 1} of {SETUP_STEPS.length}: {SETUP_STEPS[activeStep].full}
+                          </h2>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Use the sidebar or buttons below to navigate through each step.
+                          </p>
+                        </div>
+                      </div>
+                      <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                        Step {activeStep + 1}/6
+                      </span>
+                    </div>
+
+                    {/* Step 1: Environment & Port 25 */}
+                    {activeStep === 0 && (
+                      <div className="space-y-3">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          {[
+                            { label: "Control Plane", value: health?.control_plane },
+                            { label: "MySQL 8", value: health?.mysql },
+                            { label: "Redis Bus", value: health?.redis },
+                            { label: "Rust Engine (:8080)", value: health?.mail_engine },
+                          ].map((item) => (
+                            <div
+                              key={item.label}
+                              className="flex items-center justify-between rounded-[8px] border border-slate-200 bg-slate-50/70 px-4 py-3 text-xs dark:border-white/10 dark:bg-[#06131c]/60"
+                            >
+                              <span className="font-medium text-slate-700 dark:text-slate-200">
+                                {item.label}
+                              </span>
+                              <StatusBadge value={item.value} />
+                            </div>
+                          ))}
+                        </div>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Outbound TCP port 25 is tested during VPS preflight (`scripts/ph2/ph2-preflight.sh`). If blocked by your cloud provider, configure an optional SMTP smarthost in `.env`.
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Step 2: Server & Mail Hostname */}
+                    {activeStep === 1 && (
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            Mail Hostname (FQDN)
+                          </label>
+                          <div className="flex items-center gap-2.5">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cyan-50 text-[#06122E] dark:bg-cyan-500/15 dark:text-[#67F5FF]">
+                              <Server className="h-4 w-4" />
+                            </span>
+                            <input
+                              type="text"
+                              required
+                              value={setupForm.mail_hostname}
+                              onChange={(e) =>
+                                setSetupForm({ ...setupForm, mail_hostname: e.target.value })
+                              }
+                              placeholder="mail.company.com"
+                              className="w-full border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            Time Zone
+                          </label>
+                          <input
+                            type="text"
+                            value={setupForm.timezone}
+                            onChange={(e) =>
+                              setSetupForm({ ...setupForm, timezone: e.target.value })
+                            }
+                            placeholder="UTC"
+                            className="w-full border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Step 3: Secret Generation & Administrator Setup */}
+                    {activeStep === 2 && (
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            Administrator Email
+                          </label>
+                          <div className="flex items-center gap-2.5">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cyan-50 text-[#06122E] dark:bg-cyan-500/15 dark:text-[#67F5FF]">
+                              <Mail className="h-4 w-4" />
+                            </span>
+                            <input
+                              type="email"
+                              required
+                              value={setupForm.admin_email}
+                              onChange={(e) =>
+                                setSetupForm({ ...setupForm, admin_email: e.target.value })
+                              }
+                              placeholder="admin@company.com"
+                              className="w-full border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            Display Name
+                          </label>
+                          <div className="flex items-center gap-2.5">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cyan-50 text-[#06122E] dark:bg-cyan-500/15 dark:text-[#67F5FF]">
+                              <User className="h-4 w-4" />
+                            </span>
+                            <input
+                              type="text"
+                              required
+                              value={setupForm.admin_display_name}
+                              onChange={(e) =>
+                                setSetupForm({ ...setupForm, admin_display_name: e.target.value })
+                              }
+                              placeholder="Administrator"
+                              className="w-full border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            Admin Password (minimum 12 characters, hashed with Argon2id)
+                          </label>
+                          <div className="flex items-center gap-2.5">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cyan-50 text-[#06122E] dark:bg-cyan-500/15 dark:text-[#67F5FF]">
+                              <Lock className="h-4 w-4" />
+                            </span>
+                            <div className="relative w-full">
+                              <input
+                                type={showPassword ? "text" : "password"}
+                                required
+                                minLength={12}
+                                value={setupForm.admin_password}
+                                onChange={(e) =>
+                                  setSetupForm({ ...setupForm, admin_password: e.target.value })
+                                }
+                                placeholder="••••••••••••"
+                                className="w-full border border-slate-200 bg-white pl-3.5 pr-10 text-sm text-slate-900 outline-none focus:border-[#06122E] dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                              />
+                              <button
+                                type="button"
+                                data-icon-btn
+                                onClick={() => setShowPassword((v) => !v)}
+                                className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                              >
+                                {showPassword ? (
+                                  <EyeOff className="h-4 w-4" />
+                                ) : (
+                                  <Eye className="h-4 w-4" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Step 4: Forward-Only MySQL 8 Schema Initialization */}
+                    {activeStep === 3 && (
+                      <div className="space-y-2.5 rounded-[8px] border border-slate-200 bg-slate-50/70 p-4 text-xs dark:border-white/10 dark:bg-[#06131c]/60">
+                        <div className="font-semibold text-slate-800 dark:text-white">
+                          Forward-Only Migration Policy (`0001` – `0008`)
+                        </div>
+                        <ul className="list-disc space-y-1 pl-4 text-slate-600 dark:text-slate-300">
+                          <li>Acquires crash-safe MySQL advisory lock (`GET_LOCK`) before running.</li>
+                          <li>Verifies SHA-256 checksums and halts on interrupted `pending`/`failed` runs.</li>
+                          <li>Zero destructive `DROP TABLE` or automatic `DOWN` migrations.</li>
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* Step 5: Review & Initialize */}
+                    {activeStep === 4 && (
+                      <div className="space-y-3 rounded-[8px] border border-slate-200 bg-slate-50/70 p-4 text-xs dark:border-white/10 dark:bg-[#06131c]/60">
+                        <div className="font-semibold text-slate-800 dark:text-white">
+                          Ready to Initialize & Lock Setup
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <div>Mail Hostname: <strong>{setupForm.mail_hostname}</strong></div>
+                          <div>Time Zone: <strong>{setupForm.timezone}</strong></div>
+                          <div>Admin Email: <strong>{setupForm.admin_email}</strong></div>
+                          <div>Password Set: <strong>{setupForm.admin_password.length >= 12 ? "Yes (12+ chars)" : "Missing / < 12 chars"}</strong></div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Step 6: DNS Setup & Admin Login */}
+                    {activeStep === 5 && (
+                      <div className="space-y-2 rounded-[8px] border border-slate-200 bg-slate-50/70 p-4 text-xs text-slate-600 dark:border-white/10 dark:bg-[#06131c]/60 dark:text-slate-300">
+                        Complete Step 5 (&quot;Initialize &amp; Lock Setup&quot;) first, then sign in to the Admin dashboard to add your domain, generate DKIM keys, and verify DNS records.
+                      </div>
+                    )}
+
+                    {setupMsg && (
+                      <p className="text-xs font-medium text-[#06122E] dark:text-[#67F5FF]">
+                        {setupMsg}
+                      </p>
+                    )}
+
+                    {/* Navigation Footer */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                      <button
+                        type="button"
+                        disabled={activeStep === 0}
+                        onClick={() => setActiveStep((s) => Math.max(0, s - 1))}
+                        className="border border-slate-200 bg-white px-5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                      >
+                        Back
+                      </button>
+
+                      {activeStep < 4 ? (
+                        <button
+                          type="button"
+                          onClick={() => setActiveStep((s) => Math.min(5, s + 1))}
+                          className="inline-flex items-center gap-2 bg-[#06122E] px-5 py-2 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                        >
+                          Next: {SETUP_STEPS[activeStep + 1].short}
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      ) : activeStep === 4 ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setSetupMsg(null);
+                            const res = await fetch("/api/v1/setup", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify(setupForm),
+                            });
+                            const data = await res.json();
+                            if (data.success) {
+                              setSetupCompleted(true);
+                              setActiveStep(5);
+                              setSetupMsg("Installation completed and locked.");
+                            } else {
+                              setSetupMsg(data.error?.message ?? "Setup failed.");
+                            }
+                          }}
+                          className="inline-flex items-center gap-2 bg-[#06122E] px-5 py-2.5 text-xs font-semibold text-[#67F5FF] shadow-md transition hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                        >
+                          <Rocket className="h-3.5 w-3.5" />
+                          Initialize & Lock Setup
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setMode("admin")}
+                          className="inline-flex items-center gap-2 bg-[#06122E] px-5 py-2 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                        >
+                          Go to Admin <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
