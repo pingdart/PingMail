@@ -1,5 +1,4 @@
- import mysql from "mysql2/promise";
-import { createSqlitePool, type DbConnectionLike, type DbPoolLike } from "./sqlite-adapter.ts";
+import mysql from "mysql2/promise";
 import { createSqlitePool, type DbConnectionLike, type DbPoolLike } from "./sqlite-adapter.ts";
 
 let mysqlPool: mysql.Pool | null = null;

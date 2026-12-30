@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import type mysql from "mysql2/promise";
 import { runMigrations } from "./migrations.ts";
 import { getPool } from "./db.ts";
 
@@ -40,7 +41,7 @@ test("SQLite fallback runs all 0001-0008 migrations and supports MySQL-compatibl
        ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`,
       ["smtp.example.com"]
     );
-    const [rows] = await conn.query<{ setting_value: string }[]>(
+    const [rows] = await conn.query<mysql.RowDataPacket[]>(
       "SELECT setting_value FROM server_settings WHERE setting_key = 'mail_hostname' FOR UPDATE"
     );
     await conn.commit();
