@@ -27,11 +27,18 @@ import {
   X,
 } from "lucide-react";
 
+interface DrivePermission {
+  id: string;
+  email: string;
+  permission: "view" | "edit";
+}
+
 interface DriveFolder {
   id: string;
   parent_id: string | null;
   name: string;
   is_shared: boolean;
+  permissions?: DrivePermission[];
 }
 
 interface DriveFile {
@@ -47,6 +54,7 @@ interface DriveFile {
   version: number;
   updated_at: string;
   shares: { id: string; share_token: string; has_password: boolean; expires_at: string | null }[];
+  permissions?: DrivePermission[];
 }
 
 function formatBytes(bytes: number): string {
@@ -70,6 +78,12 @@ export function WorkspaceDriveApp() {
   const [previewText, setPreviewText] = useState<string | null>(null);
   const [layoutMode, setLayoutMode] = useState<"grid" | "list">("grid");
   const [shareTarget, setShareTarget] = useState<DriveFile | null>(null);
+  const [folderShareTarget, setFolderShareTarget] = useState<DriveFolder | null>(null);
+  const [shareMode, setShareMode] = useState<"internal" | "external">("internal");
+  const [internalEmail, setInternalEmail] = useState("");
+  const [internalPerm, setInternalPerm] = useState<"view" | "edit">("view");
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [orgUsers, setOrgUsers] = useState<{ id: string; email: string; name: string }[]>([]);
   const [sharePassword, setSharePassword] = useState("");
   const [shareHours, setShareHours] = useState(168);
   const [openFolderMenu, setOpenFolderMenu] = useState<string | null>(null);
@@ -90,6 +104,7 @@ export function WorkspaceDriveApp() {
         setFolders(res.data.folders);
         setFiles(res.data.files);
         setUsedBytes(res.data.used_bytes);
+        setOrgUsers(res.data.org_users ?? []);
       } else if (
         res?.error?.code === "PLAN_ENTITLEMENT_REQUIRED" ||
         res?.error?.code === "APP_DISABLED_BY_ADMIN"
@@ -413,35 +428,15 @@ export function WorkspaceDriveApp() {
                     <button
                       type="button"
                       data-card-btn
-                      onClick={async () => {
-                        await fetch("/api/v1/workspace/drive", {
-                          method: "PATCH",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({
-                            target: "folder",
-                            id: fld.id,
-                            is_shared: !fld.is_shared,
-                          }),
-                        });
+                      onClick={() => {
+                        setFolderShareTarget(fld);
+                        setInternalEmail("");
+                        setShareError(null);
                         setOpenFolderMenu(null);
-                        setStatus(
-                          !fld.is_shared
-                            ? `Folder "${fld.name}" shared with organization.`
-                            : `Folder "${fld.name}" locked to private.`
-                        );
-                        await load();
                       }}
                       className="flex w-full !min-h-0 items-center gap-2 !rounded-[5px] px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10"
                     >
-                      {fld.is_shared ? (
-                        <>
-                          <Lock className="h-3.5 w-3.5 text-amber-600" /> Make Private
-                        </>
-                      ) : (
-                        <>
-                          <Share2 className="h-3.5 w-3.5 text-emerald-600" /> Share Folder
-                        </>
-                      )}
+                      <Share2 className="h-3.5 w-3.5 text-emerald-600" /> Share Folder
                     </button>
                     <button
                       type="button"
@@ -745,20 +740,12 @@ export function WorkspaceDriveApp() {
                         </button>
                         <button
                           type="button"
-                          onClick={async () => {
-                            const res = await fetch("/api/v1/workspace/drive", {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({
-                                action: "create_share",
-                                file_id: f.id,
-                                expires_hours: 168,
-                              }),
-                            }).then((r) => r.json());
-                            if (res?.success) {
-                              setStatus(`Share link created for ${f.name} (expires in 7 days).`);
-                              await load();
-                            }
+                          onClick={() => {
+                            setShareTarget(f);
+                            setShareMode("internal");
+                            setInternalEmail("");
+                            setSharePassword("");
+                            setShareError(null);
                           }}
                           className="flex items-center gap-1 border border-slate-200 px-2.5 py-1 text-[11px] font-semibold dark:border-white/10"
                         >
@@ -889,31 +876,9 @@ export function WorkspaceDriveApp() {
 
       {shareTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const res = await fetch("/api/v1/workspace/drive", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  action: "create_share",
-                  file_id: shareTarget.id,
-                  password: sharePassword.trim() || undefined,
-                  expires_hours: shareHours,
-                }),
-              }).then((r) => r.json());
-              if (res?.success) {
-                setStatus(
-                  `Share link created for ${shareTarget.name}${sharePassword.trim() ? " (password protected)" : ""}.`
-                );
-                setShareTarget(null);
-                await load();
-              }
-            }}
-            className="w-full max-w-md space-y-4 rounded-[8px] bg-white p-6 shadow-xl dark:bg-[#0b1d29]"
-          >
+          <div className="w-full max-w-md space-y-4 rounded-[8px] bg-white p-6 shadow-xl dark:bg-[#0b1d29]">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">
                 Share &ldquo;{shareTarget.name}&rdquo;
               </h3>
               <button
@@ -925,48 +890,327 @@ export function WorkspaceDriveApp() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Optional Password Protection
-              </label>
-              <input
-                type="password"
-                placeholder="Leave blank for public link"
-                value={sharePassword}
-                onChange={(e) => setSharePassword(e.target.value)}
-                className="w-full border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Link Expiry (hours)
-              </label>
-              <select
-                value={shareHours}
-                onChange={(e) => setShareHours(Number(e.target.value))}
-                className="w-full border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
-              >
-                <option value={24}>24 Hours</option>
-                <option value={168}>7 Days</option>
-                <option value={720}>30 Days</option>
-              </select>
-            </div>
-            <div className="flex justify-end gap-2">
+
+            <div className="flex gap-1 rounded-full border border-slate-200 bg-slate-100 p-1 dark:border-white/10 dark:bg-[#06131c]">
               <button
                 type="button"
-                onClick={() => setShareTarget(null)}
-                className="border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300"
+                data-card-btn
+                onClick={() => {
+                  setShareMode("internal");
+                  setShareError(null);
+                }}
+                className={`flex-1 !min-h-0 rounded-full py-1.5 text-xs font-semibold ${
+                  shareMode === "internal"
+                    ? "bg-[#06122E] text-[#67F5FF]"
+                    : "text-slate-600 dark:text-slate-300"
+                }`}
               >
-                Cancel
+                App User (Internal)
               </button>
               <button
-                type="submit"
-                className="bg-[#06122E] px-4 py-2 text-xs font-semibold text-[#67F5FF]"
+                type="button"
+                data-card-btn
+                onClick={() => {
+                  setShareMode("external");
+                  setShareError(null);
+                }}
+                className={`flex-1 !min-h-0 rounded-full py-1.5 text-xs font-semibold ${
+                  shareMode === "external"
+                    ? "bg-[#06122E] text-[#67F5FF]"
+                    : "text-slate-600 dark:text-slate-300"
+                }`}
               >
-                Create Share Link
+                External Link (Non-User)
               </button>
             </div>
-          </form>
+
+            {shareError && (
+              <p className="rounded-[5px] border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                {shareError}
+              </p>
+            )}
+
+            {shareMode === "internal" ? (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setShareError(null);
+                  const res = await fetch("/api/v1/workspace/drive", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      action: "share_internal",
+                      target_type: "file",
+                      target_id: shareTarget.id,
+                      email: internalEmail,
+                      permission: internalPerm,
+                    }),
+                  }).then((r) => r.json());
+                  if (res?.success) {
+                    setStatus(`Shared "${shareTarget.name}" with ${res.data.email}.`);
+                    setInternalEmail("");
+                    await load();
+                    setShareTarget(null);
+                  } else {
+                    setShareError(res?.error?.message ?? "Could not share with user.");
+                  }
+                }}
+                className="space-y-3"
+              >
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    PingMail User Email (Application users only)
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    list="pingmail-org-users"
+                    placeholder="colleague@yourdomain.com"
+                    value={internalEmail}
+                    onChange={(e) => setInternalEmail(e.target.value)}
+                    className="w-full border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                  />
+                  <datalist id="pingmail-org-users">
+                    {orgUsers.map((u) => (
+                      <option key={u.id} value={u.email}>
+                        {u.name}
+                      </option>
+                    ))}
+                  </datalist>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Permission
+                  </label>
+                  <select
+                    value={internalPerm}
+                    onChange={(e) => setInternalPerm(e.target.value as "view" | "edit")}
+                    className="w-full border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                  >
+                    <option value="view">Can View &amp; Download</option>
+                    <option value="edit">Can Edit</option>
+                  </select>
+                </div>
+                {(shareTarget.permissions?.length ?? 0) > 0 && (
+                  <div className="space-y-1 border-t border-slate-100 pt-2 text-xs dark:border-white/10">
+                    <div className="text-[10px] font-bold uppercase text-slate-400">
+                      Shared With
+                    </div>
+                    {shareTarget.permissions?.map((p) => (
+                      <div key={p.id} className="flex items-center justify-between">
+                        <span>
+                          {p.email} ({p.permission})
+                        </span>
+                        <button
+                          type="button"
+                          data-card-btn
+                          onClick={async () => {
+                            await fetch("/api/v1/workspace/drive", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                action: "revoke_permission",
+                                permission_id: p.id,
+                              }),
+                            });
+                            await load();
+                            setShareTarget(null);
+                          }}
+                          className="!min-h-0 text-[11px] font-semibold text-rose-600"
+                        >
+                          Revoke
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShareTarget(null)}
+                    className="border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="bg-[#06122E] px-4 py-2 text-xs font-semibold text-[#67F5FF]"
+                  >
+                    Share with User
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const res = await fetch("/api/v1/workspace/drive", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      action: "create_share",
+                      file_id: shareTarget.id,
+                      password: sharePassword.trim() || undefined,
+                      expires_hours: shareHours,
+                    }),
+                  }).then((r) => r.json());
+                  if (res?.success) {
+                    setStatus(
+                      `External share link created for ${shareTarget.name}${sharePassword.trim() ? " (password protected)" : ""}.`
+                    );
+                    setShareTarget(null);
+                    await load();
+                  }
+                }}
+                className="space-y-3"
+              >
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Optional Password Protection
+                  </label>
+                  <input
+                    type="password"
+                    placeholder="Leave blank for public link"
+                    value={sharePassword}
+                    onChange={(e) => setSharePassword(e.target.value)}
+                    className="w-full border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Link Expiry
+                  </label>
+                  <select
+                    value={shareHours}
+                    onChange={(e) => setShareHours(Number(e.target.value))}
+                    className="w-full border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+                  >
+                    <option value={24}>24 Hours</option>
+                    <option value={168}>7 Days</option>
+                    <option value={720}>30 Days</option>
+                  </select>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShareTarget(null)}
+                    className="border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="bg-[#06122E] px-4 py-2 text-xs font-semibold text-[#67F5FF]"
+                  >
+                    Create Public Link
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {folderShareTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-md space-y-4 rounded-[8px] bg-white p-6 shadow-xl dark:bg-[#0b1d29]">
+            <div className="flex items-center justify-between">
+              <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                Share Folder &ldquo;{folderShareTarget.name}&rdquo;
+              </h3>
+              <button
+                type="button"
+                data-icon-btn
+                onClick={() => setFolderShareTarget(null)}
+                className="text-slate-500"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Folders can only be shared with users inside your PingMail application.
+            </p>
+            {shareError && (
+              <p className="rounded-[5px] border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                {shareError}
+              </p>
+            )}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setShareError(null);
+                const res = await fetch("/api/v1/workspace/drive", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    action: "share_internal",
+                    target_type: "folder",
+                    target_id: folderShareTarget.id,
+                    email: internalEmail,
+                    permission: internalPerm,
+                  }),
+                }).then((r) => r.json());
+                if (res?.success) {
+                  setStatus(`Folder "${folderShareTarget.name}" shared with ${res.data.email}.`);
+                  setInternalEmail("");
+                  setFolderShareTarget(null);
+                  await load();
+                } else {
+                  setShareError(res?.error?.message ?? "Could not share folder.");
+                }
+              }}
+              className="space-y-3"
+            >
+              <input
+                type="email"
+                required
+                list="pingmail-org-users-folder"
+                placeholder="Enter PingMail user email..."
+                value={internalEmail}
+                onChange={(e) => setInternalEmail(e.target.value)}
+                className="w-full border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
+              />
+              <datalist id="pingmail-org-users-folder">
+                {orgUsers.map((u) => (
+                  <option key={u.id} value={u.email}>
+                    {u.name}
+                  </option>
+                ))}
+              </datalist>
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await fetch("/api/v1/workspace/drive", {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        target: "folder",
+                        id: folderShareTarget.id,
+                        is_shared: !folderShareTarget.is_shared,
+                      }),
+                    });
+                    setStatus(
+                      !folderShareTarget.is_shared
+                        ? `Folder "${folderShareTarget.name}" shared with entire organization.`
+                        : `Folder "${folderShareTarget.name}" set to private.`
+                    );
+                    setFolderShareTarget(null);
+                    await load();
+                  }}
+                  className="border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-white/10 dark:text-slate-200"
+                >
+                  {folderShareTarget.is_shared ? "Make Private" : "Share with Whole Org"}
+                </button>
+                <button
+                  type="submit"
+                  className="bg-[#06122E] px-4 py-2 text-xs font-semibold text-[#67F5FF]"
+                >
+                  Share with User
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

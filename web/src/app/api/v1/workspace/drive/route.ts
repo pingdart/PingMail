@@ -6,6 +6,7 @@ import { isSameOriginRequest } from "@/lib/csrf";
 import { getPool } from "@/lib/db";
 import { deleteDriveObject, putDriveObject } from "@/lib/drive-storage";
 import { requireWorkspaceAccess } from "@/lib/workspace-auth";
+import { emitWorkspaceNotification } from "@/lib/workspace-notifications";
 
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MB per upload
 
@@ -21,42 +22,50 @@ export async function GET(req: Request) {
 
   const [folderRows] = await getPool().query<mysql.RowDataPacket[]>(
     folderId
-      ? `SELECT id, parent_id, name, is_shared, created_at
-         FROM workspace_drive_folders
-         WHERE domain_id = ? AND (owner_mailbox_id = ? OR is_shared = TRUE) AND parent_id = ?
-         ORDER BY name ASC`
-      : `SELECT id, parent_id, name, is_shared, created_at
-         FROM workspace_drive_folders
-         WHERE domain_id = ? AND (owner_mailbox_id = ? OR is_shared = TRUE) AND parent_id IS NULL
-         ORDER BY name ASC`,
-    folderId ? [mailbox.domain_id, mailbox.id, folderId] : [mailbox.domain_id, mailbox.id]
+      ? `SELECT DISTINCT d.id, d.parent_id, d.name, d.is_shared, d.created_at
+         FROM workspace_drive_folders d
+         LEFT JOIN workspace_drive_permissions p
+           ON p.target_type = 'folder' AND p.target_id = d.id AND p.grantee_mailbox_id = ?
+         WHERE d.domain_id = ? AND (d.owner_mailbox_id = ? OR d.is_shared = TRUE OR p.id IS NOT NULL) AND d.parent_id = ?
+         ORDER BY d.name ASC`
+      : `SELECT DISTINCT d.id, d.parent_id, d.name, d.is_shared, d.created_at
+         FROM workspace_drive_folders d
+         LEFT JOIN workspace_drive_permissions p
+           ON p.target_type = 'folder' AND p.target_id = d.id AND p.grantee_mailbox_id = ?
+         WHERE d.domain_id = ? AND (d.owner_mailbox_id = ? OR d.is_shared = TRUE OR p.id IS NOT NULL) AND d.parent_id IS NULL
+         ORDER BY d.name ASC`,
+    folderId
+      ? [mailbox.id, mailbox.domain_id, mailbox.id, folderId]
+      : [mailbox.id, mailbox.domain_id, mailbox.id]
   );
 
-  let fileSql = `SELECT id, folder_id, owner_mailbox_id, name, mime_type, size_bytes, sha256,
-                        is_shared, is_starred, is_trashed, version, created_at, updated_at
-                 FROM workspace_drive_files
-                 WHERE domain_id = ? AND (owner_mailbox_id = ? OR is_shared = TRUE)`;
-  const params: unknown[] = [mailbox.domain_id, mailbox.id];
+  let fileSql = `SELECT DISTINCT f.id, f.folder_id, f.owner_mailbox_id, f.name, f.mime_type, f.size_bytes, f.sha256,
+                        f.is_shared, f.is_starred, f.is_trashed, f.version, f.created_at, f.updated_at
+                 FROM workspace_drive_files f
+                 LEFT JOIN workspace_drive_permissions p
+                   ON p.target_type = 'file' AND p.target_id = f.id AND p.grantee_mailbox_id = ?
+                 WHERE f.domain_id = ? AND (f.owner_mailbox_id = ? OR f.is_shared = TRUE OR p.id IS NOT NULL)`;
+  const params: unknown[] = [mailbox.id, mailbox.domain_id, mailbox.id];
 
   if (view === "trash") {
-    fileSql += " AND is_trashed = TRUE AND owner_mailbox_id = ?";
+    fileSql += " AND f.is_trashed = TRUE AND f.owner_mailbox_id = ?";
     params.push(mailbox.id);
   } else {
-    fileSql += " AND is_trashed = FALSE";
+    fileSql += " AND f.is_trashed = FALSE";
     if (view === "starred") {
-      fileSql += " AND is_starred = TRUE";
+      fileSql += " AND f.is_starred = TRUE";
     } else if (view === "shared") {
-      fileSql += " AND is_shared = TRUE";
+      fileSql += " AND (f.is_shared = TRUE OR p.id IS NOT NULL)";
     } else if (!q) {
       if (folderId) {
-        fileSql += " AND folder_id = ?";
+        fileSql += " AND f.folder_id = ?";
         params.push(folderId);
       } else {
-        fileSql += " AND folder_id IS NULL";
+        fileSql += " AND f.folder_id IS NULL";
       }
     }
   }
-  fileSql += " ORDER BY updated_at DESC LIMIT 300";
+  fileSql += " ORDER BY f.updated_at DESC LIMIT 300";
 
   const [fileRows] = await getPool().query<mysql.RowDataPacket[]>(fileSql, params);
 
@@ -108,15 +117,45 @@ export async function GET(req: Request) {
     files = files.filter((f) => f.name.toLowerCase().includes(q));
   }
 
+  const [orgUsers] = await getPool().query<mysql.RowDataPacket[]>(
+    "SELECT id, email, display_name FROM mailboxes WHERE domain_id = ? AND status = 'active' ORDER BY email ASC",
+    [mailbox.domain_id]
+  );
+
+  const [permRows] = await getPool().query<mysql.RowDataPacket[]>(
+    "SELECT id, target_type, target_id, grantee_email, permission FROM workspace_drive_permissions WHERE domain_id = ?",
+    [mailbox.domain_id]
+  );
+  const permMap = new Map<string, { id: string; email: string; permission: string }[]>();
+  for (const p of permRows) {
+    const key = `${String(p.target_type)}:${String(p.target_id)}`;
+    const list = permMap.get(key) ?? [];
+    list.push({
+      id: String(p.id),
+      email: String(p.grantee_email),
+      permission: String(p.permission),
+    });
+    permMap.set(key, list);
+  }
+
   return ok({
     folders: folderRows.map((d) => ({
       id: String(d.id),
       parent_id: d.parent_id ? String(d.parent_id) : null,
       name: String(d.name),
       is_shared: Boolean(d.is_shared),
+      permissions: permMap.get(`folder:${String(d.id)}`) ?? [],
     })),
-    files,
+    files: files.map((f) => ({
+      ...f,
+      permissions: permMap.get(`file:${f.id}`) ?? [],
+    })),
     used_bytes: Number(usageRows[0]?.used_bytes ?? 0),
+    org_users: orgUsers.map((u) => ({
+      id: String(u.id),
+      email: String(u.email),
+      name: String(u.display_name || u.email),
+    })),
   });
 }
 
@@ -255,6 +294,82 @@ export async function POST(req: Request) {
       [shareId, fileId, mailbox.domain_id, token, passwordHash, expiresAt, mailbox.id]
     );
     return ok({ id: shareId, share_token: token }, 201);
+  }
+
+  if (action === "share_internal") {
+    const targetType = body.target_type === "folder" ? "folder" : "file";
+    const targetId = typeof body.target_id === "string" ? body.target_id.trim() : "";
+    const granteeEmail =
+      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const permission = body.permission === "edit" ? "edit" : "view";
+
+    if (!targetId || !granteeEmail) {
+      return fail("VALIDATION_ERROR", "target_id and email are required.", 400);
+    }
+
+    const table =
+      targetType === "folder" ? "workspace_drive_folders" : "workspace_drive_files";
+    const [targetRows] = await getPool().query<mysql.RowDataPacket[]>(
+      `SELECT id, name FROM ${table} WHERE id = ? AND owner_mailbox_id = ? LIMIT 1`,
+      [targetId, mailbox.id]
+    );
+    if (targetRows.length === 0) {
+      return fail("NOT_FOUND", "Target item not found.", 404);
+    }
+
+    const [mbRows] = await getPool().query<mysql.RowDataPacket[]>(
+      "SELECT id, email FROM mailboxes WHERE email = ? AND domain_id = ? AND status = 'active' LIMIT 1",
+      [granteeEmail, mailbox.domain_id]
+    );
+    const grantee = mbRows[0];
+    if (!grantee) {
+      return fail(
+        "INTERNAL_USER_NOT_FOUND",
+        "Only active users inside your PingMail application can be added here.",
+        404
+      );
+    }
+
+    const permId = crypto.randomUUID();
+    await getPool().query(
+      `INSERT IGNORE INTO workspace_drive_permissions
+        (id, target_type, target_id, domain_id, grantee_mailbox_id, grantee_email, permission, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        permId,
+        targetType,
+        targetId,
+        mailbox.domain_id,
+        String(grantee.id),
+        String(grantee.email),
+        permission,
+        mailbox.id,
+      ]
+    );
+
+    if (String(grantee.id) !== mailbox.id) {
+      await emitWorkspaceNotification({
+        mailboxId: String(grantee.id),
+        domainId: mailbox.domain_id,
+        appKey: "drive",
+        eventType: "drive.shared",
+        title: `${mailbox.email} shared ${targetType} "${String(targetRows[0].name)}"`,
+        linkUrl: "/workspace/drive",
+      });
+    }
+
+    return ok({ id: permId, email: String(grantee.email), permission }, 201);
+  }
+
+  if (action === "revoke_permission") {
+    const permId =
+      typeof body.permission_id === "string" ? body.permission_id.trim() : "";
+    if (!permId) return fail("VALIDATION_ERROR", "permission_id is required.", 400);
+    await getPool().query(
+      "DELETE FROM workspace_drive_permissions WHERE id = ? AND created_by = ?",
+      [permId, mailbox.id]
+    );
+    return ok({ revoked: permId });
   }
 
   if (action === "revoke_share") {

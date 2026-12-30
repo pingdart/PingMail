@@ -14,11 +14,13 @@ export async function GET(
   const { id } = await context.params;
 
   const [rows] = await getPool().query<mysql.RowDataPacket[]>(
-    `SELECT id, name, mime_type, storage_key
-     FROM workspace_drive_files
-     WHERE id = ? AND domain_id = ? AND (owner_mailbox_id = ? OR is_shared = TRUE)
+    `SELECT f.id, f.name, f.mime_type, f.storage_key
+     FROM workspace_drive_files f
+     LEFT JOIN workspace_drive_permissions p
+       ON p.target_type = 'file' AND p.target_id = f.id AND p.grantee_mailbox_id = ?
+     WHERE f.id = ? AND f.domain_id = ? AND (f.owner_mailbox_id = ? OR f.is_shared = TRUE OR p.id IS NOT NULL)
      LIMIT 1`,
-    [id, mailbox.domain_id, mailbox.id]
+    [mailbox.id, id, mailbox.domain_id, mailbox.id]
   );
   const file = rows[0];
   if (!file) return fail("NOT_FOUND", "File not found.", 404);
