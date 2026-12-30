@@ -396,6 +396,8 @@ export function AppWorkspace({
           setSetupCompleted(completed);
           if (!completed && initialMode !== "setup") {
             navigateMode("setup");
+          } else if (completed && initialMode === "setup") {
+            navigateMode("admin");
           }
         }
       })
@@ -485,7 +487,7 @@ export function AppWorkspace({
                   [
                     ["admin", "Admin", User],
                     ["webmail", "Webmail", Mail],
-                    ["setup", "Setup", Settings],
+                    ...(setupCompleted === false ? ([["setup", "Setup", Settings]] as const) : []),
                   ] as const
                 ).map(([key, label, Icon]) => (
                   <button
@@ -777,7 +779,7 @@ export function AppWorkspace({
                       Quick Access
                     </span>
                   </div>
-                  <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className={`mt-4 grid gap-3 ${setupCompleted === false ? "grid-cols-2" : "grid-cols-1"}`}>
                     <button
                       type="button"
                       onClick={() => navigateMode("webmail")}
@@ -786,14 +788,16 @@ export function AppWorkspace({
                       <Mail className="h-3.5 w-3.5 text-slate-500" />
                       Open Webmail
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => navigateMode("setup")}
-                      className="flex items-center justify-center gap-2 border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
-                    >
-                      <Settings className="h-3.5 w-3.5 text-slate-500" />
-                      System Setup
-                    </button>
+                    {setupCompleted === false && (
+                      <button
+                        type="button"
+                        onClick={() => navigateMode("setup")}
+                        className="flex items-center justify-center gap-2 border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+                      >
+                        <Settings className="h-3.5 w-3.5 text-slate-500" />
+                        System Setup
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1123,6 +1127,7 @@ export function AppWorkspace({
           onAuthChange={setWebmailAuthenticated}
           onNavigateMode={navigateMode}
           version={health?.version ?? "0.1.0"}
+          setupCompleted={Boolean(setupCompleted)}
         />
       )}
 

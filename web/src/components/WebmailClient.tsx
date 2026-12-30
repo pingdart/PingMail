@@ -76,12 +76,14 @@ export interface WebmailClientProps {
   onAuthChange?: (authenticated: boolean) => void;
   onNavigateMode?: (mode: "admin" | "webmail" | "setup") => void;
   version?: string;
+  setupCompleted?: boolean;
 }
 
 export function WebmailClient({
   onAuthChange,
   onNavigateMode,
   version = "0.1.0",
+  setupCompleted = true,
 }: WebmailClientProps) {
   const [mailboxEmail, setMailboxEmail] = useState<string | null>(null);
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
@@ -331,7 +333,7 @@ export function WebmailClient({
                       Quick Access
                     </span>
                   </div>
-                  <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className={`mt-4 grid gap-3 ${!setupCompleted ? "grid-cols-2" : "grid-cols-1"}`}>
                     <button
                       type="button"
                       onClick={() => onNavigateMode("admin")}
@@ -340,14 +342,16 @@ export function WebmailClient({
                       <Shield className="h-3.5 w-3.5 text-slate-500" />
                       Admin Sign In
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onNavigateMode("setup")}
-                      className="flex items-center justify-center gap-2 border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
-                    >
-                      <Settings className="h-3.5 w-3.5 text-slate-500" />
-                      System Setup
-                    </button>
+                    {!setupCompleted && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigateMode("setup")}
+                        className="flex items-center justify-center gap-2 border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+                      >
+                        <Settings className="h-3.5 w-3.5 text-slate-500" />
+                        System Setup
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
