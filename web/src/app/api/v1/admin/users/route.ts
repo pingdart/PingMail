@@ -37,11 +37,13 @@ export async function POST(req: Request) {
   if (auth.response) return auth.response;
 
   let body: {
-    action?: "create" | "revoke_session";
+    action?: "create" | "revoke_session" | "toggle_status" | "change_role" | "reset_password";
+    user_id?: string;
     email?: string;
     display_name?: string;
     password?: string;
     role?: string;
+    status?: "active" | "suspended";
     session_id?: string;
   };
   try {
@@ -56,7 +58,85 @@ export async function POST(req: Request) {
       "UPDATE user_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE id = ?",
       [body.session_id]
     );
+    await pool
+      .query(
+        "INSERT INTO audit_logs (id, actor_id, action, target_type, target_id) VALUES (?, ?, 'admin.session.revoked', 'user_session', ?)",
+        [crypto.randomUUID(), auth.user.id, body.session_id]
+      )
+      .catch(() => {});
     return ok({ revoked: true });
+  }
+
+  if (body.action === "toggle_status" && body.user_id) {
+    if (body.user_id === auth.user.id) {
+      return fail("SELF_ACTION_BLOCKED", "You cannot suspend your own account.", 409);
+    }
+    const nextStatus = body.status === "suspended" ? "suspended" : "active";
+    await pool.query("UPDATE users SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", [
+      nextStatus,
+      body.user_id,
+    ]);
+    if (nextStatus === "suspended") {
+      await pool.query(
+        "UPDATE user_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ? AND revoked_at IS NULL",
+        [body.user_id]
+      );
+    }
+    await pool
+      .query(
+        "INSERT INTO audit_logs (id, actor_id, action, target_type, target_id) VALUES (?, ?, ?, 'user', ?)",
+        [crypto.randomUUID(), auth.user.id, `admin.user.${nextStatus}`, body.user_id]
+      )
+      .catch(() => {});
+    return ok({ updated: true });
+  }
+
+  if (body.action === "reset_password" && body.user_id) {
+    const newPw = body.password ?? "";
+    if (newPw.length < 12) {
+      return fail("VALIDATION_ERROR", "Password must be at least 12 characters.", 400);
+    }
+    const newHash = await hashPassword(newPw);
+    await pool.query(
+      "UPDATE users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+      [newHash, body.user_id]
+    );
+    await pool.query(
+      "UPDATE user_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ? AND revoked_at IS NULL",
+      [body.user_id]
+    );
+    await pool
+      .query(
+        "INSERT INTO audit_logs (id, actor_id, action, target_type, target_id) VALUES (?, ?, 'admin.password.reset', 'user', ?)",
+        [crypto.randomUUID(), auth.user.id, body.user_id]
+      )
+      .catch(() => {});
+    return ok({ reset: true });
+  }
+
+  if (body.action === "change_role" && body.user_id) {
+    const nextRole =
+      body.role === "domain_admin" || body.role === "readonly" ? body.role : "admin";
+    await pool.query(
+      "INSERT INTO roles (id, name) VALUES (?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name)",
+      [crypto.randomUUID(), nextRole]
+    );
+    const [[roleRow]] = await pool.query<mysql.RowDataPacket[]>(
+      "SELECT id FROM roles WHERE name = ? LIMIT 1",
+      [nextRole]
+    );
+    await pool.query("DELETE FROM user_roles WHERE user_id = ?", [body.user_id]);
+    await pool.query("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)", [
+      body.user_id,
+      String(roleRow.id),
+    ]);
+    await pool
+      .query(
+        "INSERT INTO audit_logs (id, actor_id, action, target_type, target_id) VALUES (?, ?, 'admin.role.updated', 'user', ?)",
+        [crypto.randomUUID(), auth.user.id, body.user_id]
+      )
+      .catch(() => {});
+    return ok({ updated: true });
   }
 
   const email = (body.email ?? "").trim().toLowerCase();
