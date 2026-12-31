@@ -13,7 +13,8 @@ CONF_DIR="${PINGMAIL_CONF_DIR:-/etc/pingmail}"
 MAIL_HOSTNAME="${MAIL_HOSTNAME:-}"
 ACME_EMAIL="${ACME_EMAIL:-}"
 DB_MODE="${DB_MODE:-local-mysql}" # local-mysql | external-mysql | sqlite
-VERSION="${PINGMAIL_VERSION:-0.1.0}"
+APP_VERSION="${PINGMAIL_VERSION:-0.1.0}"
+VERSION="$APP_VERSION"
 
 usage() {
   cat <<EOF
@@ -61,11 +62,11 @@ warn "Note: PingMail requires a dedicated Ubuntu/Debian VPS with root/sudo. Shar
 
 # 1. OS Check
 if [[ -f /etc/os-release ]]; then
-  # shellcheck disable=SC1091
-  source /etc/os-release
-  log "OS detected: ${PRETTY_NAME:-unknown}"
-  if [[ "${ID:-}" != "ubuntu" && "${ID:-}" != "debian" ]]; then
-    warn "Tested on Ubuntu/Debian. Detected '${ID:-unknown}'."
+  OS_PRETTY=$(awk -F= '/^PRETTY_NAME=/{gsub(/"/,"",$2); print $2}' /etc/os-release)
+  OS_ID=$(awk -F= '/^ID=/{gsub(/"/,"",$2); print $2}' /etc/os-release)
+  log "OS detected: ${OS_PRETTY:-unknown}"
+  if [[ "${OS_ID:-}" != "ubuntu" && "${OS_ID:-}" != "debian" ]]; then
+    warn "Tested on Ubuntu/Debian. Detected '${OS_ID:-unknown}'."
   fi
 else
   warn "Cannot detect OS (/etc/os-release missing). Running on $(uname -s)."

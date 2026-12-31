@@ -481,17 +481,17 @@ export function AppWorkspace({
                   : ""
               }`}
           >
-            <div className="flex items-center gap-2.5">
+            <div className="flex shrink-0 items-center gap-2.5">
               <img
                 src="/logo.png"
                 alt="PingMail"
-                className="h-8 w-8 object-contain"
+                className="h-8 w-8 shrink-0 object-contain"
               />
-              <span className="text-base font-bold tracking-tight text-white">
+              <span className="whitespace-nowrap text-base font-bold tracking-tight text-white">
                 PingMail
               </span>
             </div>
-            <span className="rounded-full border border-[#67F5FF]/40 bg-[#67F5FF]/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#67F5FF]">
+            <span className="max-w-[96px] shrink-0 truncate whitespace-nowrap rounded-full border border-[#67F5FF]/40 bg-[#67F5FF]/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#67F5FF]">
               v{health?.version ?? "0.1.0"}
             </span>
           </div>
