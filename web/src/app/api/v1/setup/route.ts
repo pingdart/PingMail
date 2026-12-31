@@ -9,10 +9,22 @@ import { getSetupStatus } from "@/lib/setup-status";
 
 export async function GET() {
   const status = await getSetupStatus();
+  const envHostname = (process.env.MAIL_HOSTNAME ?? "").trim().toLowerCase();
+  const envEmail = (process.env.ACME_EMAIL ?? "").trim().toLowerCase();
+  const envTz = (process.env.TZ ?? "UTC").trim() || "UTC";
   return ok({
     setup_completed: status.completed,
     db_ready: status.dbReady,
     database_engine: status.driver,
+    ...(!status.completed
+      ? {
+          default_mail_hostname:
+            envHostname && envHostname !== "mail.example.com" ? envHostname : "",
+          default_admin_email:
+            envEmail && !envEmail.endsWith("@example.com") ? envEmail : "",
+          default_timezone: envTz,
+        }
+      : {}),
   });
 }
 

@@ -424,6 +424,43 @@ export function AppWorkspace({
           if (dbReady) {
             cachedSetupCompleted = completed;
             setSetupCompleted(completed);
+            if (!completed) {
+              const serverHost =
+                typeof res.data.default_mail_hostname === "string"
+                  ? res.data.default_mail_hostname.trim()
+                  : "";
+              const browserHost =
+                typeof window !== "undefined" ? window.location.hostname.trim().toLowerCase() : "";
+              const isIp = /^\d+\.\d+\.\d+\.\d+$/.test(browserHost) || browserHost.includes(":");
+              const resolvedHost =
+                serverHost || (browserHost && browserHost.includes(".") && !isIp ? browserHost : "");
+              const serverEmail =
+                typeof res.data.default_admin_email === "string"
+                  ? res.data.default_admin_email.trim()
+                  : "";
+              const resolvedTz =
+                typeof res.data.default_timezone === "string" && res.data.default_timezone.trim()
+                  ? res.data.default_timezone.trim()
+                  : "";
+              if (resolvedHost || serverEmail || resolvedTz) {
+                const domainPart = resolvedHost.startsWith("mail.")
+                  ? resolvedHost.slice(5)
+                  : resolvedHost;
+                setSetupForm((prev) => ({
+                  ...prev,
+                  ...(resolvedHost && prev.mail_hostname === "mail.company.com"
+                    ? { mail_hostname: resolvedHost }
+                    : {}),
+                  ...(prev.admin_email === "admin@company.com"
+                    ? {
+                        admin_email:
+                          serverEmail || (domainPart ? `admin@${domainPart}` : prev.admin_email),
+                      }
+                    : {}),
+                  ...(resolvedTz && prev.timezone === "UTC" ? { timezone: resolvedTz } : {}),
+                }));
+              }
+            }
             if (!completed && initialMode !== "setup") {
               navigateMode("setup");
             } else if (completed && initialMode === "setup") {
