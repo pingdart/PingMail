@@ -172,8 +172,8 @@ if confirm "Install/verify native dependencies (Node.js 22, Caddy, Redis$( [[ "$
 
     if ! command -v node >/dev/null 2>&1 || [[ "$(node -v | sed 's/v//' | cut -d. -f1)" -lt 20 ]]; then
       log "Installing Node.js 22.x..."
-      curl -fsSL https://deb.nodesource.com/setup_22.x | $SUDO -E bash -
-      $SUDO apt-get install -y nodejs
+      curl -fsSL https://deb.nodesource.com/setup_22.x | ${SUDO:+$SUDO -E} bash -
+      DEBIAN_FRONTEND=noninteractive $SUDO apt-get install -y nodejs
     fi
 
     if ! command -v caddy >/dev/null 2>&1; then
