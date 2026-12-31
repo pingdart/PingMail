@@ -112,25 +112,50 @@ export async function GET(req: Request) {
     }
   }
   const emailAvatarVersionMap = new Map<string, number>();
-  if (mailboxAvatarMap.size > 0) {
-    const [mbRows] = await pool.query<mysql.RowDataPacket[]>(
-      "SELECT id, LOWER(email) AS email FROM mailboxes"
+  const displayNameMap = new Map<string, string>();
+
+  const [mbRows] = await pool.query<mysql.RowDataPacket[]>(
+    "SELECT id, LOWER(email) AS email, display_name FROM mailboxes WHERE domain_id = ?",
+    [auth.mailbox.domain_id]
+  );
+  for (const mb of mbRows) {
+    const emailKey = String(mb.email ?? "").trim();
+    const dn = String(mb.display_name ?? "").trim();
+    if (emailKey && dn) displayNameMap.set(emailKey, dn);
+    const ts = mailboxAvatarMap.get(String(mb.id));
+    if (ts && emailKey) emailAvatarVersionMap.set(emailKey, ts);
+  }
+
+  try {
+    const [contactRows] = await pool.query<mysql.RowDataPacket[]>(
+      "SELECT LOWER(email) AS email, name FROM contacts WHERE mailbox_id = ?",
+      [auth.mailbox.id]
     );
-    for (const mb of mbRows) {
-      const ts = mailboxAvatarMap.get(String(mb.id));
-      if (ts) emailAvatarVersionMap.set(String(mb.email), ts);
+    for (const c of contactRows) {
+      const emailKey = String(c.email ?? "").trim();
+      const name = String(c.name ?? "").trim();
+      if (emailKey && name && !displayNameMap.has(emailKey)) {
+        displayNameMap.set(emailKey, name);
+      }
     }
+  } catch {
+    // Ignore optional contacts lookup failure
   }
 
   const enriched = await Promise.all(
     rows.map(async (r) => {
       const emlHeaders = await readEmlAddressHeaders(String(r.blob_path ?? ""));
       const queueList = (rcptMap.get(String(r.trace_id ?? "")) ?? []).join(", ");
+      const toAddrs = emlHeaders?.to || queueList;
+      const ccAddrs = emlHeaders?.cc || "";
       const fromLower = String(r.from_addr ?? "").trim().toLowerCase();
+      const firstToLower = (toAddrs.split(",")[0] ?? "").trim().toLowerCase();
       return {
         ...r,
-        to_addrs: emlHeaders?.to || queueList,
-        cc_addrs: emlHeaders?.cc || "",
+        to_addrs: toAddrs,
+        cc_addrs: ccAddrs,
+        from_display_name: displayNameMap.get(fromLower) ?? "",
+        to_display_name: displayNameMap.get(firstToLower) ?? "",
         attachment_count: attachCountMap.get(String(r.id)) ?? 0,
         avatar_v: emailAvatarVersionMap.get(fromLower) ?? 0,
       };

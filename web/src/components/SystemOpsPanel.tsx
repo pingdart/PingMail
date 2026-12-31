@@ -4,12 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ArchiveRestore,
   Cloud,
+  Database,
   HardDrive,
   RefreshCw,
   Server,
   Sliders,
   Webhook,
 } from "lucide-react";
+import { DatabaseMigrationTab } from "./DatabaseMigrationTab";
 
 interface BackupRow {
   id: string;
@@ -59,7 +61,7 @@ interface AdvancedSettingsForm {
 }
 
 export function SystemOpsPanel() {
-  const [tab, setTab] = useState<"backups" | "targets" | "advanced">("backups");
+  const [tab, setTab] = useState<"backups" | "targets" | "advanced" | "database">("backups");
   const [backups, setBackups] = useState<BackupRow[]>([]);
   const [edition, setEdition] = useState<"free" | "basic" | "pro">("free");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -161,6 +163,7 @@ export function SystemOpsPanel() {
               ["backups", "Backups & Snapshots", ArchiveRestore],
               ["targets", "S3 / FTP / API Targets", Cloud],
               ["advanced", "Advanced Settings", Sliders],
+              ["database", "Database / MySQL Migration", Database],
             ] as const
           ).map(([key, label, Icon]) => (
             <button
@@ -776,6 +779,9 @@ export function SystemOpsPanel() {
           </div>
         </form>
       )}
+
+      {/* TAB 4: Database / MySQL Migration */}
+      {tab === "database" && <DatabaseMigrationTab />}
     </section>
   );
 }

@@ -22,24 +22,22 @@ export async function GET() {
     const usedBytes = Math.max(0, totalBytes - freeBytes);
 
     const pool = getPool();
-    const [[mbAgg]] = await pool.query<mysql.RowDataPacket[]>(
-      "SELECT COUNT(*) AS count, COALESCE(SUM(quota_mb), 0) AS allocated_mb FROM mailboxes"
-    );
-    const [[usageAgg]] = await pool.query<mysql.RowDataPacket[]>(
-      "SELECT COALESCE(SUM(used_bytes), 0) AS used_bytes, COALESCE(SUM(message_count), 0) AS message_count FROM mailbox_usage"
-    );
-
-    let rustEngineStatus = "unreachable";
     const internalUrl = getInternalApiUrl();
-    try {
-      const res = await fetch(`${internalUrl}/internal/health`, {
+
+    const [[[mbAgg]], [[usageAgg]], rustEngineStatus] = await Promise.all([
+      pool.query<mysql.RowDataPacket[]>(
+        "SELECT COUNT(*) AS count, COALESCE(SUM(quota_mb), 0) AS allocated_mb FROM mailboxes"
+      ),
+      pool.query<mysql.RowDataPacket[]>(
+        "SELECT COALESCE(SUM(size_bytes), 0) AS used_bytes, COUNT(*) AS message_count FROM messages"
+      ),
+      fetch(`${internalUrl}/internal/health`, {
         signal: AbortSignal.timeout(1200),
         cache: "no-store",
-      });
-      rustEngineStatus = res.ok ? "healthy" : `degraded (${res.status})`;
-    } catch {
-      rustEngineStatus = "unreachable";
-    }
+      })
+        .then((res) => (res.ok ? "healthy" : `degraded (${res.status})`))
+        .catch(() => "unreachable"),
+    ]);
 
     const storageCfg = getStorageConfig();
 

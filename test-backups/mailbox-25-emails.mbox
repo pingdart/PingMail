@@ -1,0 +1,494 @@
+From client1@example.com Tue Dec 30 12:00:00 2026
+From: client1@example.com
+To: ravi@pingdart.local
+Subject: [INBOX] Restore Test Email #1
+Date: Wed, 02 Dec 2026 10:15:00 GMT
+Message-ID: <test-restore-1@pingdart.local>
+X-Folder: INBOX
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #1 in folder INBOX.
+From: client1@example.com
+To: ravi@pingdart.local
+
+Best regards,
+PingMail Test Suite
+
+From client2@example.com Tue Dec 30 12:00:00 2026
+From: client2@example.com
+To: ravi@pingdart.local
+Subject: [INBOX] Restore Test Email #2
+Date: Thu, 03 Dec 2026 11:15:00 GMT
+Message-ID: <test-restore-2@pingdart.local>
+X-Folder: INBOX
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #2 in folder INBOX.
+From: client2@example.com
+To: ravi@pingdart.local
+
+Best regards,
+PingMail Test Suite
+
+From client3@example.com Tue Dec 30 12:00:00 2026
+From: client3@example.com
+To: ravi@pingdart.local
+Subject: [INBOX] Restore Test Email #3
+Date: Fri, 04 Dec 2026 12:15:00 GMT
+Message-ID: <test-restore-3@pingdart.local>
+X-Folder: INBOX
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #3 in folder INBOX.
+From: client3@example.com
+To: ravi@pingdart.local
+
+Best regards,
+PingMail Test Suite
+
+From client4@example.com Tue Dec 30 12:00:00 2026
+From: client4@example.com
+To: ravi@pingdart.local
+Subject: [INBOX] Restore Test Email #4
+Date: Sat, 05 Dec 2026 13:15:00 GMT
+Message-ID: <test-restore-4@pingdart.local>
+X-Folder: INBOX
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #4 in folder INBOX.
+From: client4@example.com
+To: ravi@pingdart.local
+
+Best regards,
+PingMail Test Suite
+
+From client5@example.com Tue Dec 30 12:00:00 2026
+From: client5@example.com
+To: ravi@pingdart.local
+Subject: [INBOX] Restore Test Email #5
+Date: Sun, 06 Dec 2026 14:15:00 GMT
+Message-ID: <test-restore-5@pingdart.local>
+X-Folder: INBOX
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #5 in folder INBOX.
+From: client5@example.com
+To: ravi@pingdart.local
+
+Best regards,
+PingMail Test Suite
+
+From client6@example.com Tue Dec 30 12:00:00 2026
+From: client6@example.com
+To: ravi@pingdart.local
+Subject: [INBOX] Restore Test Email #6
+Date: Mon, 07 Dec 2026 15:15:00 GMT
+Message-ID: <test-restore-6@pingdart.local>
+X-Folder: INBOX
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #6 in folder INBOX.
+From: client6@example.com
+To: ravi@pingdart.local
+
+Best regards,
+PingMail Test Suite
+
+From client7@example.com Tue Dec 30 12:00:00 2026
+From: client7@example.com
+To: ravi@pingdart.local
+Subject: [INBOX] Restore Test Email #7
+Date: Tue, 08 Dec 2026 16:15:00 GMT
+Message-ID: <test-restore-7@pingdart.local>
+X-Folder: INBOX
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #7 in folder INBOX.
+From: client7@example.com
+To: ravi@pingdart.local
+
+Best regards,
+PingMail Test Suite
+
+From client8@example.com Tue Dec 30 12:00:00 2026
+From: client8@example.com
+To: ravi@pingdart.local
+Subject: [INBOX] Restore Test Email #8
+Date: Wed, 09 Dec 2026 17:15:00 GMT
+Message-ID: <test-restore-8@pingdart.local>
+X-Folder: INBOX
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #8 in folder INBOX.
+From: client8@example.com
+To: ravi@pingdart.local
+
+Best regards,
+PingMail Test Suite
+
+From client9@example.com Tue Dec 30 12:00:00 2026
+From: client9@example.com
+To: ravi@pingdart.local
+Subject: [INBOX] Restore Test Email #9
+Date: Thu, 10 Dec 2026 18:15:00 GMT
+Message-ID: <test-restore-9@pingdart.local>
+X-Folder: INBOX
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #9 in folder INBOX.
+From: client9@example.com
+To: ravi@pingdart.local
+
+Best regards,
+PingMail Test Suite
+
+From client10@example.com Tue Dec 30 12:00:00 2026
+From: client10@example.com
+To: ravi@pingdart.local
+Subject: [INBOX] Restore Test Email #10
+Date: Fri, 11 Dec 2026 09:15:00 GMT
+Message-ID: <test-restore-10@pingdart.local>
+X-Folder: INBOX
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #10 in folder INBOX.
+From: client10@example.com
+To: ravi@pingdart.local
+
+Best regards,
+PingMail Test Suite
+
+From ravi@pingdart.local Tue Dec 30 12:00:00 2026
+From: ravi@pingdart.local
+To: partner1@example.com
+Subject: [Sent] Restore Test Email #11
+Date: Sat, 12 Dec 2026 10:15:00 GMT
+Message-ID: <test-restore-11@pingdart.local>
+X-Folder: Sent
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #11 in folder Sent.
+From: ravi@pingdart.local
+To: partner1@example.com
+
+Best regards,
+PingMail Test Suite
+
+From ravi@pingdart.local Tue Dec 30 12:00:00 2026
+From: ravi@pingdart.local
+To: partner2@example.com
+Subject: [Sent] Restore Test Email #12
+Date: Sun, 13 Dec 2026 11:15:00 GMT
+Message-ID: <test-restore-12@pingdart.local>
+X-Folder: Sent
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #12 in folder Sent.
+From: ravi@pingdart.local
+To: partner2@example.com
+
+Best regards,
+PingMail Test Suite
+
+From ravi@pingdart.local Tue Dec 30 12:00:00 2026
+From: ravi@pingdart.local
+To: partner3@example.com
+Subject: [Sent] Restore Test Email #13
+Date: Mon, 14 Dec 2026 12:15:00 GMT
+Message-ID: <test-restore-13@pingdart.local>
+X-Folder: Sent
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #13 in folder Sent.
+From: ravi@pingdart.local
+To: partner3@example.com
+
+Best regards,
+PingMail Test Suite
+
+From ravi@pingdart.local Tue Dec 30 12:00:00 2026
+From: ravi@pingdart.local
+To: partner4@example.com
+Subject: [Sent] Restore Test Email #14
+Date: Tue, 15 Dec 2026 13:15:00 GMT
+Message-ID: <test-restore-14@pingdart.local>
+X-Folder: Sent
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #14 in folder Sent.
+From: ravi@pingdart.local
+To: partner4@example.com
+
+Best regards,
+PingMail Test Suite
+
+From ravi@pingdart.local Tue Dec 30 12:00:00 2026
+From: ravi@pingdart.local
+To: partner5@example.com
+Subject: [Sent] Restore Test Email #15
+Date: Wed, 16 Dec 2026 14:15:00 GMT
+Message-ID: <test-restore-15@pingdart.local>
+X-Folder: Sent
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #15 in folder Sent.
+From: ravi@pingdart.local
+To: partner5@example.com
+
+Best regards,
+PingMail Test Suite
+
+From ravi@pingdart.local Tue Dec 30 12:00:00 2026
+From: ravi@pingdart.local
+To: partner6@example.com
+Subject: [Sent] Restore Test Email #16
+Date: Thu, 17 Dec 2026 15:15:00 GMT
+Message-ID: <test-restore-16@pingdart.local>
+X-Folder: Sent
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #16 in folder Sent.
+From: ravi@pingdart.local
+To: partner6@example.com
+
+Best regards,
+PingMail Test Suite
+
+From ravi@pingdart.local Tue Dec 30 12:00:00 2026
+From: ravi@pingdart.local
+To: partner7@example.com
+Subject: [Sent] Restore Test Email #17
+Date: Fri, 18 Dec 2026 16:15:00 GMT
+Message-ID: <test-restore-17@pingdart.local>
+X-Folder: Sent
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #17 in folder Sent.
+From: ravi@pingdart.local
+To: partner7@example.com
+
+Best regards,
+PingMail Test Suite
+
+From ravi@pingdart.local Tue Dec 30 12:00:00 2026
+From: ravi@pingdart.local
+To: partner8@example.com
+Subject: [Sent] Restore Test Email #18
+Date: Sat, 19 Dec 2026 17:15:00 GMT
+Message-ID: <test-restore-18@pingdart.local>
+X-Folder: Sent
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #18 in folder Sent.
+From: ravi@pingdart.local
+To: partner8@example.com
+
+Best regards,
+PingMail Test Suite
+
+From ravi@pingdart.local Tue Dec 30 12:00:00 2026
+From: ravi@pingdart.local
+To: partner9@example.com
+Subject: [Sent] Restore Test Email #19
+Date: Sun, 20 Dec 2026 18:15:00 GMT
+Message-ID: <test-restore-19@pingdart.local>
+X-Folder: Sent
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #19 in folder Sent.
+From: ravi@pingdart.local
+To: partner9@example.com
+
+Best regards,
+PingMail Test Suite
+
+From ravi@pingdart.local Tue Dec 30 12:00:00 2026
+From: ravi@pingdart.local
+To: partner10@example.com
+Subject: [Sent] Restore Test Email #20
+Date: Mon, 21 Dec 2026 09:15:00 GMT
+Message-ID: <test-restore-20@pingdart.local>
+X-Folder: Sent
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #20 in folder Sent.
+From: ravi@pingdart.local
+To: partner10@example.com
+
+Best regards,
+PingMail Test Suite
+
+From ravi@pingdart.local Tue Dec 30 12:00:00 2026
+From: ravi@pingdart.local
+To: team1@pingdart.local
+Subject: [Drafts] Restore Test Email #21
+Date: Tue, 22 Dec 2026 10:15:00 GMT
+Message-ID: <test-restore-21@pingdart.local>
+X-Folder: Drafts
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #21 in folder Drafts.
+From: ravi@pingdart.local
+To: team1@pingdart.local
+
+Best regards,
+PingMail Test Suite
+
+From ravi@pingdart.local Tue Dec 30 12:00:00 2026
+From: ravi@pingdart.local
+To: team2@pingdart.local
+Subject: [Drafts] Restore Test Email #22
+Date: Wed, 23 Dec 2026 11:15:00 GMT
+Message-ID: <test-restore-22@pingdart.local>
+X-Folder: Drafts
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #22 in folder Drafts.
+From: ravi@pingdart.local
+To: team2@pingdart.local
+
+Best regards,
+PingMail Test Suite
+
+From ravi@pingdart.local Tue Dec 30 12:00:00 2026
+From: ravi@pingdart.local
+To: team3@pingdart.local
+Subject: [Drafts] Restore Test Email #23
+Date: Thu, 24 Dec 2026 12:15:00 GMT
+Message-ID: <test-restore-23@pingdart.local>
+X-Folder: Drafts
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #23 in folder Drafts.
+From: ravi@pingdart.local
+To: team3@pingdart.local
+
+Best regards,
+PingMail Test Suite
+
+From ravi@pingdart.local Tue Dec 30 12:00:00 2026
+From: ravi@pingdart.local
+To: team4@pingdart.local
+Subject: [Drafts] Restore Test Email #24
+Date: Fri, 25 Dec 2026 13:15:00 GMT
+Message-ID: <test-restore-24@pingdart.local>
+X-Folder: Drafts
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #24 in folder Drafts.
+From: ravi@pingdart.local
+To: team4@pingdart.local
+
+Best regards,
+PingMail Test Suite
+
+From ravi@pingdart.local Tue Dec 30 12:00:00 2026
+From: ravi@pingdart.local
+To: team5@pingdart.local
+Subject: [Drafts] Restore Test Email #25
+Date: Sat, 26 Dec 2026 14:15:00 GMT
+Message-ID: <test-restore-25@pingdart.local>
+X-Folder: Drafts
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #25 in folder Drafts.
+From: ravi@pingdart.local
+To: team5@pingdart.local
+
+Best regards,
+PingMail Test Suite

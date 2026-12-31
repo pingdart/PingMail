@@ -1,0 +1,198 @@
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: pingdart-caddy
+    restart: unless-stopped
+    depends_on:
+      pingdart-web:
+        condition: service_healthy
+    environment:
+      MAIL_HOSTNAME: ${MAIL_HOSTNAME:-mail.example.com}
+      ACME_EMAIL: ${ACME_EMAIL:-postmaster@example.com}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - pingdart-internal
+      - pingdart-edge
+    logging: *default-logging
+
+  pingdart-mysql:
+    image: mysql:8.4
+    container_name: pingdart-mysql
+    profiles: ["local-mysql"]
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-pingdart_mail}
+      MYSQL_USER: ${MYSQL_USER:-pingdart}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+    networks:
+      - pingdart-internal
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *default-logging
+
+  pingdart-redis:
+    image: redis:7.4-alpine
+    container_name: pingdart-redis
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    networks:
+      - pingdart-internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging: *default-logging
+
+  pingdart-mail-engine:
+    build:
+      context: ./engine
+      dockerfile: Dockerfile
+    image: pingdart/mail-engine:${APP_VERSION:-0.1.0}
+    container_name: pingdart-mail-engine
+    restart: unless-stopped
+    depends_on:
+      pingdart-redis:
+        condition: service_healthy
+    environment:
+      DB_DRIVER: ${DB_DRIVER:-auto}
+      MYSQL_HOST: ${MYSQL_HOST:-pingdart-mysql}
+      MYSQL_PORT: ${MYSQL_PORT:-3306}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-pingdart_mail}
+      MYSQL_USER: ${MYSQL_USER:-pingdart}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-}
+      SQLITE_PATH: /app/data/pingmail.sqlite
+      REDIS_URL: redis://:${REDIS_PASSWORD}@pingdart-redis:6379
+      INTERNAL_API_ADDR: 0.0.0.0:8080
+      INTERNAL_API_KEY_ID: ${INTERNAL_API_KEY_ID:-kid-v1}
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET}
+      DKIM_MASTER_KEY: ${DKIM_MASTER_KEY}
+      MAIL_HOSTNAME: ${MAIL_HOSTNAME:-mail.example.com}
+      ENABLE_MAIL_LISTENERS: ${ENABLE_MAIL_LISTENERS:-true}
+      SMTP_INBOUND_ADDR: 0.0.0.0:25
+      SMTP_SUBMISSION_ADDR: 0.0.0.0:587
+      SMTPS_ADDR: 0.0.0.0:465
+      IMAP_ADDR: 0.0.0.0:143
+      IMAPS_ADDR: 0.0.0.0:993
+      POP3_ADDR: 0.0.0.0:110
+      POP3S_ADDR: 0.0.0.0:995
+      TLS_CERT_PATH: /data/certs/fullchain.pem
+      TLS_KEY_PATH: /data/certs/privkey.pem
+      MAIL_DATA_DIR: /data/mail
+    ports:
+      - "${SMTP_PORT:-25}:25"
+      - "${SMTPS_PORT:-465}:465"
+      - "${SUBMISSION_PORT:-587}:587"
+      - "${POP3_PORT:-110}:110"
+      - "${IMAP_PORT:-143}:143"
+      - "${IMAPS_PORT:-993}:993"
+      - "${POP3S_PORT:-995}:995"
+    volumes:
+      - mail_data:/data/mail
+      - attachments_data:/data/attachments
+      - dkim_data:/data/dkim
+      - certs_data:/data/certs:ro
+      - logs_data:/data/logs
+      - web_data:/app/data
+    networks:
+      - pingdart-internal
+      - pingdart-edge
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/internal/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: *default-logging
+
+  pingdart-web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    image: pingdart/web:${APP_VERSION:-0.1.0}
+    container_name: pingdart-web
+    restart: unless-stopped
+    depends_on:
+      pingdart-redis:
+        condition: service_healthy
+      pingdart-mail-engine:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DB_DRIVER: ${DB_DRIVER:-auto}
+      MYSQL_HOST: ${MYSQL_HOST:-pingdart-mysql}
+      MYSQL_PORT: ${MYSQL_PORT:-3306}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-pingdart_mail}
+      MYSQL_USER: ${MYSQL_USER:-pingdart}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-}
+      MYSQL_SSL: ${MYSQL_SSL:-false}
+      SQLITE_PATH: /app/data/pingmail.sqlite
+      REDIS_HOST: pingdart-redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      INTERNAL_API_URL: http://pingdart-mail-engine:8080
+      INTERNAL_API_KEY_ID: ${INTERNAL_API_KEY_ID:-kid-v1}
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET}
+      SESSION_SECRET: ${SESSION_SECRET}
+      DKIM_MASTER_KEY: ${DKIM_MASTER_KEY}
+      MAIL_HOSTNAME: ${MAIL_HOSTNAME:-mail.example.com}
+      PUBLIC_URL: https://${MAIL_HOSTNAME:-mail.example.com}
+      MAIL_DATA_DIR: /data/mail
+      ATTACHMENTS_DIR: /data/attachments
+      DRIVE_STORAGE_DIR: /data/drive
+      ALLOW_NEXTJS_MAIL_FALLBACK: "false"
+    volumes:
+      - mail_data:/data/mail
+      - attachments_data:/data/attachments
+      - drive_data:/data/drive
+      - web_data:/app/data
+      - logs_data:/data/logs
+    networks:
+      - pingdart-internal
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/v1/server/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: *default-logging
+
+volumes:
+  caddy_data:
+  caddy_config:
+  mysql_data:
+  redis_data:
+  mail_data:
+  attachments_data:
+  drive_data:
+  dkim_data:
+  certs_data:
+  web_data:
+  logs_data:
+
+networks:
+  pingdart-internal:
+    driver: bridge
+    internal: true
+  pingdart-edge:
+    driver: bridge

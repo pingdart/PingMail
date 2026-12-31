@@ -15,6 +15,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { formatLocalDateTime } from "@/lib/date-utils";
 
 interface ContactItem {
   id: string;
@@ -50,6 +51,8 @@ export function WorkspaceContactsApp({
   const [directory, setDirectory] = useState<DirectoryUser[]>([]);
   const [groups, setGroups] = useState<ContactGroup[]>([]);
   const [tab, setTab] = useState<"personal" | "directory" | "import">("personal");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [selectedGroup, setSelectedGroup] = useState<string>("all");
   const [status, setStatus] = useState<string | null>(null);
@@ -68,13 +71,25 @@ export function WorkspaceContactsApp({
   const [importText, setImportText] = useState("");
 
   const load = useCallback(async () => {
-    const res = await fetch(
-      `/api/v1/workspace/contacts?q=${encodeURIComponent(query)}`
-    ).then((r) => r.json());
-    if (res?.success) {
-      setContacts(res.data.contacts);
-      setDirectory(res.data.directory);
-      setGroups(res.data.groups);
+    setLoadError(null);
+    try {
+      const resp = await fetch(
+        `/api/v1/workspace/contacts?q=${encodeURIComponent(query)}`
+      );
+      const res = await resp.json().catch(() => null);
+      if (resp.ok && res?.success) {
+        setContacts(res.data.contacts);
+        setDirectory(res.data.directory);
+        setGroups(res.data.groups);
+      } else {
+        setLoadError(
+          res?.error?.message ?? `Failed to load contacts (HTTP ${resp.status}).`
+        );
+      }
+    } catch {
+      setLoadError("Network error while loading contacts.");
+    } finally {
+      setLoading(false);
     }
   }, [query]);
 
@@ -326,9 +341,40 @@ export function WorkspaceContactsApp({
 
           <div className="rounded-[10px] border border-slate-200 bg-white p-5 shadow-2xs lg:col-span-8 dark:border-white/10 dark:bg-[#0b1d29]">
             <h2 className="mb-3 text-sm font-bold text-slate-900 dark:text-white">
-              Saved Contacts ({filteredContacts.length})
+              Saved Contacts ({loading && contacts.length === 0 ? "…" : filteredContacts.length})
             </h2>
-            {filteredContacts.length === 0 ? (
+            {loading && contacts.length === 0 ? (
+              <div className="space-y-2.5" aria-label="Loading contacts">
+                {[0, 1, 2, 3].map((idx) => (
+                  <div
+                    key={`contact-skeleton-${idx}`}
+                    className="flex items-center gap-3.5 rounded-[8px] border border-slate-200 bg-slate-50/50 p-3.5 dark:border-white/10 dark:bg-[#06131c]"
+                  >
+                    <div className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700" />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="h-3.5 w-32 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                      <div className="h-3 w-48 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : loadError && contacts.length === 0 ? (
+              <div className="rounded-[8px] border border-rose-200 bg-rose-50/70 p-6 text-center dark:border-rose-500/30 dark:bg-rose-500/10">
+                <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                  {loadError}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoading(true);
+                    load();
+                  }}
+                  className="mt-3 rounded-[6px] border border-rose-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-500/40 dark:bg-[#06131c] dark:text-rose-300"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : filteredContacts.length === 0 ? (
               <p className="py-10 text-center text-xs text-slate-500">
                 No contacts found.
               </p>

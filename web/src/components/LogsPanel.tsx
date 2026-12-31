@@ -9,6 +9,7 @@ interface AuditLogRow {
   action: string;
   target_type: string | null;
   target_id: string | null;
+  metadata?: unknown;
   created_at: string;
 }
 
@@ -97,6 +98,11 @@ export function LogsPanel() {
                 <tr key={l.id}>
                   <td className="py-2.5 pr-3 font-mono font-semibold text-slate-800 dark:text-white">
                     {l.action}
+                    {l.metadata ? (
+                      <div className="mt-0.5 max-w-md truncate font-sans text-[10px] font-normal text-slate-400">
+                        {typeof l.metadata === "string" ? l.metadata : JSON.stringify(l.metadata)}
+                      </div>
+                    ) : null}
                   </td>
                   <td className="py-2.5 pr-3 text-slate-600 dark:text-slate-300">
                     {l.target_type ?? "-"} {l.target_id ? `(${l.target_id.slice(0, 12)})` : ""}

@@ -1,0 +1,27 @@
+[Unit]
+Description=PingMail Control Plane & Webmail (Next.js Standalone)
+After=network-online.target mysql.service redis-server.service pingmail-engine.service
+Wants=network-online.target pingmail-engine.service
+
+[Service]
+Type=simple
+User=pingmail
+Group=pingmail
+EnvironmentFile=/etc/pingmail/pingmail.env
+WorkingDirectory=/opt/pingmail/current/web
+ExecStart=/usr/bin/node /opt/pingmail/current/web/server.js
+Restart=on-failure
+RestartSec=3s
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pingmail-web
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/pingmail /etc/pingmail
+
+[Install]
+WantedBy=multi-user.target

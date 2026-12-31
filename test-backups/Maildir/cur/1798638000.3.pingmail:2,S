@@ -1,0 +1,18 @@
+From: client3@example.com
+To: ravi@pingdart.local
+Subject: [INBOX] Restore Test Email #3
+Date: Wed, 04 Dec 2026 10:15:00 +0000
+Message-ID: <test-restore-3@pingdart.local>
+X-Folder: INBOX
+Status: RO
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This is restore test email #3 in folder INBOX.
+From: client3@example.com
+To: ravi@pingdart.local
+
+Best regards,
+PingMail Test Suite

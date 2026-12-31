@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import type mysql from "mysql2/promise";
 import { fail } from "@/lib/api-response";
@@ -42,23 +43,46 @@ export async function POST(req: Request) {
 
   const mb = rows[0];
   if (!mb || mb.status !== "active" || mb.domain_status === "suspended") {
+    await getPool()
+      .query(
+        "INSERT INTO audit_logs (id, actor_id, action, target_type, target_id, metadata) VALUES (?, NULL, 'webmail.login.failed', 'mailbox', ?, ?)",
+        [crypto.randomUUID(), email, JSON.stringify({ ip: clientIp, reason: "not_found_or_inactive" })]
+      )
+      .catch(() => {});
     return fail("INVALID_CREDENTIALS", "Invalid email or password.", 401);
   }
 
   const okPass = await verifyPassword(String(mb.password_hash), password);
   if (!okPass) {
+    await getPool()
+      .query(
+        "INSERT INTO audit_logs (id, actor_id, action, target_type, target_id, metadata) VALUES (?, ?, 'webmail.login.failed', 'mailbox', ?, ?)",
+        [crypto.randomUUID(), String(mb.id), email, JSON.stringify({ ip: clientIp, reason: "invalid_password" })]
+      )
+      .catch(() => {});
     return fail("INVALID_CREDENTIALS", "Invalid email or password.", 401);
   }
 
   const { rawToken, expiresAt } = await createMailboxSession(
     String(mb.id),
-    Number(mb.credential_version ?? 1)
+    Number(mb.credential_version ?? 1),
+    {
+      userAgent: req.headers.get("user-agent") ?? "",
+      ipAddress: clientIp,
+    }
   );
 
   await getPool().query(
     "UPDATE mailbox_usage SET last_login_at = CURRENT_TIMESTAMP WHERE mailbox_id = ?",
     [mb.id]
   );
+
+  await getPool()
+    .query(
+      "INSERT INTO audit_logs (id, actor_id, action, target_type, target_id, metadata) VALUES (?, ?, 'webmail.login.success', 'mailbox', ?, ?)",
+      [crypto.randomUUID(), String(mb.id), String(mb.id), JSON.stringify({ email: String(mb.email), ip: clientIp })]
+    )
+    .catch(() => {});
 
   const res = NextResponse.json({
     success: true,

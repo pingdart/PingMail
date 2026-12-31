@@ -234,7 +234,7 @@ export async function POST(req: Request) {
       }
       const evId = crypto.randomUUID();
       await getPool().query(
-        `INSERT OR IGNORE INTO workspace_calendar_events
+        `INSERT IGNORE INTO workspace_calendar_events
           (id, calendar_id, domain_id, organizer_mailbox_id, uid_ics, title, description, location, start_utc, end_utc, original_timezone, all_day, rrule, status)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UTC', FALSE, ?, 'confirmed')`,
         [evId, calendarId, mailbox.domain_id, mailbox.id, uid, title, description || null, location || null, start, end, rrule || null]

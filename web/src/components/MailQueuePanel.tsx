@@ -8,6 +8,7 @@ interface QueueRow {
   message_id: string;
   recipient: string;
   trace_id: string;
+  delivery_engine?: string;
   status: string;
   attempt_count: number;
   next_attempt_at: string;
@@ -150,6 +151,7 @@ export function MailQueuePanel() {
               <tr>
                 <th className="py-2 pr-3">Recipient</th>
                 <th className="py-2 pr-3">Trace / Message ID</th>
+                <th className="py-2 pr-3">Engine</th>
                 <th className="py-2 pr-3">Status</th>
                 <th className="py-2 pr-3">Attempts</th>
                 <th className="py-2 text-right">Actions</th>
@@ -161,12 +163,23 @@ export function MailQueuePanel() {
                   <td className="py-3 pr-3 font-medium text-slate-900 dark:text-white">
                     {item.recipient}
                     {item.last_error && (
-                      <div className="mt-0.5 text-[11px] text-rose-500">{item.last_error}</div>
+                      <div className="mt-0.5 whitespace-pre-wrap break-words text-[11px] text-rose-500">{item.last_error}</div>
                     )}
                   </td>
                   <td className="py-3 pr-3 font-mono text-[11px] text-slate-500">
                     <div>trace: {item.trace_id.slice(0, 12)}</div>
                     <div>msg: {item.message_id.slice(0, 12)}</div>
+                  </td>
+                  <td className="py-3 pr-3">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        item.delivery_engine === "nextjs-fallback"
+                          ? "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
+                          : "bg-cyan-50 text-[#0891b2] dark:bg-cyan-500/15 dark:text-[#67F5FF]"
+                      }`}
+                    >
+                      {item.delivery_engine ?? "rust"}
+                    </span>
                   </td>
                   <td className="py-3 pr-3">
                     <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold uppercase dark:bg-white/10">

@@ -268,11 +268,15 @@ export function WorkspaceCalendarApp({
                 onChange={(e) => setEventForm({ ...eventForm, calendar_id: e.target.value })}
                 className="w-full border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-[#06131c] dark:text-white"
               >
-                {calendars.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.timezone})
-                  </option>
-                ))}
+                {calendars.map((c) => {
+                  const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || c.timezone;
+                  const tzLabel = c.timezone === "UTC" ? localTz : c.timezone;
+                  return (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({tzLabel})
+                    </option>
+                  );
+                })}
               </select>
               <input
                 required
@@ -416,8 +420,14 @@ export function WorkspaceCalendarApp({
                       ))}
                     </div>
                     <div className="grid grid-cols-7 gap-1.5">
-                      {cells.map((day, idx) => {
+                      {(() => {
+                        const now = new Date();
+                        const todayY = now.getFullYear();
+                        const todayM = now.getMonth();
+                        const todayD = now.getDate();
+                        return cells.map((day, idx) => {
                         if (!day) return <div key={`empty-${idx}`} className="h-20 rounded-[6px] bg-slate-50/40 dark:bg-[#06131c]/40" />;
+                        const isToday = year === todayY && month === todayM && day === todayD;
                         const dayEvents = events.filter((ev) => {
                           const d = parseUtcTimestamp(ev.start_utc);
                           if (!d) return false;
@@ -426,11 +436,28 @@ export function WorkspaceCalendarApp({
                         return (
                           <div
                             key={day}
-                            className="flex h-20 flex-col rounded-[6px] border border-slate-200 bg-slate-50/60 p-1.5 text-left dark:border-white/10 dark:bg-[#06131c]"
+                            className={`flex h-20 flex-col rounded-[6px] border p-1.5 text-left dark:bg-[#06131c] ${
+                              isToday
+                                ? "border-[#0891b2] bg-cyan-50/70 ring-1 ring-[#0891b2]/40 dark:border-[#67F5FF]/70 dark:bg-cyan-500/10"
+                                : "border-slate-200 bg-slate-50/60 dark:border-white/10"
+                            }`}
                           >
-                            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                              {day}
-                            </span>
+                            <div className="flex items-center justify-between">
+                              <span
+                                className={`text-[11px] font-bold ${
+                                  isToday
+                                    ? "inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#06122E] text-[#67F5FF] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                                    : "text-slate-700 dark:text-slate-200"
+                                }`}
+                              >
+                                {day}
+                              </span>
+                              {isToday && (
+                                <span className="text-[9px] font-bold uppercase tracking-wider text-[#0891b2] dark:text-[#67F5FF]">
+                                  Today
+                                </span>
+                              )}
+                            </div>
                             <div className="mt-1 space-y-0.5 overflow-hidden">
                               {dayEvents.slice(0, 2).map((ev) => (
                                 <div
@@ -448,7 +475,8 @@ export function WorkspaceCalendarApp({
                             </div>
                           </div>
                         );
-                      })}
+                      });
+                      })()}
                     </div>
                   </div>
                 );

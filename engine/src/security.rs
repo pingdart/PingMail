@@ -216,6 +216,21 @@ pub fn replace_ip_rules(rules: Vec<IpRule>) {
     }
 }
 
+pub fn is_ip_blocked(ip_str: &str) -> bool {
+    let Ok(ip) = ip_str.parse::<IpAddr>() else {
+        return false;
+    };
+    let Ok(mut st) = global_security().lock() else {
+        return false;
+    };
+    let decision = check_ip_firewall(ip, &st.rules);
+    if matches!(decision, FirewallDecision::Block(_)) {
+        st.blocked_connections += 1;
+        return true;
+    }
+    false
+}
+
 pub fn is_valid_public_ipv4(ip: Ipv4Addr) -> bool {
     !(ip.is_private() || ip.is_loopback() || ip.is_link_local() || ip.is_unspecified())
 }

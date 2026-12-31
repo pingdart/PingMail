@@ -14,19 +14,44 @@ export interface AuthenticatedMailbox {
   email: string;
   display_name: string;
   quota_mb: number;
+  session_id?: string;
+}
+
+let sessionMetaChecked = false;
+
+export async function ensureSessionMetadataColumns(): Promise<void> {
+  if (sessionMetaChecked) return;
+  const pool = getPool();
+  for (const col of [
+    "user_agent VARCHAR(512) NULL",
+    "ip_address VARCHAR(128) NULL",
+    "last_active_at DATETIME NULL",
+  ]) {
+    try {
+      await pool.query(`ALTER TABLE mailbox_sessions ADD COLUMN ${col}`);
+    } catch {
+      // Column already exists
+    }
+  }
+  sessionMetaChecked = true;
 }
 
 export async function createMailboxSession(
   mailboxId: string,
-  credentialVersion: number
+  credentialVersion: number,
+  meta?: { userAgent?: string; ipAddress?: string }
 ): Promise<{ rawToken: string; expiresAt: Date }> {
+  await ensureSessionMetadataColumns();
   const rawToken = crypto.randomBytes(32).toString("hex");
   const tokenHash = hashSessionToken(rawToken);
   const expiresAt = new Date(Date.now() + MAILBOX_SESSION_TTL_MS);
+  const userAgent = (meta?.userAgent ?? "").slice(0, 500) || null;
+  const ipAddress = (meta?.ipAddress ?? "").slice(0, 120) || null;
 
   await getPool().query(
-    "INSERT INTO mailbox_sessions (id, mailbox_id, token_hash, credential_version, expires_at) VALUES (?, ?, ?, ?, ?)",
-    [crypto.randomUUID(), mailboxId, tokenHash, credentialVersion, expiresAt]
+    `INSERT INTO mailbox_sessions (id, mailbox_id, token_hash, credential_version, expires_at, user_agent, ip_address, last_active_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+    [crypto.randomUUID(), mailboxId, tokenHash, credentialVersion, expiresAt, userAgent, ipAddress]
   );
 
   return { rawToken, expiresAt };
@@ -47,7 +72,7 @@ export async function getAuthenticatedMailbox(): Promise<AuthenticatedMailbox | 
 
   const tokenHash = hashSessionToken(rawToken);
   const [rows] = await getPool().query<mysql.RowDataPacket[]>(
-    `SELECT m.id, m.domain_id, m.email, m.display_name, m.quota_mb
+    `SELECT s.id AS session_id, m.id, m.domain_id, m.email, m.display_name, m.quota_mb
      FROM mailbox_sessions s
      JOIN mailboxes m ON m.id = s.mailbox_id
      JOIN domains d ON d.id = m.domain_id
@@ -64,12 +89,20 @@ export async function getAuthenticatedMailbox(): Promise<AuthenticatedMailbox | 
   const row = rows[0];
   if (!row) return null;
 
+  await ensureSessionMetadataColumns();
+  await getPool()
+    .query("UPDATE mailbox_sessions SET last_active_at = CURRENT_TIMESTAMP WHERE id = ?", [
+      String(row.session_id),
+    ])
+    .catch(() => {});
+
   return {
     id: String(row.id),
     domain_id: String(row.domain_id),
     email: String(row.email),
     display_name: String(row.display_name),
     quota_mb: Number(row.quota_mb),
+    session_id: String(row.session_id),
   };
 }
 

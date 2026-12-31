@@ -1,7 +1,7 @@
 import net from "node:net";
-import type mysql from "mysql2/promise";
 import { fail, ok } from "@/lib/api-response";
-import { getPool, isMysqlReachable, resetDbPools } from "@/lib/db";
+import { isMysqlReachable, resetDbPools } from "@/lib/db";
+import { getSetupStatus } from "@/lib/setup-status";
 import {
   getInternalApiUrl,
   getRedisUrl,
@@ -10,17 +10,6 @@ import {
   type DbDriverMode,
 } from "@/lib/runtime-config";
 import { getSqliteDb } from "@/lib/sqlite-adapter";
-
-async function isSetupCompleted(): Promise<boolean> {
-  try {
-    const [rows] = await getPool().query<mysql.RowDataPacket[]>(
-      "SELECT setting_value FROM server_settings WHERE setting_key = 'setup_completed' LIMIT 1"
-    );
-    return rows[0]?.setting_value === "true";
-  } catch {
-    return false;
-  }
-}
 
 async function checkRedisStatus(): Promise<string> {
   const redisUrl = getRedisUrl();
@@ -62,7 +51,7 @@ async function checkEngineStatus(): Promise<string> {
 }
 
 export async function GET() {
-  if (await isSetupCompleted()) {
+  if ((await getSetupStatus()).completed) {
     return fail("SETUP_LOCKED", "Setup is locked. Sign in as admin to modify connections.", 409);
   }
   const cfg = getRuntimeConfig();
@@ -81,7 +70,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  if (await isSetupCompleted()) {
+  if ((await getSetupStatus()).completed) {
     return fail("SETUP_LOCKED", "Setup is locked. Connections cannot be changed here.", 409);
   }
 

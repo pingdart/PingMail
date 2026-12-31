@@ -36,7 +36,8 @@ export async function GET(req: Request) {
     args.push(new Date(toDate));
   }
 
-  const [rows] = await getPool().query<mysql.RowDataPacket[]>(
+  const pool = getPool();
+  const [rows] = await pool.query<mysql.RowDataPacket[]>(
     `SELECT id, folder_id, imap_uid, from_addr, subject, snippet, is_read, is_starred, received_at
      FROM messages
      WHERE ${where.join(" AND ")}
@@ -45,5 +46,37 @@ export async function GET(req: Request) {
     [...args, limit, offset]
   );
 
-  return ok({ messages: rows, limit, offset });
+  const displayNameMap = new Map<string, string>();
+  const [mbRows] = await pool.query<mysql.RowDataPacket[]>(
+    "SELECT LOWER(email) AS email, display_name FROM mailboxes WHERE domain_id = ?",
+    [auth.mailbox.domain_id]
+  );
+  for (const mb of mbRows) {
+    const emailKey = String(mb.email ?? "").trim();
+    const dn = String(mb.display_name ?? "").trim();
+    if (emailKey && dn) displayNameMap.set(emailKey, dn);
+  }
+  try {
+    const [contactRows] = await pool.query<mysql.RowDataPacket[]>(
+      "SELECT LOWER(email) AS email, name FROM contacts WHERE mailbox_id = ?",
+      [auth.mailbox.id]
+    );
+    for (const c of contactRows) {
+      const emailKey = String(c.email ?? "").trim();
+      const name = String(c.name ?? "").trim();
+      if (emailKey && name && !displayNameMap.has(emailKey)) {
+        displayNameMap.set(emailKey, name);
+      }
+    }
+  } catch {
+    // Ignore optional contacts lookup failure
+  }
+
+  const enriched = rows.map((r) => ({
+    ...r,
+    from_display_name:
+      displayNameMap.get(String(r.from_addr ?? "").trim().toLowerCase()) ?? "",
+  }));
+
+  return ok({ messages: enriched, limit, offset });
 }

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type mysql from "mysql2/promise";
 import { hashPassword } from "./crypto.ts";
 import { getPool } from "./db.ts";
+import { DEFAULT_DRIVE_QUOTA_BYTES, getDefaultDriveQuotaBytes } from "./drive-quota.ts";
 import { FREE_ENTITLEMENTS } from "./plans.ts";
 import { getInternalApiUrl } from "./runtime-config.ts";
 
@@ -11,6 +12,7 @@ export interface MailboxSummary {
   email: string;
   display_name: string;
   quota_mb: number;
+  drive_quota_bytes: number;
   status: "active" | "suspended";
   used_bytes: number;
   message_count: number;
@@ -49,6 +51,7 @@ function mapMailboxRow(row: mysql.RowDataPacket): MailboxSummary {
     email: String(row.email),
     display_name: String(row.display_name),
     quota_mb: Number(row.quota_mb),
+    drive_quota_bytes: Number(row.drive_quota_bytes ?? DEFAULT_DRIVE_QUOTA_BYTES),
     status: row.status,
     used_bytes: Number(row.used_bytes ?? 0),
     message_count: Number(row.message_count ?? 0),
@@ -87,11 +90,16 @@ export async function listMailboxes(params?: {
   );
 
   const [rows] = await pool.query<mysql.RowDataPacket[]>(
-    `SELECT m.id, m.domain_id, m.email, m.display_name, m.quota_mb, m.status, m.created_at,
-            COALESCE(u.used_bytes, 0) AS used_bytes,
-            COALESCE(u.message_count, 0) AS message_count,
+    `SELECT m.id, m.domain_id, m.email, m.display_name, m.quota_mb, m.drive_quota_bytes, m.status, m.created_at,
+            COALESCE(msg_agg.used_bytes, 0) AS used_bytes,
+            COALESCE(msg_agg.message_count, 0) AS message_count,
             u.last_login_at
      FROM mailboxes m
+     LEFT JOIN (
+       SELECT mailbox_id, COUNT(*) AS message_count, COALESCE(SUM(size_bytes), 0) AS used_bytes
+       FROM messages
+       GROUP BY mailbox_id
+     ) msg_agg ON msg_agg.mailbox_id = m.id
      LEFT JOIN mailbox_usage u ON u.mailbox_id = m.id
      ${whereSql}
      ORDER BY m.email ASC
@@ -107,15 +115,21 @@ export async function listMailboxes(params?: {
 
 export async function getMailboxById(id: string): Promise<MailboxSummary | null> {
   const [rows] = await getPool().query<mysql.RowDataPacket[]>(
-    `SELECT m.id, m.domain_id, m.email, m.display_name, m.quota_mb, m.status, m.created_at,
-            COALESCE(u.used_bytes, 0) AS used_bytes,
-            COALESCE(u.message_count, 0) AS message_count,
+    `SELECT m.id, m.domain_id, m.email, m.display_name, m.quota_mb, m.drive_quota_bytes, m.status, m.created_at,
+            COALESCE(msg_agg.used_bytes, 0) AS used_bytes,
+            COALESCE(msg_agg.message_count, 0) AS message_count,
             u.last_login_at
      FROM mailboxes m
+     LEFT JOIN (
+       SELECT mailbox_id, COUNT(*) AS message_count, COALESCE(SUM(size_bytes), 0) AS used_bytes
+       FROM messages
+       WHERE mailbox_id = ?
+       GROUP BY mailbox_id
+     ) msg_agg ON msg_agg.mailbox_id = m.id
      LEFT JOIN mailbox_usage u ON u.mailbox_id = m.id
      WHERE m.id = ?
      LIMIT 1`,
-    [id]
+    [id, id]
   );
   return rows[0] ? mapMailboxRow(rows[0]) : null;
 }
@@ -126,6 +140,7 @@ export async function createMailbox(params: {
   displayName: string;
   password: string;
   quotaMb?: number;
+  driveQuotaBytes?: number;
   actorId: string;
 }): Promise<MailboxSummary> {
   if (params.password.length < 10) {
@@ -174,11 +189,20 @@ export async function createMailbox(params: {
 
     const mailboxId = crypto.randomUUID();
     const quotaMb = Math.max(50, Math.min(1024 * 1024, params.quotaMb ?? 5120));
+    const driveQuotaBytes = params.driveQuotaBytes ?? (await getDefaultDriveQuotaBytes());
 
     await conn.query(
-      `INSERT INTO mailboxes (id, domain_id, email, display_name, password_hash, quota_mb, status)
-       VALUES (?, ?, ?, ?, ?, ?, 'active')`,
-      [mailboxId, params.domainId, fullEmail, params.displayName.trim(), passwordHash, quotaMb]
+      `INSERT INTO mailboxes (id, domain_id, email, display_name, password_hash, quota_mb, drive_quota_bytes, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'active')`,
+      [
+        mailboxId,
+        params.domainId,
+        fullEmail,
+        params.displayName.trim(),
+        passwordHash,
+        quotaMb,
+        driveQuotaBytes,
+      ]
     );
 
     await conn.query(

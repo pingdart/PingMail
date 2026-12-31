@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Calendar, CheckSquare, Kanban, List, Mail, Plus, Search, Trash2 } from "lucide-react";
+import { formatLocalDateTime } from "@/lib/date-utils";
 
 interface TaskList {
   id: string;
@@ -382,7 +383,10 @@ export function WorkspaceTasksApp() {
                         </span>
                         {t.due_date && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-slate-200/70 px-2 py-0.5 font-medium text-slate-700 dark:bg-white/10 dark:text-slate-200">
-                            <Calendar className="h-2.5 w-2.5" /> {t.due_date}
+                            <Calendar className="h-2.5 w-2.5" />{" "}
+                            {t.due_date.includes("T") || t.due_date.includes(" ")
+                              ? formatLocalDateTime(t.due_date)
+                              : t.due_date}
                           </span>
                         )}
                         {t.assignee_email && (

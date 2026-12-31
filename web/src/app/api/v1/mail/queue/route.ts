@@ -27,7 +27,7 @@ export async function GET(req: Request) {
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
   const [rows] = await getPool().query<mysql.RowDataPacket[]>(
-    `SELECT id, message_id, recipient, trace_id, status, attempts AS attempt_count, max_attempts, next_attempt_at, last_error, created_at, updated_at
+    `SELECT id, message_id, recipient, trace_id, delivery_engine, status, attempts AS attempt_count, max_attempts, next_attempt_at, last_error, created_at, updated_at
      FROM mail_queue ${where}
      ORDER BY created_at DESC LIMIT 100`,
     params
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
        COUNT(*) AS total,
        SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
        SUM(CASE WHEN status = 'delivering' THEN 1 ELSE 0 END) AS delivering,
-       SUM(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END) AS delivered,
+       SUM(CASE WHEN status IN ('sent', 'delivered') THEN 1 ELSE 0 END) AS delivered,
        SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
        SUM(CASE WHEN status = 'dlq' THEN 1 ELSE 0 END) AS dlq
      FROM mail_queue`

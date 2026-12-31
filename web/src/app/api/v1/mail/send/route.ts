@@ -308,6 +308,12 @@ export async function POST(req: Request) {
           }
 
           await conn.query(
+            `INSERT INTO mailbox_usage (mailbox_id, used_bytes, message_count) VALUES (?, ?, 1)
+             ON DUPLICATE KEY UPDATE used_bytes = used_bytes + VALUES(used_bytes), message_count = message_count + 1`,
+            [localBox.id, approxBytes]
+          );
+
+          await conn.query(
             `INSERT IGNORE INTO mail_queue (id, message_id, recipient, trace_id, status)
              VALUES (?, ?, ?, ?, 'sent')`,
             [crypto.randomUUID(), messageId, rcpt, traceId]
@@ -330,47 +336,124 @@ export async function POST(req: Request) {
       queuedExternal += 1;
     }
 
-    let deliveryEngine: "rust" | "nextjs-fallback" = "nextjs-fallback";
+    let deliveryEngine: "rust" | "nextjs-fallback" = "rust";
     const rt = getRuntimeConfig();
-    const internalSecret = rt.internal_api_secret || "pingmail-dev-internal-secret";
-    try {
-      const rustRes = await fetch(`${rt.internal_api_url}/internal/mail/deliver`, {
-        method: "POST",
-        signal: AbortSignal.timeout(2500),
-        headers: {
-          "Content-Type": "message/rfc822",
-          "X-Internal-Secret": internalSecret,
-          "X-Mail-Root": MAIL_DATA_ROOT,
-          "X-Targets": emlTargets.map((t) => `${t.mailboxId}:${t.messageId}`).join(","),
-          "X-Subject": subject.replace(/[\r\n]+/g, " "),
-          "X-Trace-Id": traceId,
-          "X-External-Count": String(queuedExternal),
-        },
-        body: emlContent,
-      });
-      if (rustRes.status === 422) {
-        await conn.rollback();
-        return fail("SPAM_REJECTED", "Message rejected by Rust mail engine security filter.", 422);
-      }
-      if (rustRes.ok) {
-        const rustData = (await rustRes.json().catch(() => null)) as {
-          success?: boolean;
-          data?: { eml_written?: number };
-        } | null;
-        if (rustData?.success && Number(rustData.data?.eml_written ?? 0) === emlTargets.length) {
-          deliveryEngine = "rust";
-        }
-      }
-    } catch {
-      // Rust engine offline in web-only mode; fall back to local write below.
+    const isLocalEngine =
+      rt.internal_api_url.includes("127.0.0.1") || rt.internal_api_url.includes("localhost");
+    let internalSecret = rt.internal_api_secret || process.env.INTERNAL_API_SECRET || "";
+    if (!internalSecret && isLocalEngine) {
+      internalSecret = "pingmail-dev-internal-secret";
+      console.warn(
+        "[mail/send] INTERNAL_API_SECRET is not set; using dev-only localhost fallback secret."
+      );
     }
 
-    if (deliveryEngine !== "rust") {
+    const allowDevFallback = process.env.ALLOW_NEXTJS_MAIL_FALLBACK === "true";
+    let rustDelivered = false;
+    let rustFailureReason = "";
+
+    if (!internalSecret) {
+      rustFailureReason = "INTERNAL_API_SECRET is not configured for non-local Rust engine.";
+    } else {
+      try {
+        const rustRes = await fetch(`${rt.internal_api_url.replace(/\/+$/, "")}/internal/mail/deliver`, {
+          method: "POST",
+          signal: AbortSignal.timeout(2500),
+          headers: {
+            "Content-Type": "message/rfc822",
+            "X-Internal-Secret": internalSecret,
+            "X-Mail-Root": MAIL_DATA_ROOT,
+            "X-Targets": emlTargets.map((t) => `${t.mailboxId}:${t.messageId}`).join(","),
+            "X-Subject": subject.replace(/[\r\n]+/g, " "),
+            "X-Trace-Id": traceId,
+            "X-External-Count": String(queuedExternal),
+          },
+          body: emlContent,
+        });
+        if (rustRes.status === 422) {
+          await conn.rollback();
+          return fail("SPAM_REJECTED", "Message rejected by Rust mail engine security filter.", 422);
+        }
+        if (rustRes.ok) {
+          const rustData = (await rustRes.json().catch(() => null)) as {
+            success?: boolean;
+            data?: { eml_written?: number };
+          } | null;
+          if (rustData?.success && Number(rustData.data?.eml_written ?? 0) === emlTargets.length) {
+            rustDelivered = true;
+          } else {
+            rustFailureReason = `Rust engine short-wrote ${Number(rustData?.data?.eml_written ?? 0)}/${emlTargets.length} .eml files.`;
+          }
+        } else {
+          rustFailureReason = `Rust engine returned HTTP ${rustRes.status}.`;
+        }
+      } catch (err) {
+        rustFailureReason = err instanceof Error ? err.message : "Rust engine unreachable.";
+      }
+    }
+
+    if (!rustDelivered) {
+      if (!allowDevFallback) {
+        await conn.rollback();
+        for (const att of storedAttachments) {
+          await fs.unlink(att.storagePath).catch(() => {});
+        }
+        await pool
+          .query(
+            "INSERT INTO audit_logs (id, actor_id, action, target_type, target_id, metadata) VALUES (?, ?, 'mail.send.engine_unavailable', 'mail_queue', ?, ?)",
+            [
+              crypto.randomUUID(),
+              auth.mailbox.id,
+              traceId,
+              JSON.stringify({
+                trace_id: traceId,
+                message_id: messageId,
+                reason: rustFailureReason,
+                internal_api_url: rt.internal_api_url,
+              }),
+            ]
+          )
+          .catch(() => {});
+        return fail(
+          "RUST_ENGINE_UNAVAILABLE",
+          `Rust mail engine is unavailable (${rustFailureReason}). Message was not sent.`,
+          503
+        );
+      }
+
+      deliveryEngine = "nextjs-fallback";
+      console.warn(
+        `[mail/send] ALLOW_NEXTJS_MAIL_FALLBACK=true: delivering trace ${traceId} via nextjs-fallback (${rustFailureReason})`
+      );
       for (const target of emlTargets) {
         await fs.mkdir(path.dirname(target.blobPath), { recursive: true });
         await fs.writeFile(target.blobPath, emlContent, "utf8");
       }
     }
+
+    await conn.query(
+      "UPDATE mail_queue SET delivery_engine = ? WHERE trace_id = ?",
+      [deliveryEngine, traceId]
+    );
+    await conn.query(
+      "UPDATE messages SET delivery_engine = ? WHERE trace_id = ?",
+      [deliveryEngine, traceId]
+    );
+    await conn.query(
+      "INSERT INTO audit_logs (id, actor_id, action, target_type, target_id, metadata) VALUES (?, ?, 'mail.send', 'mail_queue', ?, ?)",
+      [
+        crypto.randomUUID(),
+        auth.mailbox.id,
+        traceId,
+        JSON.stringify({
+          trace_id: traceId,
+          message_id: messageId,
+          delivery_engine: deliveryEngine,
+          local_delivered: localDelivered,
+          queued_external: queuedExternal,
+        }),
+      ]
+    );
 
     await conn.commit();
 

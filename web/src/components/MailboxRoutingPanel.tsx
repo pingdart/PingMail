@@ -290,6 +290,8 @@ export function MailboxRoutingPanel() {
               </label>
               <input
                 type="text"
+                name="new_mailbox_username"
+                autoComplete="off"
                 required
                 value={createForm.email}
                 onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
@@ -316,6 +318,8 @@ export function MailboxRoutingPanel() {
               </label>
               <input
                 type="password"
+                name="new_mailbox_password"
+                autoComplete="new-password"
                 required
                 minLength={10}
                 value={createForm.password}

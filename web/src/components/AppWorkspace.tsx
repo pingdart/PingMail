@@ -38,6 +38,7 @@ import { SecurityPanel } from "@/components/SecurityPanel";
 import { ServerConfigPanel } from "@/components/ServerConfigPanel";
 import { SystemOpsPanel } from "@/components/SystemOpsPanel";
 import { WebmailClient } from "@/components/WebmailClient";
+import { formatLocalDateTime } from "@/lib/date-utils";
 
 type WorkspaceMode = "admin" | "webmail" | "setup";
 
@@ -79,7 +80,10 @@ interface OverviewData {
     uptime_seconds: number;
     rss_mb: number;
     system_mem_pct: number;
+    system_total_mb?: number;
     load_1m: number;
+    cpu_cores?: number;
+    platform?: string;
   };
   migrations: { version: string; status: string; applied_at: string }[];
 }
@@ -264,6 +268,16 @@ export function AppWorkspace({
     admin_password: "",
   });
   const [setupMsg, setSetupMsg] = useState<string | null>(null);
+  const [setupDnsResult, setSetupDnsResult] = useState<{
+    primary_domain: string;
+    mail_hostname: string;
+    dkim_record: { selector: string; dns_txt_value: string } | null;
+  } | null>(null);
+  const [dnsCheckStatus, setDnsCheckStatus] = useState<{
+    dns?: Record<string, { status: string; values?: string[] }>;
+    ports?: { port: number; label: string; reachable: boolean }[];
+  } | null>(null);
+  const [dnsChecking, setDnsChecking] = useState(false);
 
   const [connForm, setConnForm] = useState({
     db_driver: "auto" as "auto" | "mysql" | "sqlite",
@@ -385,28 +399,36 @@ export function AppWorkspace({
       }
     }
 
-    fetch("/api/v1/server/health")
-      .then((r) => r.json())
-      .then((res) => {
-        if (res?.success) {
-          cachedHealth = res.data;
-          writeSessionCache("pingdart_health", res.data);
-          setHealth(res.data);
-        }
-      })
-      .catch(() => { });
+    const refreshHealth = () => {
+      fetch("/api/v1/server/health", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((res) => {
+          if (res?.success) {
+            cachedHealth = res.data;
+            writeSessionCache("pingdart_health", res.data);
+            setHealth(res.data);
+          }
+        })
+        .catch(() => { });
+    };
 
-    fetch("/api/v1/setup")
+    refreshHealth();
+    window.addEventListener("pingmail:health-refresh", refreshHealth);
+
+    fetch("/api/v1/setup", { cache: "no-store" })
       .then((r) => r.json())
       .then((res) => {
         if (res?.success) {
+          const dbReady = Boolean(res.data.db_ready);
           const completed = Boolean(res.data.setup_completed);
-          cachedSetupCompleted = completed;
-          setSetupCompleted(completed);
-          if (!completed && initialMode !== "setup") {
-            navigateMode("setup");
-          } else if (completed && initialMode === "setup") {
-            navigateMode("admin");
+          if (dbReady) {
+            cachedSetupCompleted = completed;
+            setSetupCompleted(completed);
+            if (!completed && initialMode !== "setup") {
+              navigateMode("setup");
+            } else if (completed && initialMode === "setup") {
+              navigateMode("admin");
+            }
           }
         }
       })
@@ -432,6 +454,9 @@ export function AppWorkspace({
       .catch(() => { });
 
     loadProtectedData();
+    return () => {
+      window.removeEventListener("pingmail:health-refresh", refreshHealth);
+    };
   }, [loadProtectedData]);
 
   const isSidebarWorkspace =
@@ -441,22 +466,20 @@ export function AppWorkspace({
 
   return (
     <div
-      className={`flex min-h-screen flex-col bg-[#f1f5f9] dark:bg-[#06131c] ${
-        isSidebarWorkspace ? "md:h-screen md:overflow-hidden" : ""
-      }`}
+      className={`flex min-h-screen flex-col bg-[#f1f5f9] dark:bg-[#06131c] ${isSidebarWorkspace ? "md:h-screen md:overflow-hidden" : ""
+        }`}
     >
       {/* Top Bar (hidden on full-screen login, loading screen, and webmail which has its own unified header) */}
       {!((mode === "admin" && !user) || mode === "webmail") && (
         <header className="sticky top-0 z-30 flex h-16 items-stretch border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-white/10 dark:bg-[#06131c]/95">
           {/* Brand Cap aligned with Sidebar */}
           <div
-            className={`flex shrink-0 items-center justify-between gap-3 bg-[#06122E] px-5 text-white ${
-              mode === "setup"
+            className={`flex shrink-0 items-center justify-between gap-3 bg-[#06122E] px-5 text-white ${mode === "setup"
                 ? "md:w-72"
                 : mode === "admin" || (mode === "webmail" && webmailAuthenticated)
-                ? "md:w-64"
-                : ""
-            }`}
+                  ? "md:w-64"
+                  : ""
+              }`}
           >
             <div className="flex items-center gap-2.5">
               <img
@@ -488,7 +511,7 @@ export function AppWorkspace({
                 </span>
                 <span className="text-slate-300 dark:text-white/20">·</span>
                 <span className="font-mono text-[11px] text-slate-500 dark:text-cyan-200/80">
-                  {health?.database_engine === "sqlite" ? "SQLite" : "MySQL 8"}
+                  {health?.database_engine === "sqlite" ? "SQLite" : "MySQL"}
                 </span>
               </span>
             </div>
@@ -999,14 +1022,29 @@ export function AppWorkspace({
                           <span>Server Runtime</span>
                           <Activity className="h-4 w-4 text-[#0891b2] dark:text-[#67F5FF]" />
                         </div>
-                        <div className="mt-2 text-xl font-bold text-[#06122E] dark:text-white">
-                          {overview?.runtime
-                            ? `Load ${overview.runtime.load_1m} · RAM ${overview.runtime.system_mem_pct}%`
-                            : "—"}
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-lg font-bold text-[#06122E] dark:text-white">
+                          {overview?.runtime ? (
+                            <>
+                              <span>
+                                Process {overview.runtime.rss_mb} MB · Load {overview.runtime.load_1m}
+                                {overview.runtime.cpu_cores ? ` (${overview.runtime.cpu_cores}c)` : ""}
+                              </span>
+                              {(overview.runtime.load_1m > (overview.runtime.cpu_cores ?? 4) ||
+                                overview.runtime.system_mem_pct >= 90) && (
+                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                                  {overview.runtime.load_1m > (overview.runtime.cpu_cores ?? 4)
+                                    ? "High Load"
+                                    : "High Host RAM"}
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            "—"
+                          )}
                         </div>
                         <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                           {overview?.runtime
-                            ? `Process ${overview.runtime.rss_mb} MB · Uptime ${Math.floor(overview.runtime.uptime_seconds / 60)}m`
+                            ? `Host RAM ${overview.runtime.system_mem_pct}%${overview.runtime.platform ? ` (${overview.runtime.platform})` : ""} · Uptime ${Math.floor(overview.runtime.uptime_seconds / 60)}m`
                             : "Loading..."}
                         </div>
                       </div>
@@ -1030,7 +1068,7 @@ export function AppWorkspace({
                                 {ev.action}
                               </span>
                               <span className="text-[11px] text-slate-400">
-                                {ev.created_at}
+                                {formatLocalDateTime(ev.created_at)}
                               </span>
                             </li>
                           ))}
@@ -1658,8 +1696,113 @@ export function AppWorkspace({
 
                     {/* Step 6: DNS Setup & Admin Login */}
                     {activeStep === 5 && (
-                      <div className="space-y-2 rounded-[8px] border border-slate-200 bg-slate-50/70 p-4 text-xs text-slate-600 dark:border-white/10 dark:bg-[#06131c]/60 dark:text-slate-300">
-                        Complete Step 5 (&quot;Initialize &amp; Lock Setup&quot;) first, then sign in to the Admin dashboard to add your domain, generate DKIM keys, and verify DNS records.
+                      <div className="space-y-4 rounded-[8px] border border-slate-200 bg-slate-50/70 p-4 text-xs dark:border-white/10 dark:bg-[#06131c]/60">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900 dark:text-white">
+                              DNS &amp; Port Checklist ({setupDnsResult?.primary_domain ?? setupForm.mail_hostname.replace(/^mail\./, "")})
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              Add these DNS records at your domain registrar and set PTR (Reverse DNS) at your VPS provider.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={dnsChecking}
+                            onClick={async () => {
+                              setDnsChecking(true);
+                              try {
+                                const dom = setupDnsResult?.primary_domain ?? setupForm.mail_hostname.replace(/^mail\./, "");
+                                const sel = setupDnsResult?.dkim_record?.selector ?? "";
+                                const res = await fetch(
+                                  `/api/v1/setup/dns-check?hostname=${encodeURIComponent(setupForm.mail_hostname)}&domain=${encodeURIComponent(dom)}&selector=${encodeURIComponent(sel)}`
+                                ).then((r) => r.json());
+                                if (res?.success) setDnsCheckStatus(res.data);
+                              } finally {
+                                setDnsChecking(false);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 bg-[#06122E] px-3.5 py-1.5 text-xs font-semibold text-[#67F5FF] hover:bg-[#0c214e] dark:bg-[#67F5FF] dark:text-[#06122E]"
+                          >
+                            <RefreshCw className={`h-3.5 w-3.5 ${dnsChecking ? "animate-spin" : ""}`} />
+                            {dnsChecking ? "Checking..." : "Verify DNS & Ports"}
+                          </button>
+                        </div>
+
+                        {(() => {
+                          const host = setupDnsResult?.mail_hostname ?? setupForm.mail_hostname;
+                          const dom = setupDnsResult?.primary_domain ?? host.replace(/^mail\./, "");
+                          const dkimSel = setupDnsResult?.dkim_record?.selector ?? "<selector>";
+                          const dkimVal = setupDnsResult?.dkim_record?.dns_txt_value ?? "Generate in Admin → Domains → DKIM";
+                          const records = [
+                            { key: "a", type: "A", name: host, value: "<YOUR_VPS_PUBLIC_IP>" },
+                            { key: "mx", type: "MX", name: dom, value: `10 ${host}` },
+                            { key: "spf", type: "TXT", name: dom, value: `v=spf1 mx a:${host} -all` },
+                            { key: "dkim", type: "TXT", name: `${dkimSel}._domainkey.${dom}`, value: dkimVal },
+                            { key: "dmarc", type: "TXT", name: `_dmarc.${dom}`, value: `v=DMARC1; p=quarantine; rua=mailto:postmaster@${dom}` },
+                            { key: "ptr", type: "PTR", name: "<YOUR_VPS_PUBLIC_IP>", value: `${host} (set at VPS provider)` },
+                          ];
+                          return (
+                            <div className="space-y-2">
+                              {records.map((rec) => {
+                                const st = dnsCheckStatus?.dns?.[rec.key]?.status ?? "pending";
+                                return (
+                                  <div
+                                    key={rec.key}
+                                    className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-slate-200 bg-white p-2.5 dark:border-white/10 dark:bg-[#0b1d29]"
+                                  >
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-2">
+                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">
+                                          {rec.type}
+                                        </span>
+                                        <span className="font-mono text-[11px] font-semibold text-slate-900 dark:text-white">
+                                          {rec.name}
+                                        </span>
+                                        <span
+                                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                            st === "verified"
+                                              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                                              : "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
+                                          }`}
+                                        >
+                                          {st}
+                                        </span>
+                                      </div>
+                                      <div className="mt-1 truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                        {rec.value}
+                                      </div>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => navigator.clipboard?.writeText(rec.value)}
+                                      className="border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-[#06131c] dark:text-slate-300"
+                                    >
+                                      Copy
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          );
+                        })()}
+
+                        {dnsCheckStatus?.ports && (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {dnsCheckStatus.ports.map((p) => (
+                              <span
+                                key={p.port}
+                                className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                                  p.reachable
+                                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                                    : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-400"
+                                }`}
+                              >
+                                {p.label}: {p.reachable ? "Reachable" : "Not reachable"}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -1709,6 +1852,11 @@ export function AppWorkspace({
                             const data = await res.json();
                             if (data.success) {
                               setSetupCompleted(true);
+                              setSetupDnsResult({
+                                primary_domain: data.data?.primary_domain ?? setupForm.mail_hostname.replace(/^mail\./, ""),
+                                mail_hostname: data.data?.mail_hostname ?? setupForm.mail_hostname,
+                                dkim_record: data.data?.dkim_record ?? null,
+                              });
                               setActiveStep(5);
                               setSetupMsg("Installation completed and locked.");
                             } else {

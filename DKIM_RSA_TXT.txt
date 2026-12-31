@@ -1,0 +1,16 @@
+# GoDaddy DNS Records for dev.pingdart.com (pingdart.com zone)
+
+## 1. DKIM TXT Record (RSA-2048)
+Selector: default
+Full Host (FQDN): default._domainkey.dev.pingdart.com
+GoDaddy Name field (inside pingdart.com zone): default._domainkey.dev
+Type: TXT
+Value (single line, no quotes):
+v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmp0L9B83M8YNQCzoTZ+6lemopDGn7NNw0Wxr2f+spnnGHSwmdfhkinaCZkXSgQ74/sbuHqx1Kn75RGMBRK5S75KT2tpBQY1nq2V1+kY1Gftz2Hm4UWEU6gaasDQE33fbllsDGWdY/hZIg+HVRnTHc+LyzVs4rmBHPHCJmznWSnEghgTL6KYxYIx0+oIQcW4l9Okk9WZBHt7kzgYsl82bbQKgXSJxd2rKVLLNSN4g9vpfRd/Cf/Nn480N2YP4VjjlpI3TZmFHicAwFEH3+cYDrrv04fLv9SbCJZltQFZVDdSZR+2XVtmQkb/nHdy40JxVocYPJg+G76rqBOrio/oL/QIDAQAB
+
+## 2. SPF TXT Record (include VPS IPv4 + IPv6)
+Full Host (FQDN): dev.pingdart.com
+GoDaddy Name field (inside pingdart.com zone): dev
+Type: TXT
+Value:
+v=spf1 ip4:77.216.237.209 ip6:2a02:c207:2383:2555::1 -all

@@ -12,6 +12,7 @@ import {
   Settings,
   Trash2,
 } from "lucide-react";
+import { formatLocalDateTime } from "@/lib/date-utils";
 
 interface NotificationItem {
   id: string;
@@ -149,13 +150,15 @@ export function WorkspaceNotificationsApp({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={sendTestAlert}
-            className="flex items-center gap-1.5 border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200"
-          >
-            <Bell className="h-3.5 w-3.5 text-[#0891b2]" /> Send Test Alert
-          </button>
+          {process.env.NODE_ENV !== "production" && (
+            <button
+              type="button"
+              onClick={sendTestAlert}
+              className="flex items-center gap-1.5 border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0b1d29] dark:text-slate-200"
+            >
+              <Bell className="h-3.5 w-3.5 text-[#0891b2]" /> Send Test Alert
+            </button>
+          )}
           <button
             type="button"
             onClick={clearRead}
@@ -233,7 +236,9 @@ export function WorkspaceNotificationsApp({
                   You are all caught up.
                 </p>
                 <p className="mt-1 text-[11px] text-slate-400">
-                  Click &ldquo;Send Test Alert&rdquo; above to test live notifications.
+                  {process.env.NODE_ENV !== "production"
+                    ? <>Click &ldquo;Send Test Alert&rdquo; above to test live notifications.</>
+                    : "New mail, calendar, and task alerts will appear here."}
                 </p>
               </div>
             ) : (
@@ -271,7 +276,7 @@ export function WorkspaceNotificationsApp({
                             </p>
                           )}
                           <p className="mt-1 font-mono text-[10px] text-slate-400">
-                            {n.created_at}
+                            {formatLocalDateTime(n.created_at)}
                           </p>
                         </div>
                       </div>

@@ -173,10 +173,19 @@ export async function generateAndPersistDnsRecords(domainId: string) {
   const domain = await getDomainById(domainId);
   if (!domain) return null;
 
-  const [dkimKeys, config] = await Promise.all([
+  const [dkimKeys, rawConfig] = await Promise.all([
     listDkimKeys(domainId),
     getDeploymentDnsConfig(),
   ]);
+
+  const isPlaceholderHost =
+    !rawConfig.mailHostname ||
+    rawConfig.mailHostname === "mail.example.com" ||
+    (rawConfig.mailHostname === "mail.company.com" && domain.domain !== "company.com");
+  const config: DeploymentDnsConfig = {
+    ...rawConfig,
+    mailHostname: isPlaceholderHost ? `mail.${domain.domain}` : rawConfig.mailHostname,
+  };
 
   const records = buildExpectedDnsRecords(domain, dkimKeys, config);
   const pool = getPool();

@@ -4,6 +4,11 @@ import { fail, ok } from "@/lib/api-response";
 import { hashPassword } from "@/lib/crypto";
 import { isSameOriginRequest } from "@/lib/csrf";
 import { getPool } from "@/lib/db";
+import {
+  formatDriveBytes,
+  getMailboxDriveQuotaStatus,
+  runWithDriveQuotaCheck,
+} from "@/lib/drive-quota";
 import { deleteDriveObject, putDriveObject } from "@/lib/drive-storage";
 import { requireWorkspaceAccess } from "@/lib/workspace-auth";
 import { emitWorkspaceNotification } from "@/lib/workspace-notifications";
@@ -69,10 +74,7 @@ export async function GET(req: Request) {
 
   const [fileRows] = await getPool().query<mysql.RowDataPacket[]>(fileSql, params);
 
-  const [usageRows] = await getPool().query<mysql.RowDataPacket[]>(
-    "SELECT COALESCE(SUM(size_bytes), 0) AS used_bytes FROM workspace_drive_files WHERE owner_mailbox_id = ? AND is_trashed = FALSE",
-    [mailbox.id]
-  );
+  const quota = await getMailboxDriveQuotaStatus(mailbox.id);
 
   const fileIds = fileRows.map((f) => String(f.id));
   const shareMap = new Map<string, { id: string; share_token: string; has_password: boolean; expires_at: string | null }[]>();
@@ -195,7 +197,8 @@ export async function GET(req: Request) {
       starred_count: Number(statsRow.starred_count ?? 0),
       shared_links: Number(statsRow.shared_links ?? 0),
     },
-    used_bytes: Number(usageRows[0]?.used_bytes ?? 0),
+    used_bytes: quota.used_bytes,
+    quota,
     org_users: orgUsers.map((u) => ({
       id: String(u.id),
       email: String(u.email),
@@ -215,13 +218,18 @@ export async function POST(req: Request) {
   const contentType = req.headers.get("content-type") ?? "";
   if (contentType.includes("multipart/form-data")) {
     const form = await req.formData();
-    const file = form.get("file");
-    if (!(file instanceof File)) {
+    const rawFiles = [...form.getAll("file"), ...form.getAll("files")].filter(
+      (item): item is File => item instanceof File
+    );
+    if (rawFiles.length === 0) {
       return fail("VALIDATION_ERROR", "A file upload is required.", 400);
     }
-    if (file.size > MAX_UPLOAD_BYTES) {
-      return fail("FILE_TOO_LARGE", "File exceeds 50 MB limit.", 413);
+    for (const f of rawFiles) {
+      if (f.size > MAX_UPLOAD_BYTES) {
+        return fail("FILE_TOO_LARGE", `File "${f.name}" exceeds 50 MB limit.`, 413);
+      }
     }
+
     const folderIdRaw = form.get("folder_id");
     const folderId =
       typeof folderIdRaw === "string" && folderIdRaw.trim() ? folderIdRaw.trim() : null;
@@ -231,62 +239,122 @@ export async function POST(req: Request) {
         ? replaceFileIdRaw.trim()
         : null;
 
-    const bytes = Buffer.from(await file.arrayBuffer());
-    const safeName = file.name.replace(/[/\\]/g, "_").trim() || "untitled";
-    const mimeType = file.type || "application/octet-stream";
-
-    if (replaceFileId) {
-      const [existing] = await getPool().query<mysql.RowDataPacket[]>(
-        "SELECT id, version FROM workspace_drive_files WHERE id = ? AND owner_mailbox_id = ? LIMIT 1",
-        [replaceFileId, mailbox.id]
-      );
-      if (existing.length === 0) return fail("NOT_FOUND", "File not found.", 404);
-      const nextVer = Number(existing[0].version ?? 1) + 1;
-      const stored = await putDriveObject(mailbox.domain_id, replaceFileId, nextVer, bytes);
-      await getPool().query(
-        "INSERT INTO workspace_drive_versions (id, file_id, version, storage_key, size_bytes, sha256, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [
-          crypto.randomUUID(),
-          replaceFileId,
-          nextVer,
-          stored.storageKey,
-          stored.sizeBytes,
-          stored.sha256,
-          mailbox.id,
-        ]
-      );
-      await getPool().query(
-        `UPDATE workspace_drive_files
-         SET storage_key = ?, size_bytes = ?, sha256 = ?, mime_type = ?, version = ?, updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?`,
-        [stored.storageKey, stored.sizeBytes, stored.sha256, mimeType, nextVer, replaceFileId]
-      );
-      return ok({ id: replaceFileId, version: nextVer, name: safeName }, 201);
+    if (replaceFileId && rawFiles.length > 1) {
+      return fail("VALIDATION_ERROR", "Only one file can be uploaded when replacing a version.", 400);
     }
 
-    const fileId = crypto.randomUUID();
-    const stored = await putDriveObject(mailbox.domain_id, fileId, 1, bytes);
-    await getPool().query(
-      `INSERT INTO workspace_drive_files
-        (id, domain_id, owner_mailbox_id, folder_id, name, mime_type, size_bytes, storage_provider, storage_key, sha256, version)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'local', ?, ?, 1)`,
-      [
-        fileId,
-        mailbox.domain_id,
+    const totalIncomingBytes = rawFiles.reduce((sum, f) => sum + f.size, 0);
+
+    try {
+      const check = await runWithDriveQuotaCheck(
         mailbox.id,
-        folderId,
-        safeName,
-        mimeType,
-        stored.sizeBytes,
-        stored.storageKey,
-        stored.sha256,
-      ]
-    );
-    await getPool().query(
-      "INSERT INTO workspace_drive_versions (id, file_id, version, storage_key, size_bytes, sha256, uploaded_by) VALUES (?, ?, 1, ?, ?, ?, ?)",
-      [crypto.randomUUID(), fileId, stored.storageKey, stored.sizeBytes, stored.sha256, mailbox.id]
-    );
-    return ok({ id: fileId, name: safeName, size_bytes: stored.sizeBytes }, 201);
+        totalIncomingBytes,
+        async (conn) => {
+          const writtenKeys: string[] = [];
+          try {
+            if (replaceFileId) {
+              const file = rawFiles[0];
+              const bytes = Buffer.from(await file.arrayBuffer());
+              const safeName = file.name.replace(/[/\\]/g, "_").trim() || "untitled";
+              const mimeType = file.type || "application/octet-stream";
+
+              const [existing] = await conn.query<mysql.RowDataPacket[]>(
+                "SELECT id, version FROM workspace_drive_files WHERE id = ? AND owner_mailbox_id = ? LIMIT 1",
+                [replaceFileId, mailbox.id]
+              );
+              if (existing.length === 0) {
+                throw new Error("DRIVE_FILE_NOT_FOUND");
+              }
+              const nextVer = Number(existing[0].version ?? 1) + 1;
+              const stored = await putDriveObject(mailbox.domain_id, replaceFileId, nextVer, bytes);
+              writtenKeys.push(stored.storageKey);
+
+              await conn.query(
+                "INSERT INTO workspace_drive_versions (id, file_id, version, storage_key, size_bytes, sha256, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [
+                  crypto.randomUUID(),
+                  replaceFileId,
+                  nextVer,
+                  stored.storageKey,
+                  stored.sizeBytes,
+                  stored.sha256,
+                  mailbox.id,
+                ]
+              );
+              await conn.query(
+                `UPDATE workspace_drive_files
+                 SET storage_key = ?, size_bytes = ?, sha256 = ?, mime_type = ?, version = ?, updated_at = CURRENT_TIMESTAMP
+                 WHERE id = ?`,
+                [stored.storageKey, stored.sizeBytes, stored.sha256, mimeType, nextVer, replaceFileId]
+              );
+              return { id: replaceFileId, version: nextVer, name: safeName };
+            }
+
+            const uploaded: { id: string; name: string; size_bytes: number }[] = [];
+            for (const file of rawFiles) {
+              const bytes = Buffer.from(await file.arrayBuffer());
+              const safeName = file.name.replace(/[/\\]/g, "_").trim() || "untitled";
+              const mimeType = file.type || "application/octet-stream";
+              const fileId = crypto.randomUUID();
+              const stored = await putDriveObject(mailbox.domain_id, fileId, 1, bytes);
+              writtenKeys.push(stored.storageKey);
+
+              await conn.query(
+                `INSERT INTO workspace_drive_files
+                  (id, domain_id, owner_mailbox_id, folder_id, name, mime_type, size_bytes, storage_provider, storage_key, sha256, version)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, 'local', ?, ?, 1)`,
+                [
+                  fileId,
+                  mailbox.domain_id,
+                  mailbox.id,
+                  folderId,
+                  safeName,
+                  mimeType,
+                  stored.sizeBytes,
+                  stored.storageKey,
+                  stored.sha256,
+                ]
+              );
+              await conn.query(
+                "INSERT INTO workspace_drive_versions (id, file_id, version, storage_key, size_bytes, sha256, uploaded_by) VALUES (?, ?, 1, ?, ?, ?, ?)",
+                [crypto.randomUUID(), fileId, stored.storageKey, stored.sizeBytes, stored.sha256, mailbox.id]
+              );
+              uploaded.push({ id: fileId, name: safeName, size_bytes: stored.sizeBytes });
+            }
+
+            if (uploaded.length === 1) {
+              return uploaded[0];
+            }
+            return {
+              id: uploaded[0].id,
+              name: `${uploaded.length} files`,
+              size_bytes: totalIncomingBytes,
+              files: uploaded,
+            };
+          } catch (innerErr) {
+            for (const key of writtenKeys) {
+              await deleteDriveObject(key).catch(() => {});
+            }
+            throw innerErr;
+          }
+        }
+      );
+
+      if (!check.ok) {
+        return fail(
+          "DRIVE_QUOTA_EXCEEDED",
+          `Drive storage quota exceeded. Remaining space: ${formatDriveBytes(check.status.remaining_bytes)}, but upload requires ${formatDriveBytes(totalIncomingBytes)}. Delete files permanently or contact your administrator.`,
+          413
+        );
+      }
+
+      return ok({ ...check.result, quota: check.status }, 201);
+    } catch (err) {
+      if (err instanceof Error && err.message === "DRIVE_FILE_NOT_FOUND") {
+        return fail("NOT_FOUND", "File not found.", 404);
+      }
+      throw err;
+    }
   }
 
   let body: Record<string, unknown>;

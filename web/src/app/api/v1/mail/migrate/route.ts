@@ -8,7 +8,7 @@ import type mysql from "mysql2/promise";
 import { fail, ok } from "@/lib/api-response";
 import { isSameOriginRequest } from "@/lib/csrf";
 import { getPool } from "@/lib/db";
-import { requireMailbox } from "@/lib/mailbox-auth";
+import { ensureSessionMetadataColumns, requireMailbox } from "@/lib/mailbox-auth";
 import { isPublicIp } from "@/lib/ssrf";
 
 const MAIL_BLOB_ROOT = path.resolve(
@@ -141,8 +141,9 @@ export async function GET() {
   const auth = await requireMailbox();
   if (auth.response) return auth.response;
 
+  await ensureSessionMetadataColumns();
   const [sessions] = await getPool().query<mysql.RowDataPacket[]>(
-    `SELECT id, expires_at, created_at
+    `SELECT id, expires_at, created_at, user_agent, ip_address, last_active_at
      FROM mailbox_sessions
      WHERE mailbox_id = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP
      ORDER BY created_at DESC`,
@@ -155,6 +156,10 @@ export async function GET() {
       id: String(s.id),
       created_at: String(s.created_at),
       expires_at: String(s.expires_at),
+      last_active_at: s.last_active_at ? String(s.last_active_at) : null,
+      user_agent: s.user_agent ? String(s.user_agent) : null,
+      ip_address: s.ip_address ? String(s.ip_address) : null,
+      is_current: Boolean(auth.mailbox.session_id && String(s.id) === auth.mailbox.session_id),
     })),
   });
 }

@@ -16,6 +16,9 @@ export function getDbConfig() {
     database: cfg.mysql_database,
     user: cfg.mysql_user,
     password: cfg.mysql_password,
+    ...(cfg.mysql_ssl
+      ? { ssl: { rejectUnauthorized: true } }
+      : { allowPublicKeyRetrieval: true }),
   };
 }
 
@@ -36,7 +39,7 @@ export function getMysqlPool(): mysql.Pool {
       ...cfg,
       waitForConnections: true,
       connectionLimit: 10,
-      connectTimeout: 1500,
+      connectTimeout: 15000,
       charset: "utf8mb4",
     });
   }

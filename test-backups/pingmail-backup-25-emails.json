@@ -1,0 +1,321 @@
+{
+  "version": "1.0",
+  "exported_at": "2026-12-30T13:44:18.548Z",
+  "mailbox": "ravi@pingdart.local",
+  "contacts": [
+    {
+      "name": "Malle Ravindra",
+      "email": "ravi@pingdart.local"
+    },
+    {
+      "name": "Mounika Team",
+      "email": "mounika@pingdart.local"
+    },
+    {
+      "name": "Manoj Kumar",
+      "email": "manoj@pingdart.local"
+    }
+  ],
+  "messages": [
+    {
+      "folder": "INBOX",
+      "from_addr": "client1@example.com",
+      "to_addrs": "ravi@pingdart.local",
+      "subject": "[INBOX] Restore Test Email #1",
+      "snippet": "Restore test email #1 in INBOX",
+      "text_body": "Hello, this is restore test email #1 in folder INBOX.",
+      "message_id_header": "<test-restore-1@pingdart.local>",
+      "is_read": true,
+      "is_starred": false,
+      "received_at": "2026-12-02T10:00:00.000Z"
+    },
+    {
+      "folder": "INBOX",
+      "from_addr": "client2@example.com",
+      "to_addrs": "ravi@pingdart.local",
+      "subject": "[INBOX] Restore Test Email #2",
+      "snippet": "Restore test email #2 in INBOX",
+      "text_body": "Hello, this is restore test email #2 in folder INBOX.",
+      "message_id_header": "<test-restore-2@pingdart.local>",
+      "is_read": false,
+      "is_starred": false,
+      "received_at": "2026-12-03T10:00:00.000Z"
+    },
+    {
+      "folder": "INBOX",
+      "from_addr": "client3@example.com",
+      "to_addrs": "ravi@pingdart.local",
+      "subject": "[INBOX] Restore Test Email #3",
+      "snippet": "Restore test email #3 in INBOX",
+      "text_body": "Hello, this is restore test email #3 in folder INBOX.",
+      "message_id_header": "<test-restore-3@pingdart.local>",
+      "is_read": true,
+      "is_starred": false,
+      "received_at": "2026-12-04T10:00:00.000Z"
+    },
+    {
+      "folder": "INBOX",
+      "from_addr": "client4@example.com",
+      "to_addrs": "ravi@pingdart.local",
+      "subject": "[INBOX] Restore Test Email #4",
+      "snippet": "Restore test email #4 in INBOX",
+      "text_body": "Hello, this is restore test email #4 in folder INBOX.",
+      "message_id_header": "<test-restore-4@pingdart.local>",
+      "is_read": false,
+      "is_starred": false,
+      "received_at": "2026-12-05T10:00:00.000Z"
+    },
+    {
+      "folder": "INBOX",
+      "from_addr": "client5@example.com",
+      "to_addrs": "ravi@pingdart.local",
+      "subject": "[INBOX] Restore Test Email #5",
+      "snippet": "Restore test email #5 in INBOX",
+      "text_body": "Hello, this is restore test email #5 in folder INBOX.",
+      "message_id_header": "<test-restore-5@pingdart.local>",
+      "is_read": true,
+      "is_starred": true,
+      "received_at": "2026-12-06T10:00:00.000Z"
+    },
+    {
+      "folder": "INBOX",
+      "from_addr": "client6@example.com",
+      "to_addrs": "ravi@pingdart.local",
+      "subject": "[INBOX] Restore Test Email #6",
+      "snippet": "Restore test email #6 in INBOX",
+      "text_body": "Hello, this is restore test email #6 in folder INBOX.",
+      "message_id_header": "<test-restore-6@pingdart.local>",
+      "is_read": false,
+      "is_starred": false,
+      "received_at": "2026-12-07T10:00:00.000Z"
+    },
+    {
+      "folder": "INBOX",
+      "from_addr": "client7@example.com",
+      "to_addrs": "ravi@pingdart.local",
+      "subject": "[INBOX] Restore Test Email #7",
+      "snippet": "Restore test email #7 in INBOX",
+      "text_body": "Hello, this is restore test email #7 in folder INBOX.",
+      "message_id_header": "<test-restore-7@pingdart.local>",
+      "is_read": true,
+      "is_starred": false,
+      "received_at": "2026-12-08T10:00:00.000Z"
+    },
+    {
+      "folder": "INBOX",
+      "from_addr": "client8@example.com",
+      "to_addrs": "ravi@pingdart.local",
+      "subject": "[INBOX] Restore Test Email #8",
+      "snippet": "Restore test email #8 in INBOX",
+      "text_body": "Hello, this is restore test email #8 in folder INBOX.",
+      "message_id_header": "<test-restore-8@pingdart.local>",
+      "is_read": false,
+      "is_starred": false,
+      "received_at": "2026-12-09T10:00:00.000Z"
+    },
+    {
+      "folder": "INBOX",
+      "from_addr": "client9@example.com",
+      "to_addrs": "ravi@pingdart.local",
+      "subject": "[INBOX] Restore Test Email #9",
+      "snippet": "Restore test email #9 in INBOX",
+      "text_body": "Hello, this is restore test email #9 in folder INBOX.",
+      "message_id_header": "<test-restore-9@pingdart.local>",
+      "is_read": true,
+      "is_starred": false,
+      "received_at": "2026-12-10T10:00:00.000Z"
+    },
+    {
+      "folder": "INBOX",
+      "from_addr": "client10@example.com",
+      "to_addrs": "ravi@pingdart.local",
+      "subject": "[INBOX] Restore Test Email #10",
+      "snippet": "Restore test email #10 in INBOX",
+      "text_body": "Hello, this is restore test email #10 in folder INBOX.",
+      "message_id_header": "<test-restore-10@pingdart.local>",
+      "is_read": false,
+      "is_starred": true,
+      "received_at": "2026-12-11T10:00:00.000Z"
+    },
+    {
+      "folder": "Sent",
+      "from_addr": "ravi@pingdart.local",
+      "to_addrs": "partner1@example.com",
+      "subject": "[Sent] Restore Test Email #11",
+      "snippet": "Restore test email #11 in Sent",
+      "text_body": "Hello, this is restore test email #11 in folder Sent.",
+      "message_id_header": "<test-restore-11@pingdart.local>",
+      "is_read": true,
+      "is_starred": false,
+      "received_at": "2026-12-12T10:00:00.000Z"
+    },
+    {
+      "folder": "Sent",
+      "from_addr": "ravi@pingdart.local",
+      "to_addrs": "partner2@example.com",
+      "subject": "[Sent] Restore Test Email #12",
+      "snippet": "Restore test email #12 in Sent",
+      "text_body": "Hello, this is restore test email #12 in folder Sent.",
+      "message_id_header": "<test-restore-12@pingdart.local>",
+      "is_read": true,
+      "is_starred": false,
+      "received_at": "2026-12-13T10:00:00.000Z"
+    },
+    {
+      "folder": "Sent",
+      "from_addr": "ravi@pingdart.local",
+      "to_addrs": "partner3@example.com",
+      "subject": "[Sent] Restore Test Email #13",
+      "snippet": "Restore test email #13 in Sent",
+      "text_body": "Hello, this is restore test email #13 in folder Sent.",
+      "message_id_header": "<test-restore-13@pingdart.local>",
+      "is_read": true,
+      "is_starred": false,
+      "received_at": "2026-12-14T10:00:00.000Z"
+    },
+    {
+      "folder": "Sent",
+      "from_addr": "ravi@pingdart.local",
+      "to_addrs": "partner4@example.com",
+      "subject": "[Sent] Restore Test Email #14",
+      "snippet": "Restore test email #14 in Sent",
+      "text_body": "Hello, this is restore test email #14 in folder Sent.",
+      "message_id_header": "<test-restore-14@pingdart.local>",
+      "is_read": true,
+      "is_starred": false,
+      "received_at": "2026-12-15T10:00:00.000Z"
+    },
+    {
+      "folder": "Sent",
+      "from_addr": "ravi@pingdart.local",
+      "to_addrs": "partner5@example.com",
+      "subject": "[Sent] Restore Test Email #15",
+      "snippet": "Restore test email #15 in Sent",
+      "text_body": "Hello, this is restore test email #15 in folder Sent.",
+      "message_id_header": "<test-restore-15@pingdart.local>",
+      "is_read": true,
+      "is_starred": true,
+      "received_at": "2026-12-16T10:00:00.000Z"
+    },
+    {
+      "folder": "Sent",
+      "from_addr": "ravi@pingdart.local",
+      "to_addrs": "partner6@example.com",
+      "subject": "[Sent] Restore Test Email #16",
+      "snippet": "Restore test email #16 in Sent",
+      "text_body": "Hello, this is restore test email #16 in folder Sent.",
+      "message_id_header": "<test-restore-16@pingdart.local>",
+      "is_read": true,
+      "is_starred": false,
+      "received_at": "2026-12-17T10:00:00.000Z"
+    },
+    {
+      "folder": "Sent",
+      "from_addr": "ravi@pingdart.local",
+      "to_addrs": "partner7@example.com",
+      "subject": "[Sent] Restore Test Email #17",
+      "snippet": "Restore test email #17 in Sent",
+      "text_body": "Hello, this is restore test email #17 in folder Sent.",
+      "message_id_header": "<test-restore-17@pingdart.local>",
+      "is_read": true,
+      "is_starred": false,
+      "received_at": "2026-12-18T10:00:00.000Z"
+    },
+    {
+      "folder": "Sent",
+      "from_addr": "ravi@pingdart.local",
+      "to_addrs": "partner8@example.com",
+      "subject": "[Sent] Restore Test Email #18",
+      "snippet": "Restore test email #18 in Sent",
+      "text_body": "Hello, this is restore test email #18 in folder Sent.",
+      "message_id_header": "<test-restore-18@pingdart.local>",
+      "is_read": true,
+      "is_starred": false,
+      "received_at": "2026-12-19T10:00:00.000Z"
+    },
+    {
+      "folder": "Sent",
+      "from_addr": "ravi@pingdart.local",
+      "to_addrs": "partner9@example.com",
+      "subject": "[Sent] Restore Test Email #19",
+      "snippet": "Restore test email #19 in Sent",
+      "text_body": "Hello, this is restore test email #19 in folder Sent.",
+      "message_id_header": "<test-restore-19@pingdart.local>",
+      "is_read": true,
+      "is_starred": false,
+      "received_at": "2026-12-20T10:00:00.000Z"
+    },
+    {
+      "folder": "Sent",
+      "from_addr": "ravi@pingdart.local",
+      "to_addrs": "partner10@example.com",
+      "subject": "[Sent] Restore Test Email #20",
+      "snippet": "Restore test email #20 in Sent",
+      "text_body": "Hello, this is restore test email #20 in folder Sent.",
+      "message_id_header": "<test-restore-20@pingdart.local>",
+      "is_read": true,
+      "is_starred": true,
+      "received_at": "2026-12-21T10:00:00.000Z"
+    },
+    {
+      "folder": "Drafts",
+      "from_addr": "ravi@pingdart.local",
+      "to_addrs": "team1@pingdart.local",
+      "subject": "[Drafts] Restore Test Email #21",
+      "snippet": "Restore test email #21 in Drafts",
+      "text_body": "Hello, this is restore test email #21 in folder Drafts.",
+      "message_id_header": "<test-restore-21@pingdart.local>",
+      "is_read": true,
+      "is_starred": false,
+      "received_at": "2026-12-22T10:00:00.000Z"
+    },
+    {
+      "folder": "Drafts",
+      "from_addr": "ravi@pingdart.local",
+      "to_addrs": "team2@pingdart.local",
+      "subject": "[Drafts] Restore Test Email #22",
+      "snippet": "Restore test email #22 in Drafts",
+      "text_body": "Hello, this is restore test email #22 in folder Drafts.",
+      "message_id_header": "<test-restore-22@pingdart.local>",
+      "is_read": true,
+      "is_starred": false,
+      "received_at": "2026-12-23T10:00:00.000Z"
+    },
+    {
+      "folder": "Drafts",
+      "from_addr": "ravi@pingdart.local",
+      "to_addrs": "team3@pingdart.local",
+      "subject": "[Drafts] Restore Test Email #23",
+      "snippet": "Restore test email #23 in Drafts",
+      "text_body": "Hello, this is restore test email #23 in folder Drafts.",
+      "message_id_header": "<test-restore-23@pingdart.local>",
+      "is_read": true,
+      "is_starred": false,
+      "received_at": "2026-12-24T10:00:00.000Z"
+    },
+    {
+      "folder": "Drafts",
+      "from_addr": "ravi@pingdart.local",
+      "to_addrs": "team4@pingdart.local",
+      "subject": "[Drafts] Restore Test Email #24",
+      "snippet": "Restore test email #24 in Drafts",
+      "text_body": "Hello, this is restore test email #24 in folder Drafts.",
+      "message_id_header": "<test-restore-24@pingdart.local>",
+      "is_read": true,
+      "is_starred": false,
+      "received_at": "2026-12-25T10:00:00.000Z"
+    },
+    {
+      "folder": "Drafts",
+      "from_addr": "ravi@pingdart.local",
+      "to_addrs": "team5@pingdart.local",
+      "subject": "[Drafts] Restore Test Email #25",
+      "snippet": "Restore test email #25 in Drafts",
+      "text_body": "Hello, this is restore test email #25 in folder Drafts.",
+      "message_id_header": "<test-restore-25@pingdart.local>",
+      "is_read": true,
+      "is_starred": true,
+      "received_at": "2026-12-26T10:00:00.000Z"
+    }
+  ]
+}

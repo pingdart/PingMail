@@ -10,6 +10,7 @@ export interface RuntimeConfig {
   mysql_database: string;
   mysql_user: string;
   mysql_password: string;
+  mysql_ssl: boolean;
   sqlite_path: string;
   internal_api_url: string;
   internal_api_secret: string;
@@ -38,6 +39,7 @@ function getEnvDefaults(): RuntimeConfig {
     mysql_database: process.env.MYSQL_DATABASE ?? "pingdart_mail",
     mysql_user: process.env.MYSQL_USER ?? "pingdart",
     mysql_password: process.env.MYSQL_PASSWORD ?? "",
+    mysql_ssl: process.env.MYSQL_SSL === "true",
     sqlite_path:
       process.env.SQLITE_PATH ?? path.resolve(process.cwd(), "data/pingmail.sqlite"),
     internal_api_url: process.env.INTERNAL_API_URL ?? "http://127.0.0.1:8080",

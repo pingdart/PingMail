@@ -26,6 +26,15 @@ export interface DbPoolLike {
 
 let sqliteInstance: DatabaseSync | null = null;
 let sqliteInstancePath: string | null = null;
+let readOnlyGuard = false;
+
+export function setDatabaseReadOnlyGuard(enabled: boolean): void {
+  readOnlyGuard = enabled;
+}
+
+export function isDatabaseReadOnlyGuardEnabled(): boolean {
+  return readOnlyGuard;
+}
 
 export function getSqlitePath(): string {
   return process.env.SQLITE_PATH ?? getRuntimeConfig().sqlite_path;
@@ -129,6 +138,10 @@ export function translateMysqlDdlToSqlite(sql: string): string[] {
   const finalStatements: string[] = [];
 
   for (const stmt of rawStatements) {
+    // SQLite stores all string columns as unbounded TEXT; MySQL MODIFY COLUMN is a no-op
+    if (/^ALTER\s+TABLE\s+\S+\s+MODIFY\b/i.test(stmt)) {
+      continue;
+    }
     if (/^CREATE\s+TABLE/i.test(stmt)) {
       const tableMatch = /^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?(\w+)`?\s*\(([\s\S]+)\)$/i.exec(
         stmt
@@ -207,6 +220,10 @@ function executeOnSqlite<T = Record<string, unknown>[]>(
   const normalizedParams = params.map(normalizeParam);
   const isReader = /^(SELECT|PRAGMA|WITH|EXPLAIN)\b/i.test(sql);
 
+  if (readOnlyGuard && !isReader) {
+    throw new Error("Database is in read-only maintenance mode during MySQL migration.");
+  }
+
   const stmt = db.prepare(sql);
   if (isReader) {
     const rows = stmt.all(...normalizedParams) as Record<string, unknown>[];
@@ -223,28 +240,58 @@ function executeOnSqlite<T = Record<string, unknown>[]>(
 
 export function createSqlitePool(): DbPoolLike {
   const db = getSqliteDb();
+  let txLock: Promise<void> = Promise.resolve();
 
-  const makeConnection = (): DbConnectionLike => ({
-    async query<T = Record<string, unknown>[]>(sql: string, params: unknown[] = []) {
-      return executeOnSqlite<T>(db, sql, params);
-    },
-    async beginTransaction() {
-      db.exec("BEGIN IMMEDIATE");
-    },
-    async commit() {
-      db.exec("COMMIT");
-    },
-    async rollback() {
-      try {
-        db.exec("ROLLBACK");
-      } catch {
-        // Ignore if no transaction is active
+  const makeConnection = (): DbConnectionLike => {
+    let releaseTx: (() => void) | null = null;
+    const unlockTx = () => {
+      if (releaseTx) {
+        const fn = releaseTx;
+        releaseTx = null;
+        fn();
       }
-    },
-    release() {
-      // Single-process SQLite connection; no-op
-    },
-  });
+    };
+
+    return {
+      async query<T = Record<string, unknown>[]>(sql: string, params: unknown[] = []) {
+        return executeOnSqlite<T>(db, sql, params);
+      },
+      async beginTransaction() {
+        const prev = txLock;
+        let nextResolve!: () => void;
+        txLock = new Promise<void>((res) => {
+          nextResolve = res;
+        });
+        await prev;
+        releaseTx = nextResolve;
+        try {
+          db.exec("BEGIN IMMEDIATE");
+        } catch (err) {
+          unlockTx();
+          throw err;
+        }
+      },
+      async commit() {
+        try {
+          db.exec("COMMIT");
+        } finally {
+          unlockTx();
+        }
+      },
+      async rollback() {
+        try {
+          db.exec("ROLLBACK");
+        } catch {
+          // Ignore if no transaction is active
+        } finally {
+          unlockTx();
+        }
+      },
+      release() {
+        unlockTx();
+      },
+    };
+  };
 
   return {
     async query<T = Record<string, unknown>[]>(sql: string, params: unknown[] = []) {

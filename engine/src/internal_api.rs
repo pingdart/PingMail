@@ -5,22 +5,36 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 static DELIVERED_LOCAL_TOTAL: AtomicU64 = AtomicU64::new(0);
 static QUEUED_EXTERNAL_TOTAL: AtomicU64 = AtomicU64::new(0);
 
 /// Starts the private-network Internal Service API (:8080) for Control Plane <-> Data Plane calls.
 pub fn serve(addr: &str, running: Arc<AtomicBool>) -> std::io::Result<()> {
+    serve_with_health(addr, running, Arc::new(Mutex::new(Vec::new())))
+}
+
+pub fn serve_with_health(
+    addr: &str,
+    running: Arc<AtomicBool>,
+    failed_listeners: Arc<Mutex<Vec<String>>>,
+) -> std::io::Result<()> {
     let listener = TcpListener::bind(addr)?;
-    let secret = env::var("INTERNAL_API_SECRET").unwrap_or_default();
+    let mut secret = env::var("INTERNAL_API_SECRET").unwrap_or_default();
+    if secret.is_empty() && (addr.starts_with("127.0.0.1:") || addr.starts_with("localhost:")) {
+        eprintln!(
+            "{{\"level\":\"warn\",\"service\":\"pingdart-mail-engine\",\"msg\":\"INTERNAL_API_SECRET unset on localhost; using dev-only localhost fallback\"}}"
+        );
+        secret = "pingmail-dev-internal-secret".to_string();
+    }
 
     for stream in listener.incoming() {
         if !running.load(Ordering::SeqCst) {
             break;
         }
         if let Ok(mut conn) = stream {
-            let _ = handle_connection(&mut conn, &secret);
+            let _ = handle_connection(&mut conn, &secret, &failed_listeners);
         }
     }
     Ok(())
@@ -82,7 +96,11 @@ fn header_value<'a>(raw_request: &'a str, name: &str) -> Option<&'a str> {
     None
 }
 
-fn handle_connection(stream: &mut TcpStream, expected_secret: &str) -> std::io::Result<()> {
+fn handle_connection(
+    stream: &mut TcpStream,
+    expected_secret: &str,
+    failed_listeners: &Arc<Mutex<Vec<String>>>,
+) -> std::io::Result<()> {
     let req = read_full_http_request(stream)?;
     if req.is_empty() {
         return Ok(());
@@ -93,7 +111,19 @@ fn handle_connection(stream: &mut TcpStream, expected_secret: &str) -> std::io::
     let path = parts.next().unwrap_or("");
 
     if method == "GET" && path == "/internal/health" {
-        return write_json(stream, 200, r#"{"success":true,"service":"pingdart-mail-engine","status":"healthy"}"#);
+        let failed = failed_listeners.lock().map(|g| g.clone()).unwrap_or_default();
+        if failed.is_empty() {
+            return write_json(stream, 200, r#"{"success":true,"service":"pingdart-mail-engine","status":"healthy"}"#);
+        } else {
+            let err_json = serde_json::json!({
+                "success": false,
+                "service": "pingdart-mail-engine",
+                "status": "degraded",
+                "failed_listeners": failed,
+            })
+            .to_string();
+            return write_json(stream, 503, &err_json);
+        }
     }
 
     if !is_authorized(&req, expected_secret) {

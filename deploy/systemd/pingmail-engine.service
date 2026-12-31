@@ -1,0 +1,29 @@
+[Unit]
+Description=PingMail Rust Mail Engine (SMTP / Submission / IMAP / POP3 / Internal API)
+After=network-online.target mysql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pingmail
+Group=pingmail
+EnvironmentFile=/etc/pingmail/pingmail.env
+WorkingDirectory=/opt/pingmail/current
+ExecStart=/opt/pingmail/current/bin/pingdart-mail-engine
+Restart=on-failure
+RestartSec=3s
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pingmail-engine
+
+# Security hardening (non-root with capability to bind ports 25/465/587/110/143/993/995)
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/pingmail /etc/pingmail
+
+[Install]
+WantedBy=multi-user.target

@@ -15,6 +15,7 @@ import {
   User,
   Camera,
 } from "lucide-react";
+import { formatLocalDateTime } from "@/lib/date-utils";
 
 interface MigrationProvider {
   key: string;
@@ -63,7 +64,17 @@ export function WorkspaceSettingsApp({
   });
 
   const [providers, setProviders] = useState<MigrationProvider[]>([]);
-  const [sessions, setSessions] = useState<{ id: string; created_at: string; expires_at: string }[]>([]);
+  const [sessions, setSessions] = useState<
+    {
+      id: string;
+      created_at: string;
+      expires_at: string;
+      last_active_at?: string | null;
+      user_agent?: string | null;
+      ip_address?: string | null;
+      is_current?: boolean;
+    }[]
+  >([]);
 
   const [selectedProvider, setSelectedProvider] = useState("godaddy");
   const [imapForm, setImapForm] = useState({
@@ -946,16 +957,90 @@ export function WorkspaceSettingsApp({
           <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
             <KeyRound className="h-4 w-4 text-[#0891b2]" /> Active Mailbox Sessions ({sessions.length})
           </h2>
-          <div className="divide-y divide-slate-100 text-xs dark:divide-white/10">
-            {sessions.map((s) => (
-              <div key={s.id} className="flex items-center justify-between py-2.5">
-                <span className="font-mono text-slate-700 dark:text-slate-200">
-                  {s.id.slice(0, 12)}...
-                </span>
-                <span className="text-slate-500">Expires: {s.expires_at}</span>
-              </div>
-            ))}
-          </div>
+          {sessions.length === 0 ? (
+            <p className="py-6 text-center text-xs text-slate-500">No active sessions found.</p>
+          ) : (
+            <div className="divide-y divide-slate-100 text-xs dark:divide-white/10">
+              {sessions.map((s) => {
+                const ua = s.user_agent || "Web Session";
+                const deviceLabel = /Edg\//i.test(ua)
+                  ? "Microsoft Edge"
+                  : /Chrome\//i.test(ua)
+                    ? "Google Chrome"
+                    : /Firefox\//i.test(ua)
+                      ? "Mozilla Firefox"
+                      : /Safari\//i.test(ua)
+                        ? "Safari"
+                        : ua.slice(0, 40);
+                const osLabel = /Mac OS X/i.test(ua)
+                  ? "macOS"
+                  : /Windows/i.test(ua)
+                    ? "Windows"
+                    : /Linux/i.test(ua)
+                      ? "Linux"
+                      : /iPhone|iPad/i.test(ua)
+                        ? "iOS"
+                        : /Android/i.test(ua)
+                          ? "Android"
+                          : "";
+                return (
+                  <div
+                    key={s.id}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-slate-800 dark:text-slate-100">
+                          {osLabel ? `${deviceLabel} on ${osLabel}` : deviceLabel}
+                        </span>
+                        {s.is_current && (
+                          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                            Current session
+                          </span>
+                        )}
+                        <span className="font-mono text-[10px] text-slate-400">
+                          {s.id.slice(0, 8)}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        {s.ip_address && <span>IP: {s.ip_address}</span>}
+                        <span>Signed in: {formatLocalDateTime(s.created_at)}</span>
+                        {s.last_active_at && (
+                          <span>Last active: {formatLocalDateTime(s.last_active_at)}</span>
+                        )}
+                        <span>Expires: {formatLocalDateTime(s.expires_at)}</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      data-card-btn="true"
+                      onClick={async () => {
+                        const msg = s.is_current
+                          ? "Revoke your current session? You will be signed out."
+                          : "Revoke this session?";
+                        if (!window.confirm(msg)) return;
+                        const res = await fetch(`/api/v1/mail/sessions/${s.id}`, {
+                          method: "DELETE",
+                        })
+                          .then((r) => r.json())
+                          .catch(() => null);
+                        if (res?.success) {
+                          setStatus("Session revoked.");
+                          await load();
+                        } else {
+                          setError(res?.error?.message ?? "Failed to revoke session.");
+                        }
+                      }}
+                      className="inline-flex !h-8 !min-h-0 items-center gap-1 !rounded-[5px] border border-rose-200 px-3 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Revoke
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>
