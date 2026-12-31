@@ -165,30 +165,51 @@ fi
 ACME_EMAIL="${ACME_EMAIL:-postmaster@${MAIL_HOSTNAME#mail.}}"
 
 # 8. Install Native System Dependencies (Node 22, Caddy, Redis, MySQL)
-if confirm "Install/verify native dependencies (Node.js 22, Caddy, Redis$( [[ "$DB_MODE" == "local-mysql" ]] && echo ', MySQL 8' )) via apt?"; then
-  $SUDO apt-get update -y
-  $SUDO apt-get install -y curl ca-certificates openssl gnupg debian-keyring debian-archive-keyring apt-transport-https redis-server libcap2-bin
+if confirm "Install/verify native dependencies (Node.js 22, Caddy, Redis$( [[ "$DB_MODE" == "local-mysql" ]] && echo ', MySQL 8' ))?"; then
+  if command -v apt-get >/dev/null 2>&1; then
+    $SUDO apt-get update -y
+    $SUDO apt-get install -y curl ca-certificates openssl gnupg debian-keyring debian-archive-keyring apt-transport-https redis-server libcap2-bin build-essential pkg-config libssl-dev
 
-  if ! command -v node >/dev/null 2>&1 || [[ "$(node -v | sed 's/v//' | cut -d. -f1)" -lt 20 ]]; then
-    log "Installing Node.js 22.x..."
-    curl -fsSL https://deb.nodesource.com/setup_22.x | $SUDO -E bash -
-    $SUDO apt-get install -y nodejs
+    if ! command -v node >/dev/null 2>&1 || [[ "$(node -v | sed 's/v//' | cut -d. -f1)" -lt 20 ]]; then
+      log "Installing Node.js 22.x..."
+      curl -fsSL https://deb.nodesource.com/setup_22.x | $SUDO -E bash -
+      $SUDO apt-get install -y nodejs
+    fi
+
+    if ! command -v caddy >/dev/null 2>&1; then
+      log "Installing Caddy for automatic Let's Encrypt HTTPS..."
+      curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | $SUDO gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+      curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | $SUDO tee /etc/apt/sources.list.d/caddy-stable.list >/dev/null
+      $SUDO apt-get update -y && $SUDO apt-get install -y caddy
+    fi
+
+    if [[ "$DB_MODE" == "local-mysql" ]] && ! command -v mysqld >/dev/null 2>&1; then
+      log "Installing MySQL Server..."
+      $SUDO apt-get install -y mysql-server
+      $SUDO systemctl enable --now mysql
+    fi
+
+    $SUDO systemctl enable --now redis-server
+  elif command -v dnf >/dev/null 2>&1; then
+    $SUDO dnf install -y curl ca-certificates openssl gcc gcc-c++ make pkgconfig openssl-devel redis libcap
+    if ! command -v node >/dev/null 2>&1 || [[ "$(node -v | sed 's/v//' | cut -d. -f1)" -lt 20 ]]; then
+      log "Installing Node.js 22.x..."
+      curl -fsSL https://rpm.nodesource.com/setup_22.x | $SUDO bash -
+      $SUDO dnf install -y nodejs
+    fi
+    if ! command -v caddy >/dev/null 2>&1; then
+      log "Installing Caddy..."
+      $SUDO dnf install -y 'dnf-command(copr)' && $SUDO dnf copr enable -y @caddy/caddy && $SUDO dnf install -y caddy
+    fi
+    if [[ "$DB_MODE" == "local-mysql" ]] && ! command -v mysqld >/dev/null 2>&1; then
+      log "Installing MySQL Server..."
+      $SUDO dnf install -y mysql-server
+      $SUDO systemctl enable --now mysqld
+    fi
+    $SUDO systemctl enable --now redis
+  else
+    warn "Neither apt-get nor dnf found; assuming Node.js 22, Caddy, Redis, and MySQL are already installed."
   fi
-
-  if ! command -v caddy >/dev/null 2>&1; then
-    log "Installing Caddy for automatic Let's Encrypt HTTPS..."
-    curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | $SUDO gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-    curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | $SUDO tee /etc/apt/sources.list.d/caddy-stable.list >/dev/null
-    $SUDO apt-get update -y && $SUDO apt-get install -y caddy
-  fi
-
-  if [[ "$DB_MODE" == "local-mysql" ]] && ! command -v mysqld >/dev/null 2>&1; then
-    log "Installing MySQL Server..."
-    $SUDO apt-get install -y mysql-server
-    $SUDO systemctl enable --now mysql
-  fi
-
-  $SUDO systemctl enable --now redis-server
 fi
 
 # 9. System User & Directories
@@ -200,7 +221,34 @@ RELEASE_DIR="$INSTALL_ROOT/releases/$VERSION"
 $SUDO mkdir -p "$RELEASE_DIR" "$DATA_DIR"/{mail,attachments,drive,dkim,certs,backups} "$CONF_DIR"
 
 log "Installing PingMail release to $RELEASE_DIR..."
-$SUDO cp -R "$SCRIPT_DIR"/. "$RELEASE_DIR"/
+if [[ -f "$SCRIPT_DIR/bin/pingdart-mail-engine" && -f "$SCRIPT_DIR/web/server.js" ]]; then
+  $SUDO cp -R "$SCRIPT_DIR"/. "$RELEASE_DIR"/
+else
+  log "Source checkout detected; building Next.js standalone & Rust release binary..."
+  $SUDO mkdir -p "$RELEASE_DIR/bin" "$RELEASE_DIR/web/.next" "$RELEASE_DIR/db/migrations" "$RELEASE_DIR/deploy/systemd" "$RELEASE_DIR/scripts"
+
+  if [[ ! -f "$SCRIPT_DIR/engine/target/release/pingdart-mail-engine" ]]; then
+    if ! command -v cargo >/dev/null 2>&1 && [[ ! -x "$HOME/.cargo/bin/cargo" ]]; then
+      log "Installing Rust toolchain via rustup..."
+      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+    fi
+    CARGO_BIN="$(command -v cargo || echo "$HOME/.cargo/bin/cargo")"
+    (cd "$SCRIPT_DIR/engine" && "$CARGO_BIN" build --release)
+  fi
+  $SUDO cp "$SCRIPT_DIR/engine/target/release/pingdart-mail-engine" "$RELEASE_DIR/bin/pingdart-mail-engine"
+
+  (cd "$SCRIPT_DIR/web" && npm ci && npm run build)
+  $SUDO cp -a "$SCRIPT_DIR/web/.next/standalone/." "$RELEASE_DIR/web/"
+  $SUDO cp -a "$SCRIPT_DIR/web/.next/static" "$RELEASE_DIR/web/.next/static"
+  if [[ -d "$SCRIPT_DIR/web/public" ]]; then
+    $SUDO cp -a "$SCRIPT_DIR/web/public" "$RELEASE_DIR/web/public"
+  fi
+  $SUDO cp -a "$SCRIPT_DIR/db/migrations/." "$RELEASE_DIR/db/migrations/"
+  $SUDO cp -a "$SCRIPT_DIR/deploy/." "$RELEASE_DIR/deploy/"
+  $SUDO cp -a "$SCRIPT_DIR/scripts/." "$RELEASE_DIR/scripts/"
+  $SUDO cp "$SCRIPT_DIR/install.sh" "$RELEASE_DIR/install.sh"
+fi
+
 $SUDO ln -sfn "$RELEASE_DIR" "$INSTALL_ROOT/current"
 if [[ -f "$INSTALL_ROOT/current/bin/pingdart-mail-engine" ]]; then
   $SUDO chmod 755 "$INSTALL_ROOT/current/bin/pingdart-mail-engine"
