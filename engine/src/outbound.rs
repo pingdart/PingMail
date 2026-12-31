@@ -457,6 +457,7 @@ fn send_smtp_with_starttls(
 
     let mut root_store = RootCertStore::empty();
     root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    #[allow(deprecated)]
     let config = Arc::new(
         ClientConfig::builder()
             .with_root_certificates(root_store)

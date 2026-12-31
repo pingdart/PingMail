@@ -22,6 +22,7 @@ struct RuntimeConfigFile {
     mysql_database: Option<String>,
     mysql_user: Option<String>,
     mysql_password: Option<String>,
+    #[allow(dead_code)]
     mysql_ssl: Option<bool>,
     sqlite_path: Option<String>,
 }
@@ -207,7 +208,7 @@ impl EngineDb {
                     .pool_opts(pool_opts);
                 Ok(Opts::from(builder))
             };
-            let mut mysql_err = String::new();
+            let mysql_err;
             match opts_res {
                 Ok(opts) => match Pool::new(opts) {
                     Ok(pool) => match pool.get_conn() {

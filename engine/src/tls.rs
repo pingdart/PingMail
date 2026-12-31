@@ -45,6 +45,7 @@ pub fn load_server_tls_config() -> Option<Arc<ServerConfig>> {
         return None;
     }
 
+    #[allow(deprecated)]
     let cfg = ServerConfig::builder()
         .with_no_client_auth()
         .with_single_cert(certs, key)
