@@ -1,24 +1,15 @@
 import { fail, ok } from "@/lib/api-response";
-import { isSameOriginRequest } from "@/lib/csrf";
-import { runLiveDnsDiagnostics } from "@/lib/dns-diagnostics";
-import { requireAdmin } from "@/lib/rbac";
+import { getMailforgeAdminSession, mailforgeFetch } from "@/lib/mailforge-client";
 
-export async function POST(
-  req: Request,
-  context: { params: Promise<{ id: string }> }
-) {
-  if (!isSameOriginRequest(req)) {
-    return fail("CSRF_REJECTED", "Cross-origin request rejected.", 403);
-  }
-
-  const auth = await requireAdmin();
-  if (auth.response) return auth.response;
+export async function GET(_req: Request, context: { params: Promise<{ id: string }> }) {
+  const session = await getMailforgeAdminSession();
+  if (!session) return fail("UNAUTHORIZED", "Authentication required.", 401);
 
   const { id } = await context.params;
-  const result = await runLiveDnsDiagnostics(id);
-  if (!result) {
-    return fail("NOT_FOUND", "Domain not found.", 404);
-  }
-
-  return ok(result);
+  const res = await mailforgeFetch(`/domains/${encodeURIComponent(id)}/health-check`, {
+    token: session.token,
+    tenantId: session.user.tenant_id,
+  });
+  if (!res.ok) return fail("DNS_CHECK_ERROR", res.errorMessage ?? "DNS check failed", res.status);
+  return ok(res.data ?? {});
 }

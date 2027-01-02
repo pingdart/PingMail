@@ -1,19 +1,38 @@
 import { fail, ok } from "@/lib/api-response";
 import { isSameOriginRequest } from "@/lib/csrf";
-import { createDomain, listDomains } from "@/lib/domains";
-import { requireAdmin } from "@/lib/rbac";
+import { getMailforgeAdminSession, mailforgeFetch } from "@/lib/mailforge-client";
 
 export async function GET() {
-  const auth = await requireAdmin();
-  if (auth.response) return auth.response;
+  const session = await getMailforgeAdminSession();
+  if (!session) return fail("UNAUTHORIZED", "Authentication required.", 401);
 
-  try {
-    const domains = await listDomains();
-    return ok({ domains });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to list domains";
-    return fail("DOMAIN_LIST_ERROR", message, 500);
+  const res = await mailforgeFetch<unknown>("/domains", {
+    token: session.token,
+    tenantId: session.user.tenant_id,
+  });
+  if (!res.ok) {
+    return fail("DOMAIN_LIST_ERROR", res.errorMessage ?? "Failed to list domains", res.status);
   }
+
+  const rawList = Array.isArray(res.data)
+    ? (res.data as Record<string, unknown>[])
+    : Array.isArray((res.data as Record<string, unknown> | null)?.domains)
+      ? ((res.data as Record<string, unknown>).domains as Record<string, unknown>[])
+      : [];
+
+  const domains = rawList.map((d) => ({
+    id: String(d.id ?? d.domain_id ?? d.domain ?? ""),
+    domain: String(d.domain ?? d.domain_name ?? ""),
+    status: String(d.status ?? (d.verified ? "ready" : "pending_dns")),
+    dns_status: String(d.dns_status ?? (d.verified ? "verified" : "not_verified")),
+    is_default: Boolean(d.is_default ?? d.is_primary),
+    receiving_enabled: Boolean(d.receiving_enabled ?? true),
+    dkim_enabled: Boolean(d.dkim_enabled ?? true),
+    daily_send_limit: Number(d.daily_send_limit ?? 1000),
+    created_at: String(d.created_at ?? new Date().toISOString()),
+  }));
+
+  return ok({ domains });
 }
 
 export async function POST(req: Request) {
@@ -21,8 +40,8 @@ export async function POST(req: Request) {
     return fail("CSRF_REJECTED", "Cross-origin request rejected.", 403);
   }
 
-  const auth = await requireAdmin();
-  if (auth.response) return auth.response;
+  const session = await getMailforgeAdminSession();
+  if (!session) return fail("UNAUTHORIZED", "Authentication required.", 401);
 
   let body: Record<string, unknown>;
   try {
@@ -31,36 +50,15 @@ export async function POST(req: Request) {
     return fail("INVALID_JSON", "Request body must be valid JSON.", 400);
   }
 
-  const domain = typeof body.domain === "string" ? body.domain : "";
-  const isDefault = typeof body.is_default === "boolean" ? body.is_default : undefined;
-  const dailySendLimit =
-    typeof body.daily_send_limit === "number" ? body.daily_send_limit : undefined;
+  const res = await mailforgeFetch<Record<string, unknown>>("/domains", {
+    method: "POST",
+    token: session.token,
+    tenantId: session.user.tenant_id,
+    body,
+  });
 
-  try {
-    const created = await createDomain({
-      domain,
-      actorId: auth.user.id,
-      isDefault,
-      dailySendLimit,
-    });
-    return ok({ domain: created }, 201);
-  } catch (err) {
-    const code = err instanceof Error ? err.message : "DOMAIN_CREATE_ERROR";
-    if (code === "INVALID_DOMAIN") {
-      return fail("VALIDATION_ERROR", "Invalid domain name.", 400, [
-        { field: "domain", reason: "Must be a valid FQDN (e.g. company.com)." },
-      ]);
-    }
-    if (code === "DOMAIN_EXISTS") {
-      return fail("DOMAIN_EXISTS", "This domain is already configured.", 409);
-    }
-    if (code === "DOMAIN_LIMIT_REACHED") {
-      return fail(
-        "DOMAIN_LIMIT_REACHED",
-        "Active license domain limit reached.",
-        403
-      );
-    }
-    return fail("DOMAIN_CREATE_ERROR", code, 500);
+  if (!res.ok) {
+    return fail("DOMAIN_CREATE_ERROR", res.errorMessage ?? "Failed to create domain", res.status);
   }
+  return ok({ domain: res.data }, 201);
 }

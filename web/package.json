@@ -4,9 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node scripts/dev-with-engine.mjs dev",
+    "dev": "node scripts/dev-mailforge.mjs",
     "dev:web": "next dev",
-    "dev:engine": "cd ../engine && cargo run",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",

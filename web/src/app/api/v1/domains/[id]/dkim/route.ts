@@ -1,21 +1,24 @@
 import { fail, ok } from "@/lib/api-response";
-import { listDkimKeys } from "@/lib/dkim";
-import { getDomainById } from "@/lib/domains";
-import { requireAdmin } from "@/lib/rbac";
+import { getMailforgeAdminSession, mailforgeFetch } from "@/lib/mailforge-client";
 
 export async function GET(
   _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireAdmin();
-  if (auth.response) return auth.response;
+  const session = await getMailforgeAdminSession();
+  if (!session) return fail("UNAUTHORIZED", "Authentication required.", 401);
 
   const { id } = await context.params;
-  const domain = await getDomainById(id);
-  if (!domain) {
-    return fail("NOT_FOUND", "Domain not found.", 404);
+  const res = await mailforgeFetch<Record<string, unknown>>(
+    `/domains/${encodeURIComponent(id)}/dns-records`,
+    { token: session.token, tenantId: session.user.tenant_id }
+  );
+
+  if (!res.ok) {
+    return fail("DKIM_LIST_ERROR", res.errorMessage ?? "Failed to fetch DKIM keys.", res.status);
   }
 
-  const keys = await listDkimKeys(id);
+  const data = res.data ?? {};
+  const keys = Array.isArray(data.dkim_keys) ? data.dkim_keys : [];
   return ok({ domain_id: id, keys });
 }

@@ -1,11 +1,14 @@
-import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import type mysql from "mysql2/promise";
 import { fail } from "@/lib/api-response";
-import { createSession, SESSION_COOKIE_NAME, verifyPassword } from "@/lib/auth";
 import { isSameOriginRequest } from "@/lib/csrf";
-import { getPool } from "@/lib/db";
-import { checkRateLimit } from "@/lib/rate-limit";
+import {
+  extractJwtClaims,
+  extractTokenFromLoginResponse,
+  mailforgeFetch,
+  MF_ADMIN_TOKEN_COOKIE,
+  MF_ADMIN_USER_COOKIE,
+  type MailforgeUser,
+} from "@/lib/mailforge-client";
 
 export async function POST(req: Request) {
   if (!isSameOriginRequest(req)) {
@@ -21,68 +24,67 @@ export async function POST(req: Request) {
 
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
-
   if (!email || !password) {
     return fail("VALIDATION_ERROR", "Email and password are required.", 400);
   }
 
-  const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  const rl = checkRateLimit(`login:${clientIp}:${email}`, 10, 15 * 60 * 1000);
-  if (!rl.allowed) {
+  const mfRes = await mailforgeFetch("/auth/login", {
+    method: "POST",
+    body: { email, password },
+  });
+
+  if (!mfRes.ok) {
     return fail(
-      "RATE_LIMITED",
-      `Too many login attempts. Try again in ${rl.retryAfterSeconds}s.`,
-      429
+      mfRes.status === 401 ? "INVALID_CREDENTIALS" : "AUTH_FAILED",
+      mfRes.errorMessage ?? "Invalid email or password.",
+      mfRes.status === 503 ? 503 : 401
     );
   }
 
-  const pool = getPool();
-  const [rows] = await pool.query<mysql.RowDataPacket[]>(
-    "SELECT id, email, display_name, password_hash, status FROM users WHERE email = ? LIMIT 1",
-    [email]
-  );
-
-  const user = rows[0];
-  if (!user || user.status !== "active") {
-    return fail("INVALID_CREDENTIALS", "Invalid email or password.", 401);
+  const extracted = extractTokenFromLoginResponse(mfRes.raw);
+  if (!extracted) {
+    return fail("AUTH_FAILED", "MailForge login did not return an access token.", 502);
   }
 
-  const valid = await verifyPassword(String(user.password_hash), password);
-  if (!valid) {
-    await pool
-      .query(
-        "INSERT INTO audit_logs (id, actor_id, action, target_type, target_id) VALUES (?, ?, 'auth.login.failed', 'user', ?)",
-        [crypto.randomUUID(), String(user.id), String(user.id)]
-      )
-      .catch(() => {});
-    return fail("INVALID_CREDENTIALS", "Invalid email or password.", 401);
-  }
-
-  const { rawToken, expiresAt } = await createSession(String(user.id));
-
-  await pool
-    .query(
-      "INSERT INTO audit_logs (id, actor_id, action, target_type, target_id) VALUES (?, ?, 'auth.login.success', 'user', ?)",
-      [crypto.randomUUID(), String(user.id), String(user.id)]
-    )
-    .catch(() => {});
+  const claims = extractJwtClaims(extracted.token);
+  const rawUser = extracted.user;
+  const user: MailforgeUser = {
+    id: String(rawUser.id ?? claims.sub ?? claims.user_id ?? email),
+    email: String(rawUser.email ?? claims.email ?? email),
+    display_name: String(
+      rawUser.display_name ?? rawUser.name ?? claims.name ?? email.split("@")[0] ?? "Admin"
+    ),
+    tenant_id:
+      typeof rawUser.tenant_id === "string"
+        ? rawUser.tenant_id
+        : typeof claims.tenant_id === "string"
+          ? claims.tenant_id
+          : undefined,
+    roles: Array.isArray(rawUser.roles)
+      ? rawUser.roles.map(String)
+      : Array.isArray(claims.roles)
+        ? claims.roles.map(String)
+        : ["admin"],
+  };
 
   const res = NextResponse.json({
     success: true,
-    data: {
-      user: {
-        id: String(user.id),
-        email: String(user.email),
-        display_name: String(user.display_name),
-      },
-    },
+    data: { user },
   });
 
-  res.cookies.set(SESSION_COOKIE_NAME, rawToken, {
+  const maxAge = 60 * 60 * 24;
+  res.cookies.set(MF_ADMIN_TOKEN_COOKIE, extracted.token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
-    expires: expiresAt,
+    maxAge,
+    path: "/",
+  });
+  res.cookies.set(MF_ADMIN_USER_COOKIE, JSON.stringify(user), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge,
     path: "/",
   });
 

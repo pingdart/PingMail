@@ -1,34 +1,45 @@
 import { fail, ok } from "@/lib/api-response";
 import { isSameOriginRequest } from "@/lib/csrf";
-import { createMailbox, listMailboxes } from "@/lib/mailboxes";
-import { requireAdmin } from "@/lib/rbac";
+import { getMailforgeAdminSession, mailforgeFetch } from "@/lib/mailforge-client";
 
-export async function GET(req: Request) {
-  const auth = await requireAdmin();
-  if (auth.response) return auth.response;
+export async function GET() {
+  const session = await getMailforgeAdminSession();
+  if (!session) return fail("UNAUTHORIZED", "Authentication required.", 401);
 
-  const url = new URL(req.url);
-  const domainId = url.searchParams.get("domain_id") || undefined;
-  const search = url.searchParams.get("search") || undefined;
-  const limit = Number(url.searchParams.get("limit") ?? "50");
-  const offset = Number(url.searchParams.get("offset") ?? "0");
-
-  try {
-    const data = await listMailboxes({ domainId, search, limit, offset });
-    return ok(data);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to list mailboxes";
-    return fail("MAILBOX_LIST_ERROR", message, 500);
+  const res = await mailforgeFetch<unknown>("/users", {
+    token: session.token,
+    tenantId: session.user.tenant_id,
+  });
+  if (!res.ok) {
+    return fail("MAILBOX_LIST_ERROR", res.errorMessage ?? "Failed to list mailboxes", res.status);
   }
+
+  const rawList = Array.isArray(res.data)
+    ? (res.data as Record<string, unknown>[])
+    : Array.isArray((res.data as Record<string, unknown> | null)?.users)
+      ? ((res.data as Record<string, unknown>).users as Record<string, unknown>[])
+      : [];
+
+  const mailboxes = rawList.map((u) => ({
+    id: String(u.id ?? u.user_id ?? u.email ?? ""),
+    domain_id: String(u.domain_id ?? ""),
+    email: String(u.email ?? ""),
+    display_name: String(u.display_name ?? u.name ?? u.email ?? ""),
+    quota_mb: Number(u.quota_mb ?? 5120),
+    used_bytes: Number(u.used_bytes ?? 0),
+    status: String(u.status ?? "active"),
+    created_at: String(u.created_at ?? new Date().toISOString()),
+  }));
+
+  return ok({ mailboxes, total: mailboxes.length });
 }
 
 export async function POST(req: Request) {
   if (!isSameOriginRequest(req)) {
     return fail("CSRF_REJECTED", "Cross-origin request rejected.", 403);
   }
-
-  const auth = await requireAdmin();
-  if (auth.response) return auth.response;
+  const session = await getMailforgeAdminSession();
+  if (!session) return fail("UNAUTHORIZED", "Authentication required.", 401);
 
   let body: Record<string, unknown>;
   try {
@@ -37,55 +48,22 @@ export async function POST(req: Request) {
     return fail("INVALID_JSON", "Request body must be valid JSON.", 400);
   }
 
-  const domainId = typeof body.domain_id === "string" ? body.domain_id.trim() : "";
-  const email = typeof body.email === "string" ? body.email : "";
-  const displayName =
-    typeof body.display_name === "string" ? body.display_name.trim() : "";
-  const password = typeof body.password === "string" ? body.password : "";
-  const quotaMb = typeof body.quota_mb === "number" ? body.quota_mb : undefined;
+  const res = await mailforgeFetch<Record<string, unknown>>("/users", {
+    method: "POST",
+    token: session.token,
+    tenantId: session.user.tenant_id,
+    body: {
+      email: body.email,
+      display_name: body.display_name,
+      name: body.display_name,
+      password: body.password,
+      domain_id: body.domain_id,
+      quota_mb: body.quota_mb,
+    },
+  });
 
-  if (!domainId || !email || !displayName || !password) {
-    return fail(
-      "VALIDATION_ERROR",
-      "domain_id, email, display_name, and password are required.",
-      400
-    );
+  if (!res.ok) {
+    return fail("MAILBOX_CREATE_ERROR", res.errorMessage ?? "Failed to create mailbox", res.status);
   }
-
-  try {
-    const mailbox = await createMailbox({
-      domainId,
-      email,
-      displayName,
-      password,
-      quotaMb,
-      actorId: auth.user.id,
-    });
-    return ok({ mailbox }, 201);
-  } catch (err) {
-    const code = err instanceof Error ? err.message : "MAILBOX_CREATE_ERROR";
-    if (code === "WEAK_PASSWORD") {
-      return fail("VALIDATION_ERROR", "Password must be at least 10 characters.", 400, [
-        { field: "password", reason: "Minimum length is 10 characters." },
-      ]);
-    }
-    if (code === "INVALID_LOCAL_PART" || code === "DOMAIN_MISMATCH") {
-      return fail("VALIDATION_ERROR", "Invalid mailbox email address.", 400, [
-        { field: "email", reason: code },
-      ]);
-    }
-    if (code === "DOMAIN_NOT_FOUND") {
-      return fail("NOT_FOUND", "Target domain not found.", 404);
-    }
-    if (code === "DOMAIN_SUSPENDED") {
-      return fail("DOMAIN_SUSPENDED", "Cannot create mailbox on a suspended domain.", 409);
-    }
-    if (code === "MAILBOX_LIMIT_REACHED") {
-      return fail("MAILBOX_LIMIT_REACHED", "Active license mailbox limit reached.", 403);
-    }
-    if (code === "MAILBOX_EXISTS") {
-      return fail("MAILBOX_EXISTS", "A mailbox with this email already exists.", 409);
-    }
-    return fail("MAILBOX_CREATE_ERROR", code, 500);
-  }
+  return ok({ mailbox: res.data }, 201);
 }

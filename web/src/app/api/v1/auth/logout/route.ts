@@ -1,21 +1,9 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { fail } from "@/lib/api-response";
-import { revokeSession, SESSION_COOKIE_NAME } from "@/lib/auth";
-import { isSameOriginRequest } from "@/lib/csrf";
+import { MF_ADMIN_TOKEN_COOKIE, MF_ADMIN_USER_COOKIE } from "@/lib/mailforge-client";
 
-export async function POST(req: Request) {
-  if (!isSameOriginRequest(req)) {
-    return fail("CSRF_REJECTED", "Cross-origin logout request rejected.", 403);
-  }
-
-  const cookieStore = await cookies();
-  const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (rawToken) {
-    await revokeSession(rawToken).catch(() => {});
-  }
-
+export async function POST() {
   const res = NextResponse.json({ success: true, data: { logged_out: true } });
-  res.cookies.delete(SESSION_COOKIE_NAME);
+  res.cookies.delete(MF_ADMIN_TOKEN_COOKIE);
+  res.cookies.delete(MF_ADMIN_USER_COOKIE);
   return res;
 }

@@ -1,16 +1,18 @@
-import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import type mysql from "mysql2/promise";
 import { fail } from "@/lib/api-response";
-import { verifyPassword } from "@/lib/crypto";
 import { isSameOriginRequest } from "@/lib/csrf";
-import { getPool } from "@/lib/db";
-import { createMailboxSession, MAILBOX_COOKIE_NAME } from "@/lib/mailbox-auth";
-import { checkRateLimit } from "@/lib/rate-limit";
+import {
+  extractJwtClaims,
+  extractTokenFromLoginResponse,
+  mailforgeFetch,
+  MF_MAIL_TOKEN_COOKIE,
+  MF_MAIL_USER_COOKIE,
+  type MailforgeUser,
+} from "@/lib/mailforge-client";
 
 export async function POST(req: Request) {
   if (!isSameOriginRequest(req)) {
-    return fail("CSRF_REJECTED", "Cross-origin request rejected.", 403);
+    return fail("CSRF_REJECTED", "Cross-origin login request rejected.", 403);
   }
 
   let body: Record<string, unknown>;
@@ -26,80 +28,65 @@ export async function POST(req: Request) {
     return fail("VALIDATION_ERROR", "Email and password are required.", 400);
   }
 
-  const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  const rl = checkRateLimit(`webmail:${clientIp}:${email}`, 10, 15 * 60 * 1000);
-  if (!rl.allowed) {
-    return fail("RATE_LIMITED", `Too many attempts. Try again in ${rl.retryAfterSeconds}s.`, 429);
+  const mfRes = await mailforgeFetch("/auth/login", {
+    method: "POST",
+    body: { email, password },
+  });
+
+  if (!mfRes.ok) {
+    return fail(
+      mfRes.status === 401 ? "INVALID_CREDENTIALS" : "AUTH_FAILED",
+      mfRes.errorMessage ?? "Invalid email or password.",
+      mfRes.status === 503 ? 503 : 401
+    );
   }
 
-  const [rows] = await getPool().query<mysql.RowDataPacket[]>(
-    `SELECT m.id, m.email, m.display_name, m.password_hash, m.credential_version, m.status, d.status AS domain_status
-     FROM mailboxes m
-     JOIN domains d ON d.id = m.domain_id
-     WHERE m.email = ?
-     LIMIT 1`,
-    [email]
-  );
-
-  const mb = rows[0];
-  if (!mb || mb.status !== "active" || mb.domain_status === "suspended") {
-    await getPool()
-      .query(
-        "INSERT INTO audit_logs (id, actor_id, action, target_type, target_id, metadata) VALUES (?, NULL, 'webmail.login.failed', 'mailbox', ?, ?)",
-        [crypto.randomUUID(), email, JSON.stringify({ ip: clientIp, reason: "not_found_or_inactive" })]
-      )
-      .catch(() => {});
-    return fail("INVALID_CREDENTIALS", "Invalid email or password.", 401);
+  const extracted = extractTokenFromLoginResponse(mfRes.raw);
+  if (!extracted) {
+    return fail("AUTH_FAILED", "MailForge login did not return an access token.", 502);
   }
 
-  const okPass = await verifyPassword(String(mb.password_hash), password);
-  if (!okPass) {
-    await getPool()
-      .query(
-        "INSERT INTO audit_logs (id, actor_id, action, target_type, target_id, metadata) VALUES (?, ?, 'webmail.login.failed', 'mailbox', ?, ?)",
-        [crypto.randomUUID(), String(mb.id), email, JSON.stringify({ ip: clientIp, reason: "invalid_password" })]
-      )
-      .catch(() => {});
-    return fail("INVALID_CREDENTIALS", "Invalid email or password.", 401);
-  }
-
-  const { rawToken, expiresAt } = await createMailboxSession(
-    String(mb.id),
-    Number(mb.credential_version ?? 1),
-    {
-      userAgent: req.headers.get("user-agent") ?? "",
-      ipAddress: clientIp,
-    }
-  );
-
-  await getPool().query(
-    "UPDATE mailbox_usage SET last_login_at = CURRENT_TIMESTAMP WHERE mailbox_id = ?",
-    [mb.id]
-  );
-
-  await getPool()
-    .query(
-      "INSERT INTO audit_logs (id, actor_id, action, target_type, target_id, metadata) VALUES (?, ?, 'webmail.login.success', 'mailbox', ?, ?)",
-      [crypto.randomUUID(), String(mb.id), String(mb.id), JSON.stringify({ email: String(mb.email), ip: clientIp })]
-    )
-    .catch(() => {});
+  const claims = extractJwtClaims(extracted.token);
+  const rawUser = extracted.user;
+  const mailboxUser: MailforgeUser = {
+    id: String(rawUser.id ?? claims.sub ?? claims.user_id ?? email),
+    email: String(rawUser.email ?? claims.email ?? email),
+    display_name: String(
+      rawUser.display_name ?? rawUser.name ?? claims.name ?? email.split("@")[0] ?? "User"
+    ),
+    tenant_id:
+      typeof rawUser.tenant_id === "string"
+        ? rawUser.tenant_id
+        : typeof claims.tenant_id === "string"
+          ? claims.tenant_id
+          : undefined,
+    roles: Array.isArray(rawUser.roles) ? rawUser.roles.map(String) : ["user"],
+  };
 
   const res = NextResponse.json({
     success: true,
     data: {
       mailbox: {
-        id: String(mb.id),
-        email: String(mb.email),
-        display_name: String(mb.display_name),
+        id: mailboxUser.id,
+        email: mailboxUser.email,
+        display_name: mailboxUser.display_name,
       },
     },
   });
 
-  res.cookies.set(MAILBOX_COOKIE_NAME, rawToken, {
+  const maxAge = 60 * 60 * 24 * 7;
+  res.cookies.set(MF_MAIL_TOKEN_COOKIE, extracted.token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
-    expires: expiresAt,
+    maxAge,
+    path: "/",
+  });
+  res.cookies.set(MF_MAIL_USER_COOKIE, JSON.stringify(mailboxUser), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge,
     path: "/",
   });
 

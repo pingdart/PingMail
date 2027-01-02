@@ -1,66 +1,82 @@
-import crypto from "node:crypto";
-import type mysql from "mysql2/promise";
 import { fail, ok } from "@/lib/api-response";
 import { isSameOriginRequest } from "@/lib/csrf";
-import { getPool } from "@/lib/db";
-import { requireAdmin } from "@/lib/rbac";
+import { getMailforgeAdminSession, mailforgeFetch } from "@/lib/mailforge-client";
 
 export async function GET(req: Request) {
-  const auth = await requireAdmin();
-  if (auth.response) return auth.response;
+  const session = await getMailforgeAdminSession();
+  if (!session) return fail("UNAUTHORIZED", "Authentication required.", 401);
 
+  const opts = { token: session.token, tenantId: session.user.tenant_id };
   const url = new URL(req.url);
   const status = url.searchParams.get("status") ?? "all";
-  const q = (url.searchParams.get("q") ?? "").trim();
+  const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
 
-  const conditions: string[] = [];
-  const params: unknown[] = [];
+  const [queuesRes, dlqRes, bouncesRes] = await Promise.all([
+    mailforgeFetch<Record<string, unknown>>("/analytics/queues", opts),
+    mailforgeFetch<unknown>("/dead-letter", opts),
+    mailforgeFetch<unknown>("/bounces", opts),
+  ]);
+
+  const dlqItems = Array.isArray(dlqRes.data)
+    ? (dlqRes.data as Record<string, unknown>[])
+    : Array.isArray((dlqRes.data as Record<string, unknown> | null)?.items)
+      ? ((dlqRes.data as Record<string, unknown>).items as Record<string, unknown>[])
+      : [];
+  const bounceItems = Array.isArray(bouncesRes.data)
+    ? (bouncesRes.data as Record<string, unknown>[])
+    : Array.isArray((bouncesRes.data as Record<string, unknown> | null)?.items)
+      ? ((bouncesRes.data as Record<string, unknown>).items as Record<string, unknown>[])
+      : [];
+
+  const merged: Record<string, unknown>[] = [
+    ...dlqItems.map((r) => ({ ...r, status: String(r.status ?? "dlq") })),
+    ...bounceItems.map((r) => ({ ...r, status: String(r.status ?? "failed") })),
+  ];
+  let items = merged.map((r, idx) => ({
+    id: String(r.id ?? idx),
+    message_id: String(r.message_id ?? r.id ?? ""),
+    recipient: String(r.recipient ?? r.to ?? ""),
+    trace_id: String(r.trace_id ?? r.id ?? ""),
+    delivery_engine: "mailforge",
+    status: String(r.status ?? "pending"),
+    attempt_count: Number(r.attempts ?? r.attempt_count ?? 1),
+    max_attempts: Number(r.max_attempts ?? 8),
+    next_attempt_at: String(r.next_attempt_at ?? new Date().toISOString()),
+    last_error: r.last_error ? String(r.last_error) : r.reason ? String(r.reason) : null,
+    created_at: String(r.created_at ?? new Date().toISOString()),
+    updated_at: String(r.updated_at ?? r.created_at ?? new Date().toISOString()),
+  }));
 
   if (status !== "all") {
-    conditions.push("status = ?");
-    params.push(status);
+    items = items.filter((it) => it.status === status);
   }
   if (q) {
-    conditions.push("(recipient LIKE ? OR trace_id LIKE ? OR message_id LIKE ?)");
-    params.push(`%${q}%`, `%${q}%`, `%${q}%`);
+    items = items.filter(
+      (it) =>
+        it.recipient.toLowerCase().includes(q) ||
+        it.trace_id.toLowerCase().includes(q) ||
+        it.message_id.toLowerCase().includes(q)
+    );
   }
 
-  const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-  const [rows] = await getPool().query<mysql.RowDataPacket[]>(
-    `SELECT id, message_id, recipient, trace_id, delivery_engine, status, attempts AS attempt_count, max_attempts, next_attempt_at, last_error, created_at, updated_at
-     FROM mail_queue ${where}
-     ORDER BY created_at DESC LIMIT 100`,
-    params
-  );
-
-  const [[counts]] = await getPool().query<mysql.RowDataPacket[]>(
-    `SELECT
-       COUNT(*) AS total,
-       SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
-       SUM(CASE WHEN status = 'delivering' THEN 1 ELSE 0 END) AS delivering,
-       SUM(CASE WHEN status IN ('sent', 'delivered') THEN 1 ELSE 0 END) AS delivered,
-       SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
-       SUM(CASE WHEN status = 'dlq' THEN 1 ELSE 0 END) AS dlq
-     FROM mail_queue`
-  );
-
+  const qData = (queuesRes.data ?? {}) as Record<string, unknown>;
   return ok({
-    items: rows,
+    items,
     counts: {
-      total: Number(counts?.total ?? 0),
-      pending: Number(counts?.pending ?? 0),
-      delivering: Number(counts?.delivering ?? 0),
-      delivered: Number(counts?.delivered ?? 0),
-      failed: Number(counts?.failed ?? 0),
-      dlq: Number(counts?.dlq ?? 0),
+      total: Number(qData.total ?? items.length),
+      pending: Number(qData.pending ?? 0),
+      delivering: Number(qData.delivering ?? 0),
+      delivered: Number(qData.delivered ?? qData.delivered_total ?? 0),
+      failed: Number(qData.failed ?? bounceItems.length),
+      dlq: Number(qData.dlq ?? dlqItems.length),
     },
   });
 }
 
 export async function POST(req: Request) {
   if (!isSameOriginRequest(req)) return fail("CSRF_REJECTED", "Cross-origin rejected.", 403);
-  const auth = await requireAdmin();
-  if (auth.response) return auth.response;
+  const session = await getMailforgeAdminSession();
+  if (!session) return fail("UNAUTHORIZED", "Authentication required.", 401);
 
   let body: { id?: string; action?: "retry" | "cancel" };
   try {
@@ -68,30 +84,18 @@ export async function POST(req: Request) {
   } catch {
     return fail("INVALID_JSON", "Invalid JSON.", 400);
   }
-
   if (!body.id || (body.action !== "retry" && body.action !== "cancel")) {
     return fail("VALIDATION_ERROR", "id and action (retry|cancel) are required.", 400);
   }
 
-  const pool = getPool();
   if (body.action === "retry") {
-    await pool.query(
-      "UPDATE mail_queue SET status = 'pending', next_attempt_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-      [body.id]
-    );
-  } else {
-    await pool.query(
-      "UPDATE mail_queue SET status = 'failed', last_error = 'Cancelled by administrator', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-      [body.id]
-    );
+    const res = await mailforgeFetch("/dead-letter/retry", {
+      method: "POST",
+      token: session.token,
+      tenantId: session.user.tenant_id,
+      body: { id: body.id, ids: [body.id] },
+    });
+    if (!res.ok) return fail("QUEUE_RETRY_FAILED", res.errorMessage ?? "Retry failed.", res.status);
   }
-
-  await pool
-    .query(
-      "INSERT INTO audit_logs (id, actor_id, action, target_type, target_id) VALUES (?, ?, ?, 'mail_queue', ?)",
-      [crypto.randomUUID(), auth.user.id, `queue.${body.action}`, body.id]
-    )
-    .catch(() => {});
-
-  return ok({ updated: true });
+  return ok({ id: body.id, action: body.action });
 }

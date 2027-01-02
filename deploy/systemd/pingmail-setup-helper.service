@@ -1,0 +1,21 @@
+[Unit]
+Description=PingMail Restricted Setup Helper (Unix Socket IPC)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+Group=mailforge
+EnvironmentFile=/etc/pingmail/setup-helper.env
+RuntimeDirectory=pingmail
+RuntimeDirectoryMode=0750
+ExecStart=/usr/bin/node /opt/pingmail/current/scripts/pingmail-setup-helper.mjs
+Restart=on-failure
+RestartSec=3
+
+# Helper is disabled unless SETUP_HELPER_ENABLED=true and SETUP_HELPER_TOKEN is set.
+NoNewPrivileges=false
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,28 +1,22 @@
 import { fail, ok } from "@/lib/api-response";
 import { isSameOriginRequest } from "@/lib/csrf";
-import { getPool } from "@/lib/db";
-import { requireMailbox } from "@/lib/mailbox-auth";
+import { getMailforgeMailSession, mailforgeFetch } from "@/lib/mailforge-client";
 
-export async function POST(
-  req: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   if (!isSameOriginRequest(req)) return fail("CSRF_REJECTED", "Cross-origin rejected.", 403);
-  const auth = await requireMailbox();
-  if (auth.response) return auth.response;
+  const session = await getMailforgeMailSession();
+  if (!session) return fail("UNAUTHORIZED", "Mailbox session required.", 401);
 
   const { id } = await context.params;
-  let isRead = true;
-  try {
-    const body = (await req.json()) as { is_read?: boolean };
-    if (typeof body.is_read === "boolean") isRead = body.is_read;
-  } catch {
-    // default true
-  }
+  const body = (await req.json().catch(() => ({}))) as { is_read?: boolean };
+  const isRead = body.is_read !== false;
 
-  await getPool().query(
-    "UPDATE messages SET is_read = ? WHERE id = ? AND mailbox_id = ?",
-    [isRead, id, auth.mailbox.id]
-  );
+  const res = await mailforgeFetch(`/mail/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    token: session.token,
+    tenantId: session.user.tenant_id,
+    body: { isRead },
+  });
+  if (!res.ok) return fail("UPDATE_FAILED", res.errorMessage ?? "Update failed.", res.status);
   return ok({ id, is_read: isRead });
 }

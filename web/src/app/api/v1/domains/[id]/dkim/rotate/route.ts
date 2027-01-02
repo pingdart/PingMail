@@ -1,7 +1,6 @@
 import { fail, ok } from "@/lib/api-response";
 import { isSameOriginRequest } from "@/lib/csrf";
-import { createOrRotateDkimKey, type DkimAlgorithm } from "@/lib/dkim";
-import { requireAdmin } from "@/lib/rbac";
+import { getMailforgeAdminSession, mailforgeFetch } from "@/lib/mailforge-client";
 
 export async function POST(
   req: Request,
@@ -10,11 +9,10 @@ export async function POST(
   if (!isSameOriginRequest(req)) {
     return fail("CSRF_REJECTED", "Cross-origin request rejected.", 403);
   }
+  const session = await getMailforgeAdminSession();
+  if (!session) return fail("UNAUTHORIZED", "Authentication required.", 401);
 
-  const auth = await requireAdmin();
-  if (auth.response) return auth.response;
-
-  let algorithm: DkimAlgorithm = "rsa2048";
+  let algorithm = "rsa2048";
   try {
     const body = (await req.json()) as Record<string, unknown>;
     if (body.algorithm === "ed25519") algorithm = "ed25519";
@@ -23,19 +21,19 @@ export async function POST(
   }
 
   const { id } = await context.params;
-  try {
-    const key = await createOrRotateDkimKey({
-      domainId: id,
-      actorId: auth.user.id,
-      algorithm,
-      rotate: true,
-    });
-    return ok({ key }, 201);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "DKIM_ROTATE_ERROR";
-    if (msg === "DOMAIN_NOT_FOUND") {
-      return fail("NOT_FOUND", "Domain not found.", 404);
+  const res = await mailforgeFetch<Record<string, unknown>>(
+    `/domains/${encodeURIComponent(id)}/dkim/rotate`,
+    {
+      method: "POST",
+      token: session.token,
+      tenantId: session.user.tenant_id,
+      // Keep previous public key active during DNS propagation
+      body: { algorithm, retain_previous: true },
     }
-    return fail("DKIM_ROTATE_ERROR", msg, 500);
+  );
+
+  if (!res.ok) {
+    return fail("DKIM_ROTATE_ERROR", res.errorMessage ?? "Failed to rotate DKIM key.", res.status);
   }
+  return ok({ key: res.data?.key ?? res.data, previous_retained: true }, 201);
 }
